@@ -1,0 +1,68 @@
+name: Deploy Portal Frontend to VPS
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Deploy to VPS via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: jeki
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: 22
+          script: |
+            set -e
+
+            mkdir -p ~/apps
+            cd ~/apps
+
+            mkdir -p ~/.ssh
+            chmod 700 ~/.ssh
+            ssh-keyscan github.com >> ~/.ssh/known_hosts
+            chmod 600 ~/.ssh/known_hosts
+
+            # Clone if first deploy
+            if [ ! -d "portal-app-frontend/.git" ]; then
+              git clone https://github.com/panchal-samaj-14-chokhra-app/portal-app-frontend.git portal-app-frontend
+            fi
+
+            cd portal-app-frontend
+
+            git remote set-url origin https://github.com/panchal-samaj-14-chokhra-app/portal-app-frontend.git
+            git fetch --all
+            git reset --hard origin/main
+
+            # Write .env
+            echo "NEXTAUTH_URL=${{ secrets.NEXTAUTH_URL }}" > .env
+            echo "NEXTAUTH_SECRET=${{ secrets.NEXTAUTH_SECRET }}" >> .env
+            echo "BACKEND_URL=${{ secrets.BACKEND_URL }}" >> .env
+            echo "MANDIR_API_KEY=${{ secrets.MANDIR_API_KEY }}" >> .env
+            echo "NEXT_PUBLIC_REQUEST_URL=${{ secrets.NEXT_PUBLIC_REQUEST_URL }}" >> .env
+            echo "NEXT_PUBLIC_API_URL=${{ secrets.NEXT_PUBLIC_API_URL }}" >> .env
+            echo "NEXT_PUBLIC_VAPID_PUBLIC_KEY=${{ secrets.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}" >> .env
+            echo "NEXT_PUBLIC_MANDIR_API_KEY=${{ secrets.MANDIR_API_KEY }}" >> .env
+
+            # Install deps
+            corepack enable || true
+            pnpm approve-builds sharp || true
+            pnpm install
+
+            # Build Next.js
+            pnpm build
+
+            # Restart with PM2 on port 30001
+            PORT=30001 pm2 restart portal-app-frontend || PORT=30001 pm2 start pnpm --name portal-app-frontend -- start
+            pm2 save
+
+            echo "=== portal-app-frontend logs ==="
+            pm2 logs portal-app-frontend --lines 20 --nostream || true
