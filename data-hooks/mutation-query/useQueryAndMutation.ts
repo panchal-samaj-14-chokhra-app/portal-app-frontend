@@ -68,6 +68,7 @@ export const useAllVillages = ({ selectedId, page, search }: { selectedId?: stri
   return useQuery({
     queryKey: ['all-villages', selectedId, page, search],
     queryFn: () => getAllVillages({ selectedId: selectedId ?? '', page: page ?? 1, search }),
+    placeholderData: (prev: any) => prev,
   });
 };
 

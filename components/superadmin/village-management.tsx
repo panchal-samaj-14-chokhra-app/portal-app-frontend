@@ -227,16 +227,6 @@ const VillageManagement: React.FC<VillageManagementProps> = ({ villages, isLoadi
       <Card className="bg-white/90 backdrop-blur-sm shadow-lg border-orange-200/50">
         <CardHeader>
           <div className="flex flex-col gap-3">
-            <div>
-              <CardTitle className="flex items-center text-orange-700">
-                <Building2 className="w-5 h-5 mr-2" />
-                गांवों की सूची
-              </CardTitle>
-              <CardDescription>
-                सभी पंजीकृत गांवों की विस्तृत जानकारी
-              </CardDescription>
-            </div>
-
             {/* Search & Filter Row */}
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
