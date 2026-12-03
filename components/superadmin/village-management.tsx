@@ -227,30 +227,14 @@ const VillageManagement: React.FC<VillageManagementProps> = ({ villages, isLoadi
       <Card className="bg-white/90 backdrop-blur-sm shadow-lg border-orange-200/50">
         <CardHeader>
           <div className="flex flex-col gap-3">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <div>
-                <CardTitle className="flex items-center text-orange-700">
-                  <Building2 className="w-5 h-5 mr-2" />
-                  गांवों की सूची
-                </CardTitle>
-                <CardDescription>
-                  सभी पंजीकृत गांवों की विस्तृत जानकारी
-                </CardDescription>
-              </div>
-
-              <div className="flex flex-wrap gap-2 sm:justify-end">
-                {chakolaList?.map((chakola) => (
-                  <Badge
-                    key={chakola.id}
-                    onClick={() => handleBadgeClick(chakola.id)}
-                    className={`cursor-pointer transition-all ${selectedId === chakola.id
-                      ? "bg-orange-600 text-white border-orange-600"
-                      : "border border-orange-600 text-orange-600 bg-transparent"}`}
-                  >
-                    {chakola.name}
-                  </Badge>
-                ))}
-              </div>
+            <div>
+              <CardTitle className="flex items-center text-orange-700">
+                <Building2 className="w-5 h-5 mr-2" />
+                गांवों की सूची
+              </CardTitle>
+              <CardDescription>
+                सभी पंजीकृत गांवों की विस्तृत जानकारी
+              </CardDescription>
             </div>
 
             {/* Search & Filter Row */}
