@@ -97,7 +97,8 @@ function SuperAdmin() {
   const [globalRole, setGlobalRole] = useState<string>("")
   const [onlyActive, setOnlyActive] = useState<boolean>(false)
   // Data hooks
-  const { data: villages, isLoading: isVillagesLoading } = useAllVillages({ selectedId: selectedId ?? "", page });
+  const [villageSearch, setVillageSearch] = useState("");
+  const { data: villages, isLoading: isVillagesLoading } = useAllVillages({ selectedId: selectedId ?? "", page, search: villageSearch });
   const { data: chokhlas, isLoading: isChokhlasLoading } = useAllChokhlas()
   const { data: users, isLoading: usersLoading, error: usersError } = useGetAllUserList(pagination, searchTerm, globalRole, onlyActive)
   const { data: pollsData, isLoading: pollsLoading, error: pollsError } = useGetPolls()
@@ -214,10 +215,13 @@ function SuperAdmin() {
           selectedId={selectedId}
           setSelectedId={(id) => {
             setSelectedId(id);
-            setPage(1); // reset to first page on filter change
+            setPage(1);
           }}
           pagination={villages?.pagination}
           onPageChange={(newPage) => setPage(newPage)}
+          userRole={userData?.user?.role as string}
+          searchTerm={villageSearch}
+          onSearchChange={(term) => { setVillageSearch(term); setPage(1); }}
         />
       case "chokhla":
         return (

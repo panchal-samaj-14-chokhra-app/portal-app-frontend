@@ -37,8 +37,12 @@ export const getVillageDetails = async (id: string) => {
   return data
 }
 
-export const getAllVillages = async ({ selectedId, page = 1 }: { selectedId: string, page: number }) => {
-  const { data } = await request.get(`/village?chakolaId=${selectedId}&page=${page}`);
+export const getAllVillages = async ({ selectedId, page = 1, search = '' }: { selectedId: string, page: number, search?: string }) => {
+  const params = new URLSearchParams();
+  if (selectedId) params.set('chakolaId', selectedId);
+  params.set('page', String(page));
+  if (search) params.set('search', search);
+  const { data } = await request.get(`/village?${params.toString()}`);
   return data;
 };
 
@@ -54,6 +58,16 @@ export const createVillage = async (payload: any) => {
 
 export const updateVillage = async (id: string, payload: any) => {
   const { data } = await request.put(`/village/${id}`, payload);
+  return data;
+}
+
+export const getVillageCascadeCount = async (id: string) => {
+  const { data } = await request.get(`/village/${id}/cascade-count`);
+  return data;
+}
+
+export const deleteVillage = async (id: string) => {
+  const { data } = await request.delete(`/village/${id}`);
   return data;
 }
 

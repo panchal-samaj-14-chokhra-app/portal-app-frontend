@@ -1,15 +1,33 @@
 "use client"
 import type React from "react"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Eye, MapPin, Users, Building2, Loader2, Pencil } from "lucide-react"
+import { Eye, MapPin, Users, Building2, Loader2, Pencil, Trash2, Search, AlertTriangle, X } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useUpdateVillage } from "@/data-hooks/mutation-query/useQueryAndMutation"
+import { useUpdateVillage, useDeleteVillage, useVillageCascadeCount } from "@/data-hooks/mutation-query/useQueryAndMutation"
 import { useToast } from "@/hooks/use-toast"
 import EditVillageForm from "./edit-village-form"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 interface Village {
   id: string
@@ -33,36 +51,79 @@ interface VillageManagementProps {
   chakolaList: chakolaList[],
   selectedId: string | null,
   setSelectedId: (id: string | null) => void
-  pagination?: { page: number; totalPages: number }; // 👈 add pagination info
-  onPageChange?: (page: number) => void; // 👈 handler for page change
+  pagination?: { page: number; totalPages: number };
+  onPageChange?: (page: number) => void;
   summary: {
     totalVillages: number
     totalFamilies: number
     totalPersons: number
     activeVillages: number
   }
+  userRole?: string
+  searchTerm?: string
+  onSearchChange?: (term: string) => void
 }
 
 interface chakolaList {
   id: string, name: string
 }
-const VillageManagement: React.FC<VillageManagementProps> = ({ villages, isLoading, chakolaList, selectedId, setSelectedId, pagination, onPageChange, summary }) => {
+const VillageManagement: React.FC<VillageManagementProps> = ({ villages, isLoading, chakolaList, selectedId, setSelectedId, pagination, onPageChange, summary, userRole, searchTerm = '', onSearchChange }) => {
   const router = useRouter()
   const { toast } = useToast()
   const updateVillageMutation = useUpdateVillage()
+  const deleteVillageMutation = useDeleteVillage()
   const [editVillage, setEditVillage] = useState<Village | null>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
+  const [deleteVillageId, setDeleteVillageId] = useState<string | null>(null)
+  const [deleteVillageName, setDeleteVillageName] = useState("")
+  const [localSearch, setLocalSearch] = useState(searchTerm)
+
+  const isSuperAdmin = userRole === "SUPER_ADMIN"
+
+  const { data: cascadeData } = useVillageCascadeCount(deleteVillageId || '')
+
+  useEffect(() => {
+    setLocalSearch(searchTerm)
+  }, [searchTerm])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (localSearch !== searchTerm) {
+        onSearchChange?.(localSearch)
+      }
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [localSearch])
 
   const handleViewVillage = (villageId: string) => {
     router.push(`/admin/village/${villageId}`)
   }
   const handleBadgeClick = (id: string) => {
-    setSelectedId(selectedId === id ? null : id); // toggle select/deselect
+    setSelectedId(selectedId === id ? null : id);
   };
 
   const handleEditVillage = (village: Village) => {
     setEditVillage(village)
     setIsEditOpen(true)
+  }
+
+  const handleDeleteClick = (village: Village) => {
+    setDeleteVillageId(village.id)
+    setDeleteVillageName(village.name)
+  }
+
+  const handleDeleteConfirm = () => {
+    if (!deleteVillageId) return
+    deleteVillageMutation.mutate(deleteVillageId, {
+      onSuccess: () => {
+        toast({ title: "गांव हटाया गया", description: `"${deleteVillageName}" सफलतापूर्वक हटा दिया गया।`, variant: "success" })
+        setDeleteVillageId(null)
+        setDeleteVillageName("")
+      },
+      onError: (err: any) => {
+        toast({ title: "हटाने में त्रुटि", description: err?.message || "गांव हटाने में समस्या हुई।", variant: "destructive" })
+      },
+    })
   }
 
   const handleEditSubmit = (villageId: string, data: any) => {
@@ -165,34 +226,60 @@ const VillageManagement: React.FC<VillageManagementProps> = ({ villages, isLoadi
       {/* Villages Table/Cards */}
       <Card className="bg-white/90 backdrop-blur-sm shadow-lg border-orange-200/50">
         <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            {/* Left Section: Title & Description */}
-            <div>
-              <CardTitle className="flex items-center text-orange-700">
-                <Building2 className="w-5 h-5 mr-2" />
-                गांवों की सूची
-              </CardTitle>
-              <CardDescription>
-                सभी पंजीकृत गांवों की विस्तृत जानकारी
-              </CardDescription>
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center text-orange-700">
+                  <Building2 className="w-5 h-5 mr-2" />
+                  गांवों की सूची
+                </CardTitle>
+                <CardDescription>
+                  सभी पंजीकृत गांवों की विस्तृत जानकारी
+                </CardDescription>
+              </div>
+
+              <div className="flex flex-wrap gap-2 sm:justify-end">
+                {chakolaList?.map((chakola) => (
+                  <Badge
+                    key={chakola.id}
+                    onClick={() => handleBadgeClick(chakola.id)}
+                    className={`cursor-pointer transition-all ${selectedId === chakola.id
+                      ? "bg-orange-600 text-white border-orange-600"
+                      : "border border-orange-600 text-orange-600 bg-transparent"}`}
+                  >
+                    {chakola.name}
+                  </Badge>
+                ))}
+              </div>
             </div>
 
-            {/* Right Section: Badges */}
-            <div className="flex flex-wrap gap-2 sm:justify-end">
-              {chakolaList?.map((chakola) => (
-                <Badge
-                  key={chakola.id}
-                  onClick={() => handleBadgeClick(chakola.id)}
-                  className={`
-            cursor-pointer transition-all
-            ${selectedId === chakola.id
-                      ? "bg-orange-600 text-white border-orange-600" // Solid style
-                      : "border border-orange-600 text-orange-600 bg-transparent"} // Outline style
-          `}
-                >
-                  {chakola.name}
-                </Badge>
-              ))}
+            {/* Search & Filter Row */}
+            <div className="flex flex-col sm:flex-row gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder="गांव खोजें (नाम, सदस्य, जिला...)"
+                  value={localSearch}
+                  onChange={(e) => setLocalSearch(e.target.value)}
+                  className="pl-9 border-orange-200 focus:border-orange-400 focus:ring-orange-400"
+                />
+                {localSearch && (
+                  <button onClick={() => { setLocalSearch(''); onSearchChange?.(''); }} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              <Select value={selectedId || "all"} onValueChange={(val) => { setSelectedId(val === "all" ? null : val); }}>
+                <SelectTrigger className="w-full sm:w-[200px] border-orange-200">
+                  <SelectValue placeholder="चोखरा चुनें" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">सभी चोखरा</SelectItem>
+                  {chakolaList?.map((chakola) => (
+                    <SelectItem key={chakola.id} value={chakola.id}>{chakola.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </CardHeader>
@@ -229,6 +316,16 @@ const VillageManagement: React.FC<VillageManagementProps> = ({ villages, isLoadi
                           >
                             <Pencil className="w-4 h-4" />
                           </Button>
+                          {isSuperAdmin && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleDeleteClick(village)}
+                              className="bg-transparent border-red-200 text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          )}
                         </div>
                       </div>
 
@@ -357,6 +454,17 @@ const VillageManagement: React.FC<VillageManagementProps> = ({ villages, isLoadi
                             <Pencil className="w-4 h-4 mr-1" />
                             संपादित करें
                           </Button>
+                          {isSuperAdmin && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleDeleteClick(village)}
+                              className="bg-transparent border-red-200 text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="w-4 h-4 mr-1" />
+                              हटाएं
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -452,6 +560,50 @@ const VillageManagement: React.FC<VillageManagementProps> = ({ villages, isLoadi
           chakolaList={chakolaList}
         />
       )}
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!deleteVillageId} onOpenChange={(open) => { if (!open) { setDeleteVillageId(null); setDeleteVillageName(""); } }}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-red-700">
+              <AlertTriangle className="w-5 h-5" />
+              गांव हटाने की पुष्टि करें
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <p>क्या आप <strong className="text-red-700">&quot;{deleteVillageName}&quot;</strong> गांव को हटाना चाहते हैं?</p>
+                {cascadeData?.data && (
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-3 space-y-1.5 text-sm">
+                    <p className="font-semibold text-red-700">इस गांव के साथ यह डेटा भी हटाया जाएगा:</p>
+                    <div className="grid grid-cols-2 gap-1 text-red-600">
+                      <span>👨‍👩‍👧‍👦 परिवार: <strong>{cascadeData.data.families}</strong></span>
+                      <span>👥 सदस्य: <strong>{cascadeData.data.persons}</strong></span>
+                      <span>👤 उपयोगकर्ता: <strong>{cascadeData.data.users}</strong></span>
+                      <span>🗳️ वोट: <strong>{cascadeData.data.votes}</strong></span>
+                      <span>📋 सर्वे: <strong>{cascadeData.data.surveyResponses}</strong></span>
+                    </div>
+                  </div>
+                )}
+                <p className="text-red-600 font-medium text-sm">⚠️ यह कार्य पूर्ववत नहीं किया जा सकता!</p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-gray-300">रद्द करें</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              className="bg-red-600 hover:bg-red-700 text-white"
+              disabled={(deleteVillageMutation as any).isPending}
+            >
+              {(deleteVillageMutation as any).isPending ? (
+                <><Loader2 className="w-4 h-4 mr-1 animate-spin" /> हटा रहे हैं...</>
+              ) : (
+                <><Trash2 className="w-4 h-4 mr-1" /> हां, हटाएं</>
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
     </div>
   )

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFamily, deleteFamilyWithId, getFamilyDetails, getVillageDetails, updateFamily, getAllVillages, createVillage, updateVillage, getChokhlaDetails, updateChokhla, getAllChokhlas, createChokhla, getAllVillagesWithChokhlaID, getAlluserList, fetchMemberDetails, updatePerson, toggleUserStatus, registerUser, getPolls, createPoll, updatePoll, submitVote, getPollsByVillage, getPollResultsById, getStaticData, getExcelData, getPdfData, getReportFile, getReportDashboard, getReportAnalytics, getPublicChokhlas, } from '../requests/village-family';
+import { createFamily, deleteFamilyWithId, getFamilyDetails, getVillageDetails, updateFamily, getAllVillages, createVillage, updateVillage, deleteVillage, getVillageCascadeCount, getChokhlaDetails, updateChokhla, getAllChokhlas, createChokhla, getAllVillagesWithChokhlaID, getAlluserList, fetchMemberDetails, updatePerson, toggleUserStatus, registerUser, getPolls, createPoll, updatePoll, submitVote, getPollsByVillage, getPollResultsById, getStaticData, getExcelData, getPdfData, getReportFile, getReportDashboard, getReportAnalytics, getPublicChokhlas, } from '../requests/village-family';
 import { createMember } from '../requests/village-family';
 import { removeMember as removeMemberRequest } from '../requests/village-family';
 import { deletePoll } from '../requests/village-family';
@@ -64,10 +64,10 @@ export const useVillageDetails = (villageId: string) => {
 }
 
 
-export const useAllVillages = ({ selectedId, page }: { selectedId?: string | null; page?: number }) => {
+export const useAllVillages = ({ selectedId, page, search }: { selectedId?: string | null; page?: number; search?: string }) => {
   return useQuery({
-    queryKey: ['all-villages', selectedId, page],
-    queryFn: () => getAllVillages({ selectedId, page }),
+    queryKey: ['all-villages', selectedId, page, search],
+    queryFn: () => getAllVillages({ selectedId: selectedId ?? '', page: page ?? 1, search }),
   });
 };
 
@@ -100,6 +100,25 @@ export const useUpdateVillage = () => {
     },
   });
 }
+
+export const useVillageCascadeCount = (villageId: string) => {
+  return useQuery({
+    queryKey: ['village-cascade-count', villageId],
+    queryFn: () => getVillageCascadeCount(villageId),
+    enabled: !!villageId,
+  });
+};
+
+export const useDeleteVillage = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (villageId: string) => deleteVillage(villageId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-villages'] });
+      queryClient.invalidateQueries({ queryKey: ['all-villages-with-chokhla-id'] });
+    },
+  });
+};
 
 export const useChokhlaDetails = (chokhlaId: string) => {
   return useQuery({
