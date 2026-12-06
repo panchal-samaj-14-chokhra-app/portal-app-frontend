@@ -13,7 +13,6 @@ import type { SevaService } from "@/data-hooks/requests/seva-counter"
 
 const CATEGORIES = [
   { key: "all", label: "सभी" },
-  { key: "shringar", label: "श्रृंगार" },
   { key: "puja", label: "पूजा" },
   { key: "havan", label: "हवन" },
   { key: "prasad", label: "प्रसाद" },
@@ -33,8 +32,11 @@ export default function ServiceGrid({ onAddToCart }: ServiceGridProps) {
   const [search, setSearch] = useState("")
 
   const filtered = (services || []).filter((s) => {
+    const cat = s.category || "other"
+    if (cat === "shringar") return false
+    const vis = s.visibility || "both"
+    if (vis === "website") return false
     if (activeCategory !== "all") {
-      const cat = s.category || "other"
       if (cat !== activeCategory) return false
     }
     if (search) {

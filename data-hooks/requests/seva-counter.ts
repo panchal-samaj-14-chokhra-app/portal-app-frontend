@@ -7,6 +7,7 @@ export type SevaService = {
   image?: string
   availability?: string
   category?: string
+  visibility?: string
 }
 
 export type CartItem = {

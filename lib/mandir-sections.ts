@@ -290,6 +290,7 @@ export const MANDIR_SECTIONS: SectionDef[] = [
       { key: "name", label: "उत्पाद का नाम" },
       { key: "price", label: "मूल्य (जैसे: ₹251)" },
       { key: "category", label: "श्रेणी", type: "select", options: [{ value: "shringar", label: "श्रृंगार" }, { value: "puja", label: "पूजा" }, { value: "havan", label: "हवन" }, { value: "prasad", label: "प्रसाद" }, { value: "donation", label: "दान" }, { value: "other", label: "अन्य सेवा" }] },
+      { key: "visibility", label: "कहाँ दिखाएं", type: "select", options: [{ value: "both", label: "दोनों (वेबसाइट + काउंटर)" }, { value: "website", label: "सिर्फ वेबसाइट" }, { value: "counter", label: "सिर्फ सेवा काउंटर" }] },
       { key: "availability", label: "उपलब्धता", type: "select", options: [{ value: "available", label: "उपलब्ध" }, { value: "out", label: "स्टॉक में नहीं" }] },
       { key: "description", label: "विवरण", type: "textarea" },
       { key: "image", label: "उत्पाद की इमेज", type: "image" },
