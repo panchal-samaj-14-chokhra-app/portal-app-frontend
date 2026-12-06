@@ -34,7 +34,7 @@ export type Booking = {
   email: string | null
   status: "pending" | "confirmed" | "cancelled" | "blocked"
   note: string | null
-  source: "website" | "admin"
+  source: "website" | "admin" | "counter"
   orderId: string | null
   amount: number | null
   paymentStatus: string | null
