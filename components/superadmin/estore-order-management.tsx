@@ -34,6 +34,7 @@ interface EstoreOrder {
   paymentMethod: string | null
   cfPaymentId: string | null
   items: OrderItem[]
+  serviceDate: string | null
   createdAt: string
   paidAt: string | null
 }
@@ -69,6 +70,10 @@ function formatDate(d: string) {
 
 function formatAmount(n: number) {
   return `₹${n.toLocaleString("en-IN")}`
+}
+
+function formatServiceDate(d: string) {
+  return new Date(d).toLocaleDateString("hi-IN", { year: "numeric", month: "long", day: "numeric", weekday: "long" })
 }
 
 function itemsSummary(items: OrderItem[]) {
@@ -123,6 +128,13 @@ function OrderDetailView({ order, onClose }: { order: EstoreOrder; onClose: () =
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {order.serviceDate && (
+          <div className="text-center py-3 bg-amber-50 rounded-lg border border-dashed border-amber-300">
+            <div className="text-xs text-amber-700 uppercase tracking-wide">सेवा तिथि</div>
+            <div className="text-lg font-bold text-orange-800 mt-1">📅 {formatServiceDate(order.serviceDate)}</div>
           </div>
         )}
 
@@ -237,6 +249,7 @@ export default function EstoreOrderManagement() {
         "ईमेल": o.customerEmail,
         "सेवाएँ": o.items?.map((it) => `${it.name} ×${it.quantity}`).join(", ") || "",
         "राशि (₹)": o.amount,
+        "सेवा तिथि": o.serviceDate ? formatServiceDate(o.serviceDate) : "",
         "भुगतान माध्यम": o.paymentMethod || "",
         "स्टेटस": STATUS_CONFIG[o.status]?.label || o.status,
         "दिनांक": formatDate(o.createdAt),
@@ -373,6 +386,7 @@ export default function EstoreOrderManagement() {
                   <th className="px-3 py-3 font-semibold text-gray-700">राशि</th>
                   <th className="px-3 py-3 font-semibold text-gray-700">माध्यम</th>
                   <th className="px-3 py-3 font-semibold text-gray-700">स्टेटस</th>
+                  <th className="px-3 py-3 font-semibold text-gray-700">सेवा तिथि</th>
                   <th className="px-3 py-3 font-semibold text-gray-700">दिनांक</th>
                   <th className="px-3 py-3 font-semibold text-gray-700 text-center">विवरण</th>
                 </tr>
@@ -409,6 +423,7 @@ export default function EstoreOrderManagement() {
                         <td className="px-3 py-2.5">
                           <Badge variant="outline" className={st.className}>{st.label}</Badge>
                         </td>
+                        <td className="px-3 py-2.5 text-gray-600 text-xs">{o.serviceDate ? formatServiceDate(o.serviceDate) : "—"}</td>
                         <td className="px-3 py-2.5 text-gray-600 text-xs">{formatDate(o.createdAt)}</td>
                         <td className="px-3 py-2.5 text-center">
                           <Button variant="ghost" size="sm" onClick={() => setViewOrder(o)} className="text-orange-600 hover:text-orange-700 hover:bg-orange-50 h-8 w-8 p-0" title="विवरण देखें">
@@ -418,7 +433,7 @@ export default function EstoreOrderManagement() {
                       </tr>
                       {isExpanded && o.items && o.items.length > 0 && (
                         <tr key={`${o.id}-items`} className="bg-orange-50/30">
-                          <td colSpan={9} className="px-6 py-2">
+                          <td colSpan={10} className="px-6 py-2">
                             <div className="text-xs font-semibold text-orange-700 mb-1">बुक की गई सेवाएँ:</div>
                             <div className="grid gap-1">
                               {o.items.map((item, i) => (
@@ -470,6 +485,10 @@ export default function EstoreOrderManagement() {
                       </div>
                     )}
                     <div className="grid grid-cols-2 gap-1 text-sm">
+                      {o.serviceDate && <>
+                        <div className="text-gray-500">सेवा तिथि</div>
+                        <div className="text-right font-semibold text-orange-700">{formatServiceDate(o.serviceDate)}</div>
+                      </>}
                       <div className="text-gray-500">भक्त</div>
                       <div className="text-right font-medium">{o.customerName}</div>
                       <div className="text-gray-500">फ़ोन</div>
