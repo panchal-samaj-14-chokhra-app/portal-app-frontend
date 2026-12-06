@@ -10,6 +10,7 @@ import {
   ShoppingCart,
   History,
   LayoutDashboard,
+  UserCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -23,6 +24,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import ProfileDialog from "@/components/seva-counter/ProfileDialog"
 
 const NAV_LINKS = [
   { href: "/seva-counter", label: "नई बुकिंग", icon: ShoppingCart },
@@ -43,6 +45,7 @@ export default function SevaCounterLayout({
   const pathname = usePathname()
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [showProfile, setShowProfile] = useState(false)
 
   const isActive = (href: string) =>
     href === "/seva-counter"
@@ -110,7 +113,15 @@ export default function SevaCounterLayout({
                       )
                     })}
                   </nav>
-                  <div className="p-4 border-t">
+                  <div className="p-4 border-t space-y-2">
+                    <Button
+                      onClick={() => { setMobileMenuOpen(false); setShowProfile(true) }}
+                      variant="outline"
+                      className="w-full justify-start text-orange-700 border-orange-200 hover:bg-orange-50 bg-transparent min-h-[44px]"
+                    >
+                      <UserCircle className="h-4 w-4 mr-3" />
+                      मेरी प्रोफ़ाइल
+                    </Button>
                     <Button
                       onClick={() => setShowLogoutConfirm(true)}
                       variant="outline"
@@ -160,11 +171,17 @@ export default function SevaCounterLayout({
             })}
           </nav>
 
-          {/* Right: Staff name + Logout */}
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="hidden sm:inline text-orange-100 text-sm truncate max-w-[140px]">
-              {session?.user?.name}
-            </span>
+          {/* Right: Staff name + Profile + Logout */}
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <button
+              onClick={() => setShowProfile(true)}
+              className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-white hover:bg-white/20 transition"
+            >
+              <UserCircle className="h-4 w-4" />
+              <span className="hidden sm:inline text-sm truncate max-w-[120px]">
+                {session?.user?.name}
+              </span>
+            </button>
             <Button
               onClick={() => setShowLogoutConfirm(true)}
               variant="ghost"
@@ -209,6 +226,8 @@ export default function SevaCounterLayout({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ProfileDialog open={showProfile} onOpenChange={setShowProfile} />
     </div>
   )
 }
