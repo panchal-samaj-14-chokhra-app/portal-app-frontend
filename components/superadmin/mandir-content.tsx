@@ -11,6 +11,7 @@ import MandirSubscribers from "./mandir-subscribers"
 import ShringarBookings from "./shringar-bookings"
 import SubmissionsList from "./submissions-list"
 import OrderBook from "./order-book"
+import DonationManagement from "./donation-management"
 import SectionFeatureFlags from "./section-feature-flags"
 import { useSearchParams, useRouter, usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
@@ -58,7 +59,11 @@ function DarshanLikeCount() {
   )
 }
 
-type SpecialKey = "blogs" | "subscribers" | "shringar" | "grievances" | "testimonials" | "order-book"
+type SpecialKey = "blogs" | "subscribers" | "shringar" | "grievances" | "testimonials" | "order-book" | "donations"
+
+const ESTORE_SPECIAL: { key: SpecialKey; title: string; note: string }[] = [
+  { key: "donations", title: "ऑनलाइन दान", note: "दान भुगतान सूची व रसीद" },
+]
 
 const SPECIAL_SECTIONS: { key: SpecialKey; title: string; note: string }[] = [
   { key: "order-book", title: "आदेश पुस्तिका", note: "आधिकारिक आदेश एवं पत्र लेखक" },
@@ -90,7 +95,7 @@ export default function MandirContent() {
 
   const sectionKey = searchParams.get("section")
   const activeCms: SectionDef | null = sectionKey ? MANDIR_SECTIONS.find((s) => s.key === sectionKey) || null : null
-  const activeSpecial = !activeCms && sectionKey ? SPECIAL_SECTIONS.find((s) => s.key === sectionKey) || null : null
+  const activeSpecial = !activeCms && sectionKey ? (SPECIAL_SECTIONS.find((s) => s.key === sectionKey) || ESTORE_SPECIAL.find((s) => s.key === sectionKey) || null) : null
 
   const openSection = (key: string) => {
     const params = new URLSearchParams(searchParams.toString())
@@ -125,6 +130,14 @@ export default function MandirContent() {
     return (
       <SpecialSectionView title="श्रृंगार बुकिंग" onBack={closeSection}>
         <ShringarBookings />
+      </SpecialSectionView>
+    )
+  }
+
+  if (activeSpecial?.key === "donations") {
+    return (
+      <SpecialSectionView title="ऑनलाइन दान — भुगतान सूची" onBack={closeSection}>
+        <DonationManagement />
       </SpecialSectionView>
     )
   }
@@ -179,6 +192,17 @@ export default function MandirContent() {
                       <p className="text-xs text-gray-500 mt-0.5">
                         {s.type === "html" ? "रिच-टेक्स्ट" : s.type === "items" || s.type === "custom" ? "सूची" : "विवरण"}
                       </p>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-orange-400" />
+                  </CardContent>
+                </Card>
+              ))}
+              {category === "ई-स्टोर व दान" && ESTORE_SPECIAL.map((s) => (
+                <Card key={s.key} className="hover:shadow-md transition-shadow cursor-pointer border-orange-200/60" onClick={() => openSection(s.key)}>
+                  <CardContent className="p-4 flex items-center justify-between">
+                    <div>
+                      <p className="font-medium text-gray-900">{s.title}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{s.note}</p>
                     </div>
                     <ChevronRight className="w-5 h-5 text-orange-400" />
                   </CardContent>
