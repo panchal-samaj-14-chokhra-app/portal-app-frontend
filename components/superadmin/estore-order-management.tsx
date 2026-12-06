@@ -285,7 +285,7 @@ export default function EstoreOrderManagement() {
       const allOrders: EstoreOrder[] = json.success ? json.data.orders : data.orders
 
       const rows = allOrders.map((o) => ({
-        "ऑर्डर संख्या": orderRef(o.orderId),
+        "ऑर्डर संख्या": orderRef(o),
         "Order ID": o.orderId,
         "भक्त का नाम": o.customerName,
         "फ़ोन": o.customerPhone,
