@@ -378,9 +378,15 @@ export default function ShringarBookings() {
                             <Badge className={`border-transparent ${STATUS[b.status].badge}`}>{STATUS[b.status].label}</Badge>
                           </td>
                           <td className="p-2.5">
-                            {ps ? <Badge className={`border-transparent ${ps.cls}`}>{ps.label}</Badge> : <span className="text-gray-400">—</span>}
+                            {ps ? (
+                              <Badge className={`border-transparent ${ps.cls}`}>{ps.label}</Badge>
+                            ) : b.source === "website" && b.status !== "blocked" ? (
+                              <Badge className="border-transparent bg-gray-100 text-gray-500">पुराना अनुरोध</Badge>
+                            ) : (
+                              <span className="text-gray-400">—</span>
+                            )}
                           </td>
-                          <td className="p-2.5 font-medium">{b.amount ? `₹${Number(b.amount).toLocaleString("en-IN")}` : "—"}</td>
+                          <td className="p-2.5 font-medium">{b.amount ? `₹${Number(b.amount).toLocaleString("en-IN")}` : b.status !== "blocked" && b.source === "website" ? <span className="text-gray-400">भुगतान नहीं</span> : "—"}</td>
                           <td className="p-2.5 text-xs text-gray-500">{b.source === "website" ? "वेबसाइट" : "एडमिन"}</td>
                           <td className="whitespace-nowrap p-2.5 text-right">
                             {b.status === "pending" && !b.paymentStatus && (
