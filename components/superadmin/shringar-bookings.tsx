@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { signOut } from "next-auth/react"
-import { Ban, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, CreditCard, Download, List, Loader2, Pencil, Receipt, Search, Trash2 } from "lucide-react"
+import { Ban, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, CreditCard, Download, List, Loader2, Pencil, Search, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -79,6 +79,7 @@ export default function ShringarBookings() {
   const [view, setView] = useState<"calendar" | "list">("calendar")
   const [monthIdx, setMonthIdx] = useState(0)
   const [dlg, setDlg] = useState<DialogState>({ mode: "closed" })
+  const [detailDate, setDetailDate] = useState("")
 
   // list filters
   const [q, setQ] = useState("")
@@ -185,8 +186,6 @@ export default function ShringarBookings() {
   const firstWd = new Date(Date.UTC(cur.y, cur.m, 1)).getUTCDay()
   const daysInMonth = new Date(Date.UTC(cur.y, cur.m + 1, 0)).getUTCDate()
   const cells: (number | null)[] = [...Array(firstWd).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
-
-  const [detailDate, setDetailDate] = useState("")
 
   const openDate = (date: string) => {
     const list = byDate.get(date)
