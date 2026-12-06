@@ -28,12 +28,18 @@ async function call(method: string, path: string, body?: unknown, retried = fals
 export type Booking = {
   id: string
   date: string
+  slot: string | null
   name: string
   phone: string | null
   email: string | null
   status: "pending" | "confirmed" | "cancelled" | "blocked"
   note: string | null
   source: "website" | "admin"
+  orderId: string | null
+  amount: number | null
+  paymentStatus: string | null
+  paymentMethod: string | null
+  paidAt: string | null
   createdAt: string
 }
 

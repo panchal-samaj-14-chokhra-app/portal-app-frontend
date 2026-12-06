@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { signOut } from "next-auth/react"
-import { Ban, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Download, List, Loader2, Pencil, Search, Trash2 } from "lucide-react"
+import { Ban, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, CreditCard, Download, List, Loader2, Pencil, Receipt, Search, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -18,6 +18,19 @@ import {
   useShringarBookings,
   useUpdateBooking,
 } from "@/data-hooks/mutation-query/useShringar"
+
+const SLOT_LABELS: Record<string, string> = { pratah: "प्रातः दर्शन", madhyantar: "मध्यान्तर" }
+const PAYMENT_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
+  PAID: { label: "भुगतान सफल", cls: "bg-green-100 text-green-700" },
+  PENDING: { label: "भुगतान बाकी", cls: "bg-amber-100 text-amber-700" },
+  FAILED: { label: "भुगतान असफल", cls: "bg-red-100 text-red-700" },
+  DROPPED: { label: "भुगतान छोड़ा", cls: "bg-gray-100 text-gray-600" },
+}
+
+function receiptNo(orderId: string | null) {
+  if (!orderId) return ""
+  return orderId.replace("shringar_", "SHR-").split("_")[0] + orderId.slice(-6).toUpperCase()
+}
 
 const MONTHS = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"]
 const WEEKDAYS = ["रवि", "सोम", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"]
@@ -73,12 +86,21 @@ export default function ShringarBookings() {
   const [scope, setScope] = useState<"upcoming" | "all">("upcoming")
 
   const active = useMemo(() => bookings.filter((b) => b.status !== "cancelled"), [bookings])
-  const byDate = useMemo(() => new Map(active.map((b) => [b.date, b])), [active])
+  const byDate = useMemo(() => {
+    const m = new Map<string, Booking[]>()
+    for (const b of active) {
+      const list = m.get(b.date) || []
+      list.push(b)
+      m.set(b.date, list)
+    }
+    return m
+  }, [active])
   const upcoming = active.filter((b) => b.date >= today)
   const counts = {
     pending: upcoming.filter((b) => b.status === "pending").length,
     confirmed: upcoming.filter((b) => b.status === "confirmed").length,
     blocked: upcoming.filter((b) => b.status === "blocked").length,
+    paid: upcoming.filter((b) => b.paymentStatus === "PAID").length,
   }
 
   const months = useMemo(() => {
@@ -100,9 +122,9 @@ export default function ShringarBookings() {
   const exportCsv = () => {
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
     const lines = [
-      ["तिथि", "नाम", "मोबाइल", "ईमेल", "स्थिति", "स्रोत", "टिप्पणी", "अनुरोध की तिथि"].map(esc).join(","),
+      ["तिथि", "स्लॉट", "नाम", "मोबाइल", "ईमेल", "स्थिति", "भुगतान", "राशि", "भुगतान माध्यम", "रसीद", "स्रोत", "टिप्पणी", "अनुरोध की तिथि"].map(esc).join(","),
       ...rows.map((b) =>
-        [b.date, b.name, b.phone, b.email, STATUS[b.status]?.label, b.source === "website" ? "वेबसाइट" : "एडमिन", b.note, b.createdAt?.slice(0, 10)]
+        [b.date, b.slot ? SLOT_LABELS[b.slot] || b.slot : "", b.name, b.phone, b.email, STATUS[b.status]?.label, b.paymentStatus ? PAYMENT_STATUS_LABELS[b.paymentStatus]?.label || b.paymentStatus : "", b.amount || "", b.paymentMethod || "", receiptNo(b.orderId), b.source === "website" ? "वेबसाइट" : "एडमिन", b.note, b.createdAt?.slice(0, 10)]
           .map(esc)
           .join(","),
       ),
@@ -164,23 +186,32 @@ export default function ShringarBookings() {
   const daysInMonth = new Date(Date.UTC(cur.y, cur.m + 1, 0)).getUTCDate()
   const cells: (number | null)[] = [...Array(firstWd).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
 
+  const [detailDate, setDetailDate] = useState("")
+
   const openDate = (date: string) => {
-    const b = byDate.get(date)
-    setDlg(b ? { mode: "edit", booking: b } : { mode: "add", date })
+    const list = byDate.get(date)
+    if (list && list.length === 1) {
+      setDlg({ mode: "edit", booking: list[0] })
+    } else if (list && list.length > 1) {
+      setDetailDate(date)
+    } else {
+      setDlg({ mode: "add", date })
+    }
   }
 
   return (
     <div className="space-y-4">
       {/* Summary */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { k: "pending", n: counts.pending, t: "प्रतीक्षा में" },
-          { k: "confirmed", n: counts.confirmed, t: "पुष्ट" },
-          { k: "blocked", n: counts.blocked, t: "बंद तिथियाँ" },
+          { k: "paid", n: counts.paid, t: "भुगतान सफल", color: "text-green-700" },
+          { k: "pending", n: counts.pending, t: "प्रतीक्षा में", color: "text-amber-700" },
+          { k: "confirmed", n: counts.confirmed, t: "पुष्ट", color: "text-blue-700" },
+          { k: "blocked", n: counts.blocked, t: "बंद तिथियाँ", color: "text-gray-600" },
         ].map((c) => (
           <Card key={c.k} className="border-orange-200/60 bg-white/90">
             <CardContent className="p-3 text-center">
-              <p className="text-2xl font-bold text-gray-900">{c.n}</p>
+              <p className={`text-2xl font-bold ${c.color}`}>{c.n}</p>
               <p className="text-xs text-gray-500">{c.t} (आगामी)</p>
             </CardContent>
           </Card>
@@ -253,20 +284,28 @@ export default function ShringarBookings() {
                 {cells.map((d, i) => {
                   if (d === null) return <div key={`b${i}`} />
                   const date = ymd(cur.y, cur.m, d)
-                  const b = byDate.get(date)
+                  const list = byDate.get(date) || []
                   const past = date < today
+                  const topStatus = list[0]?.status
+                  const cellCls = list.length > 0 ? (list.length >= 2 ? "bg-orange-50 border-orange-300 text-orange-900" : STATUS[topStatus]?.cell || "") : past ? "border-transparent bg-gray-50 text-gray-400" : "border-gray-200 bg-white text-gray-800 hover:border-orange-400"
                   return (
                     <button
                       key={date}
                       type="button"
                       onClick={() => openDate(date)}
-                      aria-label={`${prettyDate(date)}${b ? ` — ${STATUS[b.status].label}: ${b.name}` : " — खाली"}`}
-                      className={`min-h-[3.75rem] rounded-md border p-1 text-left transition hover:shadow sm:min-h-[4.5rem] ${
-                        b ? STATUS[b.status].cell : past ? "border-transparent bg-gray-50 text-gray-400" : "border-gray-200 bg-white text-gray-800 hover:border-orange-400"
-                      }`}
+                      aria-label={`${prettyDate(date)} — ${list.length} बुकिंग`}
+                      className={`min-h-[3.75rem] rounded-md border p-1 text-left transition hover:shadow sm:min-h-[4.5rem] ${cellCls}`}
                     >
                       <span className="block text-xs font-semibold sm:text-sm">{d}</span>
-                      {b && <span className="mt-0.5 block truncate text-[10px] leading-tight sm:text-xs">{b.status === "blocked" ? `बंद${b.name !== "तिथि बंद" ? ` · ${b.name}` : ""}` : b.name}</span>}
+                      {list.length === 1 && (
+                        <span className="mt-0.5 block truncate text-[10px] leading-tight sm:text-xs">
+                          {list[0].status === "blocked" ? "बंद" : list[0].name}
+                          {list[0].slot && <span className="text-[8px]"> ({SLOT_LABELS[list[0].slot] || list[0].slot})</span>}
+                        </span>
+                      )}
+                      {list.length >= 2 && (
+                        <span className="mt-0.5 block text-[10px] leading-tight sm:text-xs">{list.length} बुकिंग</span>
+                      )}
                     </button>
                   )
                 })}
@@ -312,31 +351,39 @@ export default function ShringarBookings() {
                 <p className="py-10 text-center text-gray-500">कोई बुकिंग नहीं मिली।</p>
               ) : (
                 <div className="overflow-x-auto rounded-md border">
-                  <table className="w-full min-w-[720px] text-sm">
+                  <table className="w-full min-w-[900px] text-sm">
                     <thead className="bg-orange-50 text-left text-xs uppercase text-gray-600">
                       <tr>
                         <th className="p-2.5">तिथि</th>
+                        <th className="p-2.5">स्लॉट</th>
                         <th className="p-2.5">नाम</th>
                         <th className="p-2.5">मोबाइल</th>
-                        <th className="p-2.5">ईमेल</th>
                         <th className="p-2.5">स्थिति</th>
+                        <th className="p-2.5">भुगतान</th>
+                        <th className="p-2.5">राशि</th>
                         <th className="p-2.5">स्रोत</th>
                         <th className="p-2.5 text-right">कार्य</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
-                      {rows.map((b) => (
-                        <tr key={b.id} className={b.status === "pending" ? "bg-amber-50/50" : ""}>
+                      {rows.map((b) => {
+                        const ps = b.paymentStatus ? PAYMENT_STATUS_LABELS[b.paymentStatus] : null
+                        return (
+                        <tr key={b.id} className={b.paymentStatus === "PAID" ? "bg-green-50/40" : b.status === "pending" ? "bg-amber-50/50" : ""}>
                           <td className="whitespace-nowrap p-2.5 font-medium">{prettyDate(b.date)}</td>
+                          <td className="p-2.5 text-xs">{b.slot ? SLOT_LABELS[b.slot] || b.slot : "—"}</td>
                           <td className="p-2.5">{b.status === "blocked" ? <span className="text-gray-500">{b.name}</span> : b.name}</td>
                           <td className="p-2.5">{b.phone ? <a href={`tel:${b.phone}`} className="text-orange-700 hover:underline">{b.phone}</a> : "—"}</td>
-                          <td className="max-w-[10rem] truncate p-2.5">{b.email || "—"}</td>
                           <td className="p-2.5">
                             <Badge className={`border-transparent ${STATUS[b.status].badge}`}>{STATUS[b.status].label}</Badge>
                           </td>
+                          <td className="p-2.5">
+                            {ps ? <Badge className={`border-transparent ${ps.cls}`}>{ps.label}</Badge> : <span className="text-gray-400">—</span>}
+                          </td>
+                          <td className="p-2.5 font-medium">{b.amount ? `₹${Number(b.amount).toLocaleString("en-IN")}` : "—"}</td>
                           <td className="p-2.5 text-xs text-gray-500">{b.source === "website" ? "वेबसाइट" : "एडमिन"}</td>
                           <td className="whitespace-nowrap p-2.5 text-right">
-                            {b.status === "pending" && (
+                            {b.status === "pending" && !b.paymentStatus && (
                               <Button size="sm" variant="outline" className="mr-1 h-7 border-green-300 px-2 text-green-700" onClick={() => quickStatus(b, "confirmed")}>
                                 पुष्टि
                               </Button>
@@ -346,7 +393,8 @@ export default function ShringarBookings() {
                             </Button>
                           </td>
                         </tr>
-                      ))}
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -355,6 +403,36 @@ export default function ShringarBookings() {
           )}
         </CardContent>
       </Card>
+
+      {/* Date detail dialog when 2 bookings on same date */}
+      <Dialog open={!!detailDate} onOpenChange={(o) => !o && setDetailDate("")}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-orange-700">{detailDate && prettyDate(detailDate)} — बुकिंग</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            {(byDate.get(detailDate) || []).map((b) => {
+              const ps = b.paymentStatus ? PAYMENT_STATUS_LABELS[b.paymentStatus] : null
+              return (
+                <div key={b.id} className="flex items-center justify-between rounded-lg border p-3">
+                  <div>
+                    <p className="font-medium">{b.status === "blocked" ? "बंद" : b.name}</p>
+                    <p className="text-xs text-gray-500">{b.slot ? SLOT_LABELS[b.slot] || b.slot : "—"}</p>
+                    {ps && <Badge className={`mt-1 border-transparent ${ps.cls}`}>{ps.label}</Badge>}
+                    {b.amount && <span className="ml-2 text-xs font-semibold text-green-700">₹{Number(b.amount).toLocaleString("en-IN")}</span>}
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={() => { setDetailDate(""); setDlg({ mode: "edit", booking: b }) }}>
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                </div>
+              )
+            })}
+            <Button variant="outline" className="w-full" onClick={() => { setDetailDate(""); setDlg({ mode: "add", date: detailDate }) }}>
+              <CalendarPlus className="mr-1 h-4 w-4" />और बुकिंग जोड़ें
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <BookingDialog
         state={dlg}
@@ -451,6 +529,7 @@ function DialogForm({ state, today, maxDate, saving, onClose, onCreate, onUpdate
   const editing: Booking | null = state.mode === "edit" ? state.booking : null
   const [date, setDate] = useState<string>(editing?.date || (state.mode === "add" ? state.date : addDays(today, 1)))
   const [toDate, setToDate] = useState<string>(addDays(today, 1))
+  const [slot, setSlot] = useState<string>(editing?.slot || "pratah")
   const [name, setName] = useState(editing?.name || "")
   const [phone, setPhone] = useState(editing?.phone || "")
   const [email, setEmail] = useState(editing?.email || "")
@@ -471,7 +550,7 @@ function DialogForm({ state, today, maxDate, saving, onClose, onCreate, onUpdate
       return onBlock(dates, name)
     }
     if (!isBlock && name.trim().length < 2) return setErr("कृपया नाम दर्ज करें")
-    const payload: Partial<Booking> = { date, name, phone: isBlock ? null : phone, email: isBlock ? null : email, status: status as Booking["status"], note }
+    const payload: Partial<Booking> = { date, slot, name, phone: isBlock ? null : phone, email: isBlock ? null : email, status: status as Booking["status"], note }
     if (editing) onUpdate(editing.id, payload)
     else onCreate(payload)
   }
@@ -485,9 +564,29 @@ function DialogForm({ state, today, maxDate, saving, onClose, onCreate, onUpdate
       </DialogHeader>
 
       {editing && (
-        <p className="text-xs text-gray-500">
-          {editing.source === "website" ? "वेबसाइट से प्राप्त अनुरोध" : "एडमिन द्वारा जोड़ा गया"} · {new Date(editing.createdAt).toLocaleString("hi-IN")}
-        </p>
+        <div className="space-y-2">
+          <p className="text-xs text-gray-500">
+            {editing.source === "website" ? "वेबसाइट से प्राप्त अनुरोध" : "एडमिन द्वारा जोड़ा गया"} · {new Date(editing.createdAt).toLocaleString("hi-IN")}
+            {editing.slot && <> · <span className="font-medium">{SLOT_LABELS[editing.slot] || editing.slot}</span></>}
+          </p>
+          {editing.paymentStatus && (
+            <div className="rounded-lg border border-green-200 bg-green-50/50 p-3 text-sm">
+              <div className="mb-1 flex items-center gap-1.5 font-medium text-green-800">
+                <CreditCard className="h-4 w-4" />भुगतान जानकारी
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                <span className="text-gray-500">स्थिति:</span>
+                <Badge className={`w-fit border-transparent ${PAYMENT_STATUS_LABELS[editing.paymentStatus]?.cls || "bg-gray-100"}`}>
+                  {PAYMENT_STATUS_LABELS[editing.paymentStatus]?.label || editing.paymentStatus}
+                </Badge>
+                {editing.amount && <><span className="text-gray-500">राशि:</span><span className="font-semibold">₹{Number(editing.amount).toLocaleString("en-IN")}</span></>}
+                {editing.paymentMethod && <><span className="text-gray-500">माध्यम:</span><span>{editing.paymentMethod}</span></>}
+                {editing.orderId && <><span className="text-gray-500">रसीद:</span><span className="font-mono text-[11px]">{receiptNo(editing.orderId)}</span></>}
+                {editing.paidAt && <><span className="text-gray-500">भुगतान तिथि:</span><span>{new Date(editing.paidAt).toLocaleString("hi-IN")}</span></>}
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       {state.mode === "block" ? (
@@ -508,10 +607,17 @@ function DialogForm({ state, today, maxDate, saving, onClose, onCreate, onUpdate
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">तिथि</label>
               <input type="date" required value={date} min={editing ? undefined : today} max={maxDate} onChange={(e) => setDate(e.target.value)} className={fieldClass} />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">स्लॉट</label>
+              <select value={slot} onChange={(e) => setSlot(e.target.value)} className={fieldClass}>
+                <option value="pratah">प्रातः दर्शन</option>
+                <option value="madhyantar">मध्यान्तर</option>
+              </select>
             </div>
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">स्थिति</label>
@@ -519,7 +625,7 @@ function DialogForm({ state, today, maxDate, saving, onClose, onCreate, onUpdate
                 <option value="pending">प्रतीक्षा में</option>
                 <option value="confirmed">पुष्ट</option>
                 <option value="blocked">बंद (उपलब्ध नहीं)</option>
-                {editing && <option value="cancelled">रद्द (तिथि खाली होगी)</option>}
+                {editing && <option value="cancelled">रद्द (स्लॉट खाली होगा)</option>}
               </select>
             </div>
           </div>
