@@ -29,12 +29,17 @@ interface EstoreOrder {
   currency: string
   status: string
   customerName: string
-  customerEmail: string
+  customerEmail: string | null
   customerPhone: string
   paymentMethod: string | null
   cfPaymentId: string | null
   items: OrderItem[]
   serviceDate: string | null
+  source: string
+  bookingNumber: string | null
+  staffName: string | null
+  transactionRef: string | null
+  customerGotra: string | null
   createdAt: string
   paidAt: string | null
 }
@@ -58,8 +63,21 @@ const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
   DROPPED: { label: "छोड़ा गया", className: "bg-orange-100 text-orange-700 border-orange-200" },
 }
 
-function orderRef(orderId: string) {
-  return "ESO-" + orderId.slice(-10).toUpperCase()
+function orderRef(order: EstoreOrder) {
+  if (order.bookingNumber) return order.bookingNumber
+  return "ESO-" + order.orderId.slice(-10).toUpperCase()
+}
+
+const SOURCE_LABELS: Record<string, { label: string; className: string }> = {
+  website: { label: "वेबसाइट", className: "bg-blue-50 text-blue-700 border-blue-200" },
+  OFFLINE_COUNTER: { label: "काउंटर", className: "bg-purple-50 text-purple-700 border-purple-200" },
+}
+
+const PAYMENT_LABELS: Record<string, string> = {
+  CASH: "नकद",
+  UPI: "UPI",
+  POS_CARD: "कार्ड",
+  OTHER: "अन्य",
 }
 
 function formatDate(d: string) {
@@ -83,8 +101,9 @@ function itemsSummary(items: OrderItem[]) {
 }
 
 function OrderDetailView({ order, onClose }: { order: EstoreOrder; onClose: () => void }) {
-  const ref = orderRef(order.orderId)
+  const ref = orderRef(order)
   const st = STATUS_CONFIG[order.status] || STATUS_CONFIG.PENDING
+  const srcCfg = SOURCE_LABELS[order.source] || SOURCE_LABELS.website
   const date = formatDate(order.paidAt || order.createdAt)
 
   return (
@@ -92,7 +111,7 @@ function OrderDetailView({ order, onClose }: { order: EstoreOrder; onClose: () =
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2 text-orange-700">
           <ShoppingBag className="w-5 h-5" />
-          ई-सेवा ऑर्डर — {ref}
+          {order.source === "OFFLINE_COUNTER" ? "काउंटर बुकिंग" : "ई-सेवा ऑर्डर"} — {ref}
         </DialogTitle>
       </DialogHeader>
       <div className="space-y-4 p-2">
@@ -164,6 +183,28 @@ function OrderDetailView({ order, onClose }: { order: EstoreOrder; onClose: () =
             <span className="font-semibold">{date}</span>
           </div>
           <div className="flex justify-between py-2">
+            <span className="text-gray-500">स्रोत</span>
+            <Badge variant="outline" className={srcCfg.className}>{srcCfg.label}</Badge>
+          </div>
+          {order.customerGotra && (
+            <div className="flex justify-between py-2">
+              <span className="text-gray-500">गोत्र</span>
+              <span className="font-semibold">{order.customerGotra}</span>
+            </div>
+          )}
+          {order.transactionRef && (
+            <div className="flex justify-between py-2">
+              <span className="text-gray-500">लेनदेन संदर्भ</span>
+              <span className="font-mono text-xs font-semibold">{order.transactionRef}</span>
+            </div>
+          )}
+          {order.staffName && (
+            <div className="flex justify-between py-2">
+              <span className="text-gray-500">काउंटर स्टाफ</span>
+              <span className="font-semibold">{order.staffName}</span>
+            </div>
+          )}
+          <div className="flex justify-between py-2">
             <span className="text-gray-500">Order ID</span>
             <span className="font-mono text-xs font-semibold break-all">{order.orderId}</span>
           </div>
@@ -186,6 +227,7 @@ export default function EstoreOrderManagement() {
   const [toDate, setToDate] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
+  const [sourceFilter, setSourceFilter] = useState("all")
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [viewOrder, setViewOrder] = useState<EstoreOrder | null>(null)
   const [expandedRow, setExpandedRow] = useState<string | null>(null)
@@ -201,6 +243,7 @@ export default function EstoreOrderManagement() {
       const token = await getAccessToken()
       const params = new URLSearchParams({ page: String(page), limit: "20" })
       if (statusFilter !== "all") params.set("status", statusFilter)
+      if (sourceFilter !== "all") params.set("source", sourceFilter)
       if (fromDate) params.set("from", fromDate)
       if (toDate) params.set("to", toDate)
       if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim())
@@ -215,7 +258,7 @@ export default function EstoreOrderManagement() {
     } finally {
       setLoading(false)
     }
-  }, [page, statusFilter, fromDate, toDate, debouncedSearch])
+  }, [page, statusFilter, sourceFilter, fromDate, toDate, debouncedSearch])
 
   useEffect(() => { fetchOrders() }, [fetchOrders])
 
@@ -334,6 +377,17 @@ export default function EstoreOrderManagement() {
           </SelectContent>
         </Select>
 
+        <Select value={sourceFilter} onValueChange={(v) => { setSourceFilter(v); setPage(1) }}>
+          <SelectTrigger className="w-32 h-9">
+            <SelectValue placeholder="स्रोत" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">सभी स्रोत</SelectItem>
+            <SelectItem value="website">वेबसाइट</SelectItem>
+            <SelectItem value="OFFLINE_COUNTER">काउंटर</SelectItem>
+          </SelectContent>
+        </Select>
+
         <Input
           type="date"
           value={fromDate}
@@ -393,8 +447,9 @@ export default function EstoreOrderManagement() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {data.orders.map((o) => {
-                  const ref = orderRef(o.orderId)
+                  const ref = orderRef(o)
                   const st = STATUS_CONFIG[o.status] || STATUS_CONFIG.PENDING
+                  const srcCfg = SOURCE_LABELS[o.source] || SOURCE_LABELS.website
                   const isExpanded = expandedRow === o.id
                   return (
                     <>
@@ -406,6 +461,7 @@ export default function EstoreOrderManagement() {
                               {copiedId === ref ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
                           </div>
+                          <Badge variant="outline" className={`text-[10px] mt-0.5 ${srcCfg.className}`}>{srcCfg.label}</Badge>
                         </td>
                         <td className="px-3 py-2.5 font-medium text-gray-900">{o.customerName}</td>
                         <td className="px-3 py-2.5 text-gray-600">{o.customerPhone}</td>
@@ -419,7 +475,7 @@ export default function EstoreOrderManagement() {
                           </button>
                         </td>
                         <td className="px-3 py-2.5 font-semibold text-gray-900">{formatAmount(o.amount)}</td>
-                        <td className="px-3 py-2.5 text-gray-600">{o.paymentMethod || "—"}</td>
+                        <td className="px-3 py-2.5 text-gray-600">{o.paymentMethod ? (PAYMENT_LABELS[o.paymentMethod] || o.paymentMethod) : "—"}</td>
                         <td className="px-3 py-2.5">
                           <Badge variant="outline" className={st.className}>{st.label}</Badge>
                         </td>
@@ -456,8 +512,9 @@ export default function EstoreOrderManagement() {
           {/* Mobile cards */}
           <div className="md:hidden space-y-3">
             {data.orders.map((o) => {
-              const ref = orderRef(o.orderId)
+              const ref = orderRef(o)
               const st = STATUS_CONFIG[o.status] || STATUS_CONFIG.PENDING
+              const srcCfg = SOURCE_LABELS[o.source] || SOURCE_LABELS.website
               return (
                 <Card key={o.id} className="border-gray-200">
                   <CardContent className="p-4 space-y-2">
@@ -468,7 +525,10 @@ export default function EstoreOrderManagement() {
                           {copiedId === ref ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
                       </div>
-                      <Badge variant="outline" className={st.className}>{st.label}</Badge>
+                      <div className="flex items-center gap-1">
+                        <Badge variant="outline" className={st.className}>{st.label}</Badge>
+                        <Badge variant="outline" className={`text-[10px] ${srcCfg.className}`}>{srcCfg.label}</Badge>
+                      </div>
                     </div>
                     <div className="text-center">
                       <span className="text-2xl font-bold text-orange-700">{formatAmount(o.amount)}</span>

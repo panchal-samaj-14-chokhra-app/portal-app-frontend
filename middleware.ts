@@ -25,9 +25,19 @@ export async function middleware(req: NextRequest) {
   if (req.nextUrl.pathname.startsWith("/mandir-admin") && token.role !== "MANDIR_ADMIN") {
     return NextResponse.redirect(new URL("/login", req.url))
   }
+
+  // the seva counter is for MANDIR_ADMIN and SUPER_ADMIN
+  if (
+    req.nextUrl.pathname.startsWith("/seva-counter") &&
+    token.role !== "MANDIR_ADMIN" &&
+    token.role !== "SUPER_ADMIN"
+  ) {
+    return NextResponse.redirect(new URL("/login", req.url))
+  }
+
   return NextResponse.next()
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/mandir-admin/:path*"],
+  matcher: ["/admin/:path*", "/mandir-admin/:path*", "/seva-counter/:path*"],
 }
