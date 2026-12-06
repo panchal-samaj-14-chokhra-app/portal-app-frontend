@@ -27,6 +27,7 @@ interface Donation {
   customerPhone: string
   paymentMethod: string | null
   cfPaymentId: string | null
+  note: string | null
   source: string
   createdAt: string
   paidAt: string | null
@@ -65,6 +66,11 @@ function formatAmount(n: number) {
   return `₹${n.toLocaleString("en-IN")}`
 }
 
+function donationType(note: string | null) {
+  if (!note) return { label: "सामान्य दान", className: "bg-blue-50 text-blue-700 border-blue-200" }
+  return { label: note, className: "bg-purple-50 text-purple-700 border-purple-200" }
+}
+
 function ReceiptView({ donation, onClose }: { donation: Donation; onClose: () => void }) {
   const rNo = receiptNo(donation.orderId)
   const st = STATUS_CONFIG[donation.status] || STATUS_CONFIG.PENDING
@@ -91,6 +97,7 @@ function ReceiptView({ donation, onClose }: { donation: Donation; onClose: () =>
         </div>
 
         <div className="text-center py-3 bg-orange-50 rounded-lg">
+          {donation.note && <div className="text-sm font-bold text-purple-700 mb-1">{donation.note}</div>}
           <div className="text-xs text-gray-500 uppercase tracking-wide">दान राशि</div>
           <div className="text-3xl font-bold text-orange-800">{formatAmount(donation.amount)}</div>
         </div>
@@ -203,6 +210,7 @@ export default function DonationManagement() {
         "दानकर्ता": d.customerName,
         "फ़ोन": d.customerPhone,
         "ईमेल": d.customerEmail,
+        "प्रकार": d.note || "सामान्य दान",
         "राशि (₹)": d.amount,
         "भुगतान माध्यम": d.paymentMethod || "",
         "स्टेटस": STATUS_CONFIG[d.status]?.label || d.status,
@@ -256,6 +264,7 @@ export default function DonationManagement() {
           <div>दिनांक: <strong style="color:#222;">${date}</strong></div>
         </div>
         <div style="text-align:center;padding:20px;margin-bottom:25px;background:linear-gradient(135deg,#FFF9F0,#FFF5E6);border-radius:10px;">
+          ${d.note ? `<div style="font-size:14px;font-weight:bold;color:#6B21A8;margin-bottom:6px;">${d.note}</div>` : ''}
           <div style="font-size:11px;color:#8B0000;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">दान राशि / Donation Amount</div>
           <div style="font-size:36px;font-weight:bold;color:#8B0000;">₹${amount}/-</div>
         </div>
@@ -424,6 +433,7 @@ export default function DonationManagement() {
                   <th className="px-3 py-3 font-semibold text-gray-700">रसीद संख्या</th>
                   <th className="px-3 py-3 font-semibold text-gray-700">दानकर्ता</th>
                   <th className="px-3 py-3 font-semibold text-gray-700">फ़ोन</th>
+                  <th className="px-3 py-3 font-semibold text-gray-700">प्रकार</th>
                   <th className="px-3 py-3 font-semibold text-gray-700">राशि</th>
                   <th className="px-3 py-3 font-semibold text-gray-700">माध्यम</th>
                   <th className="px-3 py-3 font-semibold text-gray-700">स्टेटस</th>
@@ -448,6 +458,11 @@ export default function DonationManagement() {
                       </td>
                       <td className="px-3 py-2.5 font-medium text-gray-900">{d.customerName}</td>
                       <td className="px-3 py-2.5 text-gray-600">{d.customerPhone}</td>
+                      <td className="px-3 py-2.5">
+                        <Badge variant="outline" className={donationType(d.note).className + " text-xs"}>
+                          {donationType(d.note).label}
+                        </Badge>
+                      </td>
                       <td className="px-3 py-2.5 font-semibold text-gray-900">{formatAmount(d.amount)}</td>
                       <td className="px-3 py-2.5 text-gray-600">{d.paymentMethod || "—"}</td>
                       <td className="px-3 py-2.5">
@@ -497,7 +512,10 @@ export default function DonationManagement() {
                       <Badge variant="outline" className={st.className}>{st.label}</Badge>
                     </div>
                     <div className="text-center">
-                      <span className="text-2xl font-bold text-orange-700">{formatAmount(d.amount)}</span>
+                      <Badge variant="outline" className={donationType(d.note).className + " text-xs mb-1"}>
+                        {donationType(d.note).label}
+                      </Badge>
+                      <div><span className="text-2xl font-bold text-orange-700">{formatAmount(d.amount)}</span></div>
                     </div>
                     <div className="grid grid-cols-2 gap-1 text-sm">
                       <div className="text-gray-500">दानकर्ता</div>
