@@ -10,7 +10,6 @@ import {
   ShoppingCart,
   History,
   LayoutDashboard,
-  Sparkles,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -27,7 +26,6 @@ import {
 
 const NAV_LINKS = [
   { href: "/seva-counter", label: "नई बुकिंग", icon: ShoppingCart },
-  { href: "/seva-counter/shringar", label: "श्रृंगार बुकिंग", icon: Sparkles },
   { href: "/seva-counter/history", label: "बुकिंग इतिहास", icon: History },
   {
     href: "/seva-counter/dashboard",

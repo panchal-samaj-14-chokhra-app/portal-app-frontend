@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { Search } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { Search, Sparkles } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -13,6 +14,7 @@ import type { SevaService } from "@/data-hooks/requests/seva-counter"
 
 const CATEGORIES = [
   { key: "all", label: "सभी" },
+  { key: "shringar", label: "श्रृंगार" },
   { key: "puja", label: "पूजा" },
   { key: "havan", label: "हवन" },
   { key: "prasad", label: "प्रसाद" },
@@ -27,6 +29,7 @@ interface ServiceGridProps {
 }
 
 export default function ServiceGrid({ onAddToCart }: ServiceGridProps) {
+  const router = useRouter()
   const { data: services, isLoading } = useSevaServices()
   const [activeCategory, setActiveCategory] = useState("all")
   const [search, setSearch] = useState("")
@@ -36,7 +39,7 @@ export default function ServiceGrid({ onAddToCart }: ServiceGridProps) {
     if (cat === "shringar") return false
     const vis = s.visibility || "both"
     if (vis === "website") return false
-    if (activeCategory !== "all") {
+    if (activeCategory !== "all" && activeCategory !== "shringar") {
       if (cat !== activeCategory) return false
     }
     if (search) {
@@ -45,6 +48,9 @@ export default function ServiceGrid({ onAddToCart }: ServiceGridProps) {
     }
     return true
   })
+
+  const showShringarCard = activeCategory === "all" || activeCategory === "shringar"
+  const shringarMatchesSearch = !search || "श्रृंगार बुकिंग".toLowerCase().includes(search.toLowerCase()) || "shringar".includes(search.toLowerCase())
 
   return (
     <div className="flex flex-col h-full gap-3">
@@ -89,13 +95,37 @@ export default function ServiceGrid({ onAddToCart }: ServiceGridProps) {
               <Skeleton key={i} className="h-[100px] rounded-lg" />
             ))}
           </div>
-        ) : filtered.length === 0 ? (
+        ) : filtered.length === 0 && !(showShringarCard && shringarMatchesSearch) ? (
           <div className="flex items-center justify-center h-40 text-muted-foreground">
             कोई सेवा उपलब्ध नहीं
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {filtered.map((service, i) => (
+            {/* Shringar booking card */}
+            {showShringarCard && shringarMatchesSearch && (
+              <Card
+                className="relative cursor-pointer min-h-[100px] p-3 flex flex-col justify-between hover:shadow-md hover:scale-[1.02] transition-all duration-150 active:scale-[0.98] border-orange-200 bg-orange-50/50"
+                onClick={() => router.push("/seva-counter/shringar")}
+              >
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4 text-orange-600" />
+                    <p className="font-semibold text-base leading-tight">श्रृंगार बुकिंग</p>
+                  </div>
+                  <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                    प्रतिदिन 2 स्लॉट — प्रातः दर्शन और मध्यान्तर
+                  </p>
+                </div>
+                <div className="flex justify-end mt-2">
+                  <Badge variant="secondary" className="bg-orange-100 text-orange-700 font-semibold">
+                    ₹{fmt.format(2100)}
+                  </Badge>
+                </div>
+              </Card>
+            )}
+
+            {/* Regular service cards */}
+            {activeCategory !== "shringar" && filtered.map((service, i) => (
               <Card
                 key={`${service.name}-${i}`}
                 className="relative cursor-pointer min-h-[100px] p-3 flex flex-col justify-between hover:shadow-md hover:scale-[1.02] transition-all duration-150 active:scale-[0.98]"
