@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useRef } from "react"
-import { format, addDays, isBefore, parseISO } from "date-fns"
+import { useState, useMemo, useCallback, useRef } from "react"
+import { format, parseISO } from "date-fns"
 import { toast } from "sonner"
 import {
   CalendarDays,
@@ -19,6 +19,8 @@ import {
   Clock,
   Sun,
   Sunset,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -34,11 +36,26 @@ import type { ShringarCounterResponse } from "@/data-hooks/requests/shringar-cou
 
 const fmtCurrency = (n: number) => new Intl.NumberFormat("hi-IN").format(n)
 
-type Step = "SELECT_DATE" | "DEVOTEE" | "PAYMENT" | "CONFIRMATION"
+const MONTHS = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"]
+const WEEKDAYS = ["रवि", "सोम", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"]
+const WEEKDAYS_LONG = ["रविवार", "सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार"]
 
-const SLOT_ICONS: Record<string, typeof Sun> = {
-  pratah: Sun,
-  madhyantar: Sunset,
+const pad = (n: number) => String(n).padStart(2, "0")
+const ymd = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`
+const parts = (s: string) => s.split("-").map(Number) as [number, number, number]
+
+function longLabel(s: string) {
+  const [y, m, d] = parts(s)
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+  return `${d} ${MONTHS[m - 1]} ${y} (${WEEKDAYS_LONG[wd]})`
+}
+
+type Step = "SELECT_DATE" | "SELECT_SLOT" | "DEVOTEE" | "PAYMENT" | "CONFIRMATION"
+type SlotKey = "pratah" | "madhyantar"
+
+const SLOT_INFO: Record<SlotKey, { label: string; icon: typeof Sun; time: string }> = {
+  pratah: { label: "प्रातः दर्शन श्रृंगार", icon: Sun, time: "सुबह" },
+  madhyantar: { label: "मध्यान्तर श्रृंगार", icon: Sunset, time: "दोपहर" },
 }
 
 const PAYMENT_METHODS = [
@@ -53,6 +70,7 @@ export default function ShringarBooking() {
   const createBooking = useCreateShringarBooking()
 
   const [step, setStep] = useState<Step>("SELECT_DATE")
+  const [monthIdx, setMonthIdx] = useState(0)
   const [selectedDate, setSelectedDate] = useState("")
   const [selectedSlot, setSelectedSlot] = useState("")
   const [name, setName] = useState("")
@@ -67,33 +85,32 @@ export default function ShringarBooking() {
   const amount = info?.amount || 2100
   const slotLabels = info?.slotLabels || { pratah: "प्रातः दर्शन श्रृंगार", madhyantar: "मध्यान्तर श्रृंगार" }
 
-  const isSlotAvailable = (date: string, slot: string) => {
-    if (!info?.data?.booked) return true
-    const booked = info.data.booked[date]
-    if (!booked) return true
-    return !booked.includes(slot)
-  }
-
-  const generateDates = () => {
+  const months = useMemo(() => {
     if (!info?.data) return []
-    const dates: { date: string; pratah: boolean; madhyantar: boolean }[] = []
-    const from = parseISO(info.data.from)
-    const to = parseISO(info.data.to)
-    let current = addDays(from, 1)
-    while (!isBefore(to, current)) {
-      const dateStr = format(current, "yyyy-MM-dd")
-      dates.push({
-        date: dateStr,
-        pratah: isSlotAvailable(dateStr, "pratah"),
-        madhyantar: isSlotAvailable(dateStr, "madhyantar"),
-      })
-      current = addDays(current, 1)
-    }
-    return dates
+    const [y, m] = parts(info.data.from)
+    return Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(Date.UTC(y, m - 1 + i, 1))
+      return { y: d.getUTCFullYear(), m: d.getUTCMonth() }
+    })
+  }, [info?.data])
+
+  const freeSlots = useCallback(
+    (date: string): SlotKey[] => {
+      if (!info?.data || date <= info.data.from || date > info.data.to) return []
+      const taken = info.data.booked[date] || []
+      return (["pratah", "madhyantar"] as SlotKey[]).filter((s) => !taken.includes(s))
+    },
+    [info?.data],
+  )
+
+  const handleDateClick = (date: string) => {
+    const free = freeSlots(date)
+    if (free.length === 0) return
+    setSelectedDate(date)
+    setStep("SELECT_SLOT")
   }
 
-  const handleDateSlotSelect = (date: string, slot: string) => {
-    setSelectedDate(date)
+  const handleSlotSelect = (slot: SlotKey) => {
     setSelectedSlot(slot)
     setStep("DEVOTEE")
   }
@@ -170,87 +187,245 @@ export default function ShringarBooking() {
     return (
       <div className="p-6 space-y-4">
         <Skeleton className="h-8 w-48" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-lg" />
+        <Skeleton className="h-12 w-full rounded-lg" />
+        <div className="grid grid-cols-7 gap-2">
+          {Array.from({ length: 35 }).map((_, i) => (
+            <Skeleton key={i} className="aspect-square rounded-lg" />
           ))}
         </div>
       </div>
     )
   }
 
-  // ── Step 1: Select Date & Slot ──
+  // ── Step 1: Calendar Date Picker ──
   if (step === "SELECT_DATE") {
-    const dates = generateDates()
+    if (!info?.data || months.length === 0) {
+      return (
+        <div className="text-center py-16 text-muted-foreground">
+          कोई उपलब्ध तिथि नहीं मिली
+        </div>
+      )
+    }
+
+    const cur = months[monthIdx]
+    const firstWd = new Date(Date.UTC(cur.y, cur.m, 1)).getUTCDay()
+    const daysInMonth = new Date(Date.UTC(cur.y, cur.m + 1, 0)).getUTCDate()
+    const cells: (number | null)[] = [...Array(firstWd).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
+
     return (
-      <div className="p-4 sm:p-6 space-y-4">
-        <div className="flex items-center gap-3">
-          <CalendarDays className="h-6 w-6 text-orange-600" />
-          <h1 className="text-2xl font-bold">श्रृंगार बुकिंग</h1>
-          <Badge className="bg-orange-100 text-orange-700">₹{fmtCurrency(amount)}</Badge>
-        </div>
-        <p className="text-muted-foreground">तिथि और स्लॉट चुनें</p>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {dates.map((d) => {
-            const dateObj = parseISO(d.date)
-            const dateLabel = format(dateObj, "dd MMM yyyy")
-            const dayLabel = format(dateObj, "EEEE")
-            const anyAvailable = d.pratah || d.madhyantar
-
-            return (
-              <Card
-                key={d.date}
-                className={`${!anyAvailable ? "opacity-50" : ""}`}
-              >
-                <CardContent className="p-3 space-y-2">
-                  <div>
-                    <p className="font-semibold text-sm">{dateLabel}</p>
-                    <p className="text-xs text-muted-foreground">{dayLabel}</p>
-                  </div>
-                  <div className="space-y-1.5">
-                    {(["pratah", "madhyantar"] as const).map((slot) => {
-                      const available = slot === "pratah" ? d.pratah : d.madhyantar
-                      const Icon = SLOT_ICONS[slot] || Sun
-                      return (
-                        <Button
-                          key={slot}
-                          variant={available ? "outline" : "ghost"}
-                          size="sm"
-                          disabled={!available}
-                          className={`w-full min-h-[44px] justify-start gap-2 ${
-                            available
-                              ? "hover:bg-orange-50 hover:border-orange-300"
-                              : "line-through text-muted-foreground"
-                          }`}
-                          onClick={() => handleDateSlotSelect(d.date, slot)}
-                        >
-                          <Icon className="h-4 w-4" />
-                          <span className="text-xs">{slotLabels[slot]}</span>
-                          {available ? (
-                            <Badge variant="secondary" className="ml-auto bg-green-100 text-green-700 text-[10px]">
-                              उपलब्ध
-                            </Badge>
-                          ) : (
-                            <Badge variant="secondary" className="ml-auto bg-red-100 text-red-700 text-[10px]">
-                              बुक
-                            </Badge>
-                          )}
-                        </Button>
-                      )
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
-
-        {dates.length === 0 && (
-          <div className="text-center py-10 text-muted-foreground">
-            कोई उपलब्ध तिथि नहीं मिली
+      <div className="p-4 sm:p-6">
+        <div className="mx-auto max-w-3xl space-y-4">
+          {/* Title */}
+          <div className="flex items-center gap-3">
+            <CalendarDays className="h-6 w-6 text-orange-600" />
+            <h1 className="text-2xl font-bold">श्रृंगार बुकिंग</h1>
+            <Badge className="bg-orange-100 text-orange-700 border-orange-300">₹{fmtCurrency(amount)}</Badge>
           </div>
-        )}
+
+          <Card className="overflow-hidden border-orange-200">
+            {/* Month header with arrows */}
+            <div className="flex items-center justify-between bg-gradient-to-r from-orange-500 via-orange-600 to-orange-500 px-4 py-3 text-white">
+              <button
+                type="button"
+                onClick={() => setMonthIdx((i) => Math.max(0, i - 1))}
+                disabled={monthIdx === 0}
+                className="rounded-full p-2 transition hover:bg-white/15 disabled:opacity-30"
+              >
+                <ChevronLeft size={22} />
+              </button>
+              <h2 className="text-xl font-bold tracking-wide">
+                {MONTHS[cur.m]} {cur.y}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setMonthIdx((i) => Math.min(months.length - 1, i + 1))}
+                disabled={monthIdx === months.length - 1}
+                className="rounded-full p-2 transition hover:bg-white/15 disabled:opacity-30"
+              >
+                <ChevronRight size={22} />
+              </button>
+            </div>
+
+            {/* Month tabs */}
+            <div className="flex gap-2 overflow-x-auto border-b px-3 py-2.5 sm:justify-center bg-orange-50/50">
+              {months.map((mo, i) => (
+                <button
+                  key={`${mo.y}-${mo.m}`}
+                  type="button"
+                  onClick={() => setMonthIdx(i)}
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition sm:text-sm ${
+                    i === monthIdx
+                      ? "bg-orange-600 text-white shadow-sm"
+                      : "bg-white text-orange-700 hover:bg-orange-100 border border-orange-200"
+                  }`}
+                >
+                  {MONTHS[mo.m]}
+                </button>
+              ))}
+            </div>
+
+            <CardContent className="p-3 sm:p-5">
+              {/* Weekday headers */}
+              <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-orange-700 sm:gap-2 sm:text-sm">
+                {WEEKDAYS.map((w) => (
+                  <div key={w} className="py-1.5">{w}</div>
+                ))}
+              </div>
+
+              {/* Date cells */}
+              <div className="mt-1 grid grid-cols-7 gap-1 sm:gap-2">
+                {cells.map((d, i) => {
+                  if (d === null) return <div key={`b${i}`} />
+                  const date = ymd(cur.y, cur.m, d)
+                  const free = freeSlots(date)
+                  const anyFree = free.length > 0
+                  const bothFree = free.length === 2
+                  const past = date <= (info?.data?.from || "")
+
+                  return (
+                    <button
+                      key={date}
+                      type="button"
+                      disabled={!anyFree}
+                      onClick={() => handleDateClick(date)}
+                      title={`${longLabel(date)} — ${anyFree ? (bothFree ? "दोनों स्लॉट उपलब्ध" : "1 स्लॉट उपलब्ध") : past ? "बीत चुकी तिथि" : "बुक हो चुका"}`}
+                      className={`relative flex aspect-square items-center justify-center rounded-lg text-sm font-semibold transition sm:rounded-xl sm:text-base ${
+                        anyFree
+                          ? bothFree
+                            ? "border-2 border-green-300 bg-green-50 text-green-800 hover:-translate-y-0.5 hover:bg-green-100 hover:shadow-md cursor-pointer"
+                            : "border-2 border-amber-300 bg-amber-50 text-amber-800 hover:-translate-y-0.5 hover:bg-amber-100 hover:shadow-md cursor-pointer"
+                          : past
+                            ? "bg-transparent text-gray-300"
+                            : "bg-red-50 text-red-300 border border-red-100 line-through"
+                      }`}
+                    >
+                      {d}
+                      {anyFree && (
+                        <span className="absolute bottom-0.5 left-1/2 flex -translate-x-1/2 gap-0.5">
+                          {bothFree ? (
+                            <>
+                              <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                              <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                            </>
+                          ) : (
+                            <>
+                              <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                              <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Legend */}
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-gray-600">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-4 w-4 rounded border-2 border-green-300 bg-green-50" />
+                  दोनों स्लॉट उपलब्ध
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-4 w-4 rounded border-2 border-amber-300 bg-amber-50" />
+                  1 स्लॉट उपलब्ध
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-4 w-4 rounded border border-red-100 bg-red-50" />
+                  बुक हो चुका
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="flex gap-0.5">
+                    <span className="h-2 w-2 rounded-full bg-green-500" />
+                    <span className="h-2 w-2 rounded-full bg-green-500" />
+                  </span>
+                  दोनों स्लॉट
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="flex gap-0.5">
+                    <span className="h-2 w-2 rounded-full bg-green-500" />
+                    <span className="h-2 w-2 rounded-full bg-red-400" />
+                  </span>
+                  1 स्लॉट
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Info footer */}
+          <p className="text-center text-sm text-muted-foreground">
+            प्रतिदिन 2 स्लॉट — प्रातः दर्शन और मध्यान्तर श्रृंगार | शुल्क: ₹{fmtCurrency(amount)}
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  // ── Step 1b: Slot Picker ──
+  if (step === "SELECT_SLOT") {
+    const free = freeSlots(selectedDate)
+    return (
+      <div className="flex justify-center py-6 px-4">
+        <Card className="w-full max-w-md border-orange-200">
+          <CardHeader className="bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-t-lg">
+            <CardTitle className="text-lg font-bold">स्लॉट चुनें</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 p-5">
+            {/* Selected date display */}
+            <div className="rounded-lg bg-orange-50 px-4 py-3 text-center border border-orange-200">
+              <CalendarDays size={18} className="inline mr-2 text-orange-600" />
+              <span className="font-semibold text-orange-800">{longLabel(selectedDate)}</span>
+            </div>
+
+            {/* Slot buttons */}
+            <div className="space-y-3">
+              <p className="text-center text-sm font-medium text-gray-600">उपलब्ध स्लॉट:</p>
+              {(["pratah", "madhyantar"] as SlotKey[]).map((s) => {
+                const isFree = free.includes(s)
+                const si = SLOT_INFO[s]
+                const Icon = si.icon
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    disabled={!isFree}
+                    onClick={() => handleSlotSelect(s)}
+                    className={`flex w-full items-center gap-4 rounded-xl border-2 p-4 text-left transition min-h-[72px] ${
+                      isFree
+                        ? "border-orange-200 bg-orange-50 hover:border-orange-500 hover:bg-orange-100 cursor-pointer"
+                        : "border-gray-200 bg-gray-50 opacity-50 cursor-not-allowed"
+                    }`}
+                  >
+                    <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${
+                      isFree ? "bg-gradient-to-br from-orange-500 to-orange-600 text-white" : "bg-gray-200 text-gray-400"
+                    }`}>
+                      <Icon size={22} />
+                    </span>
+                    <div className="flex-1">
+                      <p className={`font-semibold ${isFree ? "text-orange-800" : "text-gray-400"}`}>{si.label}</p>
+                      <p className={`text-xs ${isFree ? "text-gray-600" : "text-gray-400"}`}>
+                        {isFree ? `${si.time} — उपलब्ध ✓` : "बुक हो चुका है ✗"}
+                      </p>
+                    </div>
+                    {isFree && (
+                      <Badge className="bg-green-100 text-green-700 border-green-300">
+                        ₹{fmtCurrency(amount)}
+                      </Badge>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+
+            <Button
+              variant="outline"
+              className="w-full min-h-[44px]"
+              onClick={() => { setSelectedDate(""); setStep("SELECT_DATE") }}
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" /> कैलेंडर पर वापस जाएं
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     )
   }
@@ -259,17 +434,17 @@ export default function ShringarBooking() {
   if (step === "DEVOTEE") {
     return (
       <div className="flex justify-center py-6 px-4">
-        <Card className="w-full max-w-lg">
+        <Card className="w-full max-w-lg border-orange-200">
           <CardHeader>
             <CardTitle className="text-xl text-orange-700">भक्त की जानकारी</CardTitle>
-            <div className="flex gap-2 mt-2">
-              <Badge className="bg-orange-100 text-orange-700">
-                {format(parseISO(selectedDate), "dd MMM yyyy")}
+            <div className="flex gap-2 mt-2 flex-wrap">
+              <Badge className="bg-orange-100 text-orange-700 border-orange-300">
+                {longLabel(selectedDate)}
               </Badge>
-              <Badge className="bg-blue-100 text-blue-700">
+              <Badge className="bg-blue-100 text-blue-700 border-blue-300">
                 {slotLabels[selectedSlot]}
               </Badge>
-              <Badge className="bg-green-100 text-green-700">₹{fmtCurrency(amount)}</Badge>
+              <Badge className="bg-green-100 text-green-700 border-green-300">₹{fmtCurrency(amount)}</Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -305,7 +480,7 @@ export default function ShringarBooking() {
               />
             </div>
             <div className="flex gap-3 pt-4">
-              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("SELECT_DATE")}>
+              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("SELECT_SLOT")}>
                 <ArrowLeft className="w-4 h-4 mr-2" /> पीछे जाएं
               </Button>
               <Button
@@ -325,16 +500,16 @@ export default function ShringarBooking() {
   if (step === "PAYMENT") {
     return (
       <div className="flex justify-center py-6 px-4">
-        <Card className="w-full max-w-lg">
+        <Card className="w-full max-w-lg border-orange-200">
           <CardHeader>
             <CardTitle className="text-xl text-orange-700">भुगतान</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="text-center py-3 bg-orange-50 rounded-lg">
+            <div className="text-center py-3 bg-orange-50 rounded-lg border border-orange-200">
               <p className="text-sm text-muted-foreground">श्रृंगार बुकिंग राशि</p>
               <p className="text-2xl font-bold text-orange-700">₹{fmtCurrency(amount)}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                {format(parseISO(selectedDate), "dd MMM yyyy")} — {slotLabels[selectedSlot]}
+                {longLabel(selectedDate)} — {slotLabels[selectedSlot]}
               </p>
             </div>
 
@@ -465,7 +640,7 @@ export default function ShringarBooking() {
             </div>
 
             <div className="space-y-1 text-sm">
-              <p><span className="font-semibold">तिथि:</span> {format(parseISO(confirmedBooking.date), "dd/MM/yyyy")}</p>
+              <p><span className="font-semibold">तिथि:</span> {longLabel(confirmedBooking.date)}</p>
               <p><span className="font-semibold">स्लॉट:</span> {slotLabels[confirmedBooking.slot || ""] || confirmedBooking.slot}</p>
               <p><span className="font-semibold">भक्त:</span> {confirmedBooking.name}</p>
               <p><span className="font-semibold">मोबाइल:</span> {confirmedBooking.phone}</p>
