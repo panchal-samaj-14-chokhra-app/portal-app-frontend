@@ -12,6 +12,7 @@ import ShringarBookings from "./shringar-bookings"
 import SubmissionsList from "./submissions-list"
 import OrderBook from "./order-book"
 import DonationManagement from "./donation-management"
+import EstoreOrderManagement from "./estore-order-management"
 import SectionFeatureFlags from "./section-feature-flags"
 import { useSearchParams, useRouter, usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
@@ -59,10 +60,11 @@ function DarshanLikeCount() {
   )
 }
 
-type SpecialKey = "blogs" | "subscribers" | "shringar" | "grievances" | "testimonials" | "order-book" | "donations"
+type SpecialKey = "blogs" | "subscribers" | "shringar" | "grievances" | "testimonials" | "order-book" | "donations" | "estore-orders"
 
 const ESTORE_SPECIAL: { key: SpecialKey; title: string; note: string }[] = [
   { key: "donations", title: "ऑनलाइन दान", note: "दान भुगतान सूची व रसीद" },
+  { key: "estore-orders", title: "ई-सेवा ऑर्डर", note: "ई-सेवा बुकिंग व भुगतान सूची" },
 ]
 
 const SPECIAL_SECTIONS: { key: SpecialKey; title: string; note: string }[] = [
@@ -138,6 +140,14 @@ export default function MandirContent() {
     return (
       <SpecialSectionView title="ऑनलाइन दान — भुगतान सूची" onBack={closeSection}>
         <DonationManagement />
+      </SpecialSectionView>
+    )
+  }
+
+  if (activeSpecial?.key === "estore-orders") {
+    return (
+      <SpecialSectionView title="ई-सेवा ऑर्डर — बुकिंग सूची" onBack={closeSection}>
+        <EstoreOrderManagement />
       </SpecialSectionView>
     )
   }
