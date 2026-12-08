@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Search, Sparkles } from "lucide-react"
+import { Search, Sparkles, Gift, Banknote } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -33,7 +33,10 @@ export default function ServiceGrid({ onAddToCart }: ServiceGridProps) {
     return true
   })
 
-  const shringarMatchesSearch = !search || "श्रृंगार बुकिंग".toLowerCase().includes(search.toLowerCase()) || "shringar".includes(search.toLowerCase())
+  const q = search.toLowerCase()
+  const shringarMatchesSearch = !search || "श्रृंगार बुकिंग".toLowerCase().includes(q) || "shringar".includes(q)
+  const vastuDaanMatchesSearch = !search || "वस्तु दान".toLowerCase().includes(q) || "vastu daan".includes(q) || "physical donation".includes(q)
+  const nakadDaanMatchesSearch = !search || "नकद दान".toLowerCase().includes(q) || "nakad daan".includes(q) || "cash donation".includes(q)
 
   return (
     <div className="flex flex-col h-full gap-3">
@@ -81,6 +84,42 @@ export default function ServiceGrid({ onAddToCart }: ServiceGridProps) {
                   <Badge variant="secondary" className="bg-orange-100 text-orange-700 font-semibold">
                     ₹{fmt.format(2100)}
                   </Badge>
+                </div>
+              </Card>
+            )}
+
+            {/* Vastu Daan card */}
+            {vastuDaanMatchesSearch && (
+              <Card
+                className="relative cursor-pointer min-h-[100px] p-3 flex flex-col justify-between hover:shadow-md hover:scale-[1.02] transition-all duration-150 active:scale-[0.98] border-orange-200 bg-orange-50/50"
+                onClick={() => router.push("/seva-counter/vastu-daan")}
+              >
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <Gift className="h-4 w-4 text-orange-600" />
+                    <p className="font-semibold text-base leading-tight">वस्तु दान</p>
+                  </div>
+                  <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                    वस्तुओं का दान दर्ज करें
+                  </p>
+                </div>
+              </Card>
+            )}
+
+            {/* Nakad Daan card */}
+            {nakadDaanMatchesSearch && (
+              <Card
+                className="relative cursor-pointer min-h-[100px] p-3 flex flex-col justify-between hover:shadow-md hover:scale-[1.02] transition-all duration-150 active:scale-[0.98] border-orange-200 bg-orange-50/50"
+                onClick={() => router.push("/seva-counter/nakad-daan")}
+              >
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <Banknote className="h-4 w-4 text-orange-600" />
+                    <p className="font-semibold text-base leading-tight">नकद दान</p>
+                  </div>
+                  <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                    नकद / UPI / POS दान दर्ज करें
+                  </p>
                 </div>
               </Card>
             )}

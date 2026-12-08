@@ -13,12 +13,12 @@ export default function NakadDaanPage() {
     <div className="flex flex-col h-full">
       <div className="border-b bg-white px-4 pt-3 print:hidden">
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="bg-green-50">
-            <TabsTrigger value="register" className="min-h-[40px] data-[state=active]:bg-green-600 data-[state=active]:text-white">
+          <TabsList className="bg-orange-50">
+            <TabsTrigger value="register" className="min-h-[40px] data-[state=active]:bg-orange-500 data-[state=active]:text-white">
               <Banknote className="h-4 w-4 mr-2" />
               नया नकद दान दर्ज करें
             </TabsTrigger>
-            <TabsTrigger value="history" className="min-h-[40px] data-[state=active]:bg-green-600 data-[state=active]:text-white">
+            <TabsTrigger value="history" className="min-h-[40px] data-[state=active]:bg-orange-500 data-[state=active]:text-white">
               <FileText className="h-4 w-4 mr-2" />
               दान रिकॉर्ड
             </TabsTrigger>

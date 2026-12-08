@@ -280,16 +280,18 @@ export default function NewBookingFlow() {
             <div className="flex-1 overflow-auto p-3 sm:p-4">
               <ServiceGrid onAddToCart={handleAddToCart} />
             </div>
-            <div className="lg:w-80 xl:w-96 border-t lg:border-t-0 lg:border-l bg-white">
-              <CartPanel
-                cart={state.cart}
-                onUpdateQuantity={handleUpdateQuantity}
-                onRemove={handleRemove}
-                onClear={handleClearCart}
-                total={total}
-                onProceed={handleProceedToDevotee}
-              />
-            </div>
+            {state.cart.length > 0 && (
+              <div className="lg:w-80 xl:w-96 border-t lg:border-t-0 lg:border-l bg-white">
+                <CartPanel
+                  cart={state.cart}
+                  onUpdateQuantity={handleUpdateQuantity}
+                  onRemove={handleRemove}
+                  onClear={handleClearCart}
+                  total={total}
+                  onProceed={handleProceedToDevotee}
+                />
+              </div>
+            )}
           </div>
         )}
 

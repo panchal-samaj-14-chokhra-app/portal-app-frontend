@@ -24,6 +24,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useSevaDashboard } from "@/data-hooks/mutation-query/useSevaCounter"
+import { useCashDashboard } from "@/data-hooks/mutation-query/useCashDonation"
+import { Gift } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
 const fmtCurrency = (n: number) => new Intl.NumberFormat("hi-IN").format(n)
@@ -79,6 +81,10 @@ export default function CounterDashboard() {
   const [toDate, setToDate] = useState(todayStr())
 
   const { data, isLoading } = useSevaDashboard({
+    from: fromDate || undefined,
+    to: toDate || undefined,
+  })
+  const { data: cashStats, isLoading: cashLoading } = useCashDashboard({
     from: fromDate || undefined,
     to: toDate || undefined,
   })
@@ -175,6 +181,16 @@ export default function CounterDashboard() {
             iconColor="text-amber-600"
             bgColor="bg-amber-100"
           />
+          {cashStats && (
+            <StatCard
+              label="नकद दान"
+              value={`₹${fmtCurrency(cashStats.totalAmount)}`}
+              subValue={`${cashStats.totalDonations} दान`}
+              icon={Gift}
+              iconColor="text-orange-600"
+              bgColor="bg-orange-100"
+            />
+          )}
         </div>
       ) : null}
 

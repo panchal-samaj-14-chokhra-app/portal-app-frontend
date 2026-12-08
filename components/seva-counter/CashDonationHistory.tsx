@@ -125,7 +125,7 @@ export default function CashDonationHistory() {
                         <td className="p-3 text-center">
                           <Badge variant="secondary" className="text-xs">{PAYMENT_LABEL[d.paymentMethod] || d.paymentMethod || "नकद"}</Badge>
                         </td>
-                        <td className="p-3 text-right font-bold text-green-700">{fmt(d.totalAmount)}</td>
+                        <td className="p-3 text-right font-bold text-orange-700">{fmt(d.totalAmount)}</td>
                         <td className="p-3 text-xs">{format(new Date(d.donationDate), "dd/MM/yyyy")}</td>
                         <td className="p-3 text-center">
                           <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setDetail(d) }}>
@@ -159,17 +159,17 @@ export default function CashDonationHistory() {
       <Dialog open={!!detail} onOpenChange={(open) => { if (!open) setDetail(null) }}>
         <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-green-700">नकद दान रसीद</DialogTitle>
+            <DialogTitle className="text-orange-700">नकद दान रसीद</DialogTitle>
           </DialogHeader>
           {detail && (
             <div className="space-y-4">
               <div ref={detailRef} className="cash-detail-receipt border border-gray-300 bg-white p-5 text-sm rounded">
                 <div className="mb-3 text-center">
-                  <p className="text-sm text-green-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
+                  <p className="text-sm text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
                   <h2 className="text-lg font-bold">श्री त्रिपुरासुन्दरी मंदिर</h2>
                   <p className="text-xs text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
                   <div className="mt-2 border-t border-dashed" />
-                  <p className="mt-1 font-semibold text-green-700">नकद दान रसीद</p>
+                  <p className="mt-1 font-semibold text-orange-700">दान रसीद</p>
                   <p className="text-xs text-gray-500">{detail.receiptNumber}</p>
                 </div>
                 <div className="space-y-1 text-sm">
