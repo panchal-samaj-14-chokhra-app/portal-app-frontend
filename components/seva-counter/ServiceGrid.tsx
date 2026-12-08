@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Search, Sparkles, Gift, Banknote } from "lucide-react"
+import { Search, Sparkles, Gift, Banknote, Ticket } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -37,6 +37,7 @@ export default function ServiceGrid({ onAddToCart }: ServiceGridProps) {
   const shringarMatchesSearch = !search || "श्रृंगार बुकिंग".toLowerCase().includes(q) || "shringar".includes(q)
   const vastuDaanMatchesSearch = !search || "वस्तु दान".toLowerCase().includes(q) || "vastu daan".includes(q) || "physical donation".includes(q)
   const nakadDaanMatchesSearch = !search || "नकद दान".toLowerCase().includes(q) || "nakad daan".includes(q) || "cash donation".includes(q)
+  const tokenMatchesSearch = !search || "टोकन".toLowerCase().includes(q) || "token".includes(q) || "पूजा टोकन".toLowerCase().includes(q)
 
   return (
     <div className="flex flex-col h-full gap-3">
@@ -119,6 +120,24 @@ export default function ServiceGrid({ onAddToCart }: ServiceGridProps) {
                   </div>
                   <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
                     नकद / UPI / POS दान दर्ज करें
+                  </p>
+                </div>
+              </Card>
+            )}
+
+            {/* Token card */}
+            {tokenMatchesSearch && (
+              <Card
+                className="relative cursor-pointer min-h-[100px] p-3 flex flex-col justify-between hover:shadow-md hover:scale-[1.02] transition-all duration-150 active:scale-[0.98] border-orange-200 bg-orange-50/50"
+                onClick={() => router.push("/seva-counter/tokens")}
+              >
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <Ticket className="h-4 w-4 text-orange-600" />
+                    <p className="font-semibold text-base leading-tight">पूजा टोकन</p>
+                  </div>
+                  <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                    पूजा / दर्शन टोकन बनाएं
                   </p>
                 </div>
               </Card>
