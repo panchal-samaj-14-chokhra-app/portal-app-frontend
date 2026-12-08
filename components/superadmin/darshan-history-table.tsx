@@ -25,15 +25,21 @@ function ImagePreviewModal({ url, onClose }: { url: string; onClose: () => void 
   )
 }
 
-function downloadImage(url: string) {
-  const a = document.createElement("a")
-  a.href = url
-  a.download = url.split("/").pop() || "darshan-image"
-  a.target = "_blank"
-  a.rel = "noopener noreferrer"
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
+async function downloadImage(url: string) {
+  try {
+    const res = await fetch(url)
+    const blob = await res.blob()
+    const blobUrl = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = blobUrl
+    a.download = (url.split("/").pop() || "darshan-image") + ".jpg"
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(blobUrl)
+  } catch {
+    window.open(url, "_blank")
+  }
 }
 
 export default function DarshanHistoryTable() {
