@@ -10,6 +10,10 @@ import {
   Loader2,
   QrCode,
   Eye,
+  ScanLine,
+  Trash2,
+  X,
+  Camera,
 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -29,7 +33,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { useBarcodeList } from "@/data-hooks/mutation-query/usePhysicalDonation"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { toast } from "sonner"
+import { useBarcodeList, useBarcodeLookup, useRemoveDonationItem } from "@/data-hooks/mutation-query/usePhysicalDonation"
+import { getBarcodeBySerial } from "@/data-hooks/requests/physical-donation"
 import type { BarcodeItem } from "@/data-hooks/requests/physical-donation"
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -82,6 +98,75 @@ export default function BarcodeLibrary() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [showPrint, setShowPrint] = useState(false)
   const [detailItem, setDetailItem] = useState<BarcodeItem | null>(null)
+  const [showScanner, setShowScanner] = useState(false)
+  const [scanSerial, setScanSerial] = useState("")
+  const [scanResult, setScanResult] = useState<any>(null)
+  const [scanLoading, setScanLoading] = useState(false)
+  const [scanError, setScanError] = useState("")
+  const [removeItemId, setRemoveItemId] = useState<string | null>(null)
+  const scannerRef = useRef<HTMLDivElement>(null)
+  const html5QrScannerRef = useRef<any>(null)
+
+  const removeMutation = useRemoveDonationItem()
+
+  const handleScanLookup = async (serial: string) => {
+    if (!serial.trim()) return
+    setScanLoading(true)
+    setScanError("")
+    setScanResult(null)
+    try {
+      const result = await getBarcodeBySerial(serial.trim())
+      setScanResult(result)
+    } catch {
+      setScanError("बारकोड नहीं मिला")
+    } finally {
+      setScanLoading(false)
+    }
+  }
+
+  const startCameraScanner = async () => {
+    try {
+      const { Html5Qrcode } = await import("html5-qrcode")
+      if (html5QrScannerRef.current) {
+        try { await html5QrScannerRef.current.stop() } catch {}
+      }
+      const scanner = new Html5Qrcode("barcode-scanner-region")
+      html5QrScannerRef.current = scanner
+      await scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 280, height: 100 } },
+        (decodedText: string) => {
+          setScanSerial(decodedText)
+          handleScanLookup(decodedText)
+          scanner.stop().catch(() => {})
+          html5QrScannerRef.current = null
+        },
+        () => {}
+      )
+    } catch {
+      toast.error("कैमरा एक्सेस नहीं मिला")
+    }
+  }
+
+  const stopCameraScanner = () => {
+    if (html5QrScannerRef.current) {
+      html5QrScannerRef.current.stop().catch(() => {})
+      html5QrScannerRef.current = null
+    }
+  }
+
+  const handleRemoveItem = async () => {
+    if (!removeItemId) return
+    try {
+      await removeMutation.mutateAsync(removeItemId)
+      toast.success("वस्तु सफलतापूर्वक हटा दी गई")
+      setRemoveItemId(null)
+      setScanResult(null)
+      setDetailItem(null)
+    } catch {
+      toast.error("वस्तु हटाने में त्रुटि")
+    }
+  }
 
   const { data, isLoading } = useBarcodeList({
     page,
@@ -164,6 +249,16 @@ export default function BarcodeLibrary() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Scanner Button */}
+        <div className="flex gap-2">
+          <Button
+            className="bg-gradient-to-r from-orange-500 to-orange-600 text-white"
+            onClick={() => { setShowScanner(true); setScanResult(null); setScanSerial(""); setScanError("") }}
+          >
+            <ScanLine className="h-4 w-4 mr-2" /> बारकोड स्कैन करें
+          </Button>
+        </div>
 
         {/* Actions */}
         {selected.size > 0 && (
@@ -254,6 +349,14 @@ export default function BarcodeLibrary() {
                             >
                               <Printer className="h-4 w-4" />
                             </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-red-500 hover:text-red-700"
+                              onClick={() => setRemoveItemId(item.id!)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -330,10 +433,156 @@ export default function BarcodeLibrary() {
                   <p><span className="font-semibold">दिनांक:</span> {format(new Date(detailItem.donationDate), "dd/MM/yyyy hh:mm a")}</p>
                 </div>
               </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => {
+                    setSelected(new Set([detailItem.serialNumber!]))
+                    setShowPrint(true)
+                  }}
+                >
+                  <Printer className="h-4 w-4 mr-1.5" /> रीप्रिंट
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1 text-red-600 border-red-200 hover:bg-red-50"
+                  onClick={() => setRemoveItemId(detailItem.id!)}
+                >
+                  <Trash2 className="h-4 w-4 mr-1.5" /> हटाएं
+                </Button>
+              </div>
             </div>
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Scanner Dialog */}
+      <Dialog
+        open={showScanner}
+        onOpenChange={(o) => {
+          if (!o) { stopCameraScanner(); setShowScanner(false) }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ScanLine className="h-5 w-5 text-orange-600" />
+              बारकोड स्कैन करें
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {/* Manual entry */}
+            <div className="flex gap-2">
+              <Input
+                placeholder="सीरियल नंबर टाइप करें..."
+                value={scanSerial}
+                onChange={(e) => setScanSerial(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleScanLookup(scanSerial)}
+                className="flex-1"
+              />
+              <Button
+                onClick={() => handleScanLookup(scanSerial)}
+                disabled={scanLoading || !scanSerial.trim()}
+                className="bg-orange-500 hover:bg-orange-600 text-white"
+              >
+                {scanLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              </Button>
+            </div>
+
+            {/* Camera scanner */}
+            <div>
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={startCameraScanner}
+              >
+                <Camera className="h-4 w-4 mr-2" /> कैमरा से स्कैन करें
+              </Button>
+              <div id="barcode-scanner-region" ref={scannerRef} className="mt-2 rounded-lg overflow-hidden" />
+            </div>
+
+            {/* Scan error */}
+            {scanError && (
+              <div className="text-center py-3 text-red-600 bg-red-50 rounded-lg text-sm">
+                {scanError}
+              </div>
+            )}
+
+            {/* Scan result */}
+            {scanResult && (
+              <div className="border rounded-lg p-4 bg-green-50 border-green-200 space-y-3">
+                <p className="text-sm font-semibold text-green-700">बारकोड मिला!</p>
+                <div className="text-sm space-y-1">
+                  <p><span className="font-semibold">सीरियल:</span> {scanResult.item?.serialNumber}</p>
+                  <p><span className="font-semibold">वस्तु:</span> {scanResult.item?.itemType}</p>
+                  <p><span className="font-semibold">श्रेणी:</span> {CATEGORY_LABELS[scanResult.item?.category] || scanResult.item?.category}</p>
+                  {scanResult.item?.weight != null && (
+                    <p><span className="font-semibold">वजन:</span> {scanResult.item.weight} {UNIT_LABELS[scanResult.item.weightUnit || ""] || scanResult.item.weightUnit}</p>
+                  )}
+                  {scanResult.item?.description && (
+                    <p><span className="font-semibold">विवरण:</span> {scanResult.item.description}</p>
+                  )}
+                  <div className="border-t border-green-200 pt-1.5 mt-1.5">
+                    <p><span className="font-semibold">दाता:</span> {scanResult.donation?.donorName}</p>
+                    <p><span className="font-semibold">रसीद:</span> {scanResult.donation?.receiptNumber}</p>
+                    <p><span className="font-semibold">दिनांक:</span> {scanResult.donation?.createdAt && format(new Date(scanResult.donation.createdAt), "dd/MM/yyyy hh:mm a")}</p>
+                  </div>
+                </div>
+                <div className="flex gap-2 pt-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => {
+                      if (scanResult.item?.serialNumber) {
+                        setSelected(new Set([scanResult.item.serialNumber]))
+                        setShowPrint(true)
+                      }
+                    }}
+                  >
+                    <Printer className="h-3.5 w-3.5 mr-1.5" /> रीप्रिंट
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1 text-red-600 border-red-200 hover:bg-red-50"
+                    onClick={() => scanResult.item?.id && setRemoveItemId(scanResult.item.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 mr-1.5" /> हटाएं
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Remove Confirmation */}
+      <AlertDialog open={!!removeItemId} onOpenChange={(o) => !o && setRemoveItemId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-red-600 flex items-center gap-2">
+              <Trash2 className="h-5 w-5" /> वस्तु हटाने की पुष्टि
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              क्या आप वाकई इस वस्तु को इन्वेंटरी से हटाना चाहते हैं? यह क्रिया पूर्ववत नहीं की जा सकती।
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>रद्द करें</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleRemoveItem}
+              className="bg-red-600 hover:bg-red-700 text-white"
+              disabled={removeMutation.isPending}
+            >
+              {removeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Trash2 className="h-4 w-4 mr-1.5" />}
+              हां, हटाएं
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }

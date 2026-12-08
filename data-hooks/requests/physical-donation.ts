@@ -150,3 +150,8 @@ export const getBarcodeBySerial = async (serialNumber: string) => {
   const { data } = await request.get(`/physical-donation/barcode/${serialNumber}`)
   return data.data
 }
+
+export const removeDonationItem = async (itemId: string) => {
+  const { data } = await request.delete(`/physical-donation/item/${itemId}`)
+  return data
+}

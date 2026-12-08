@@ -6,6 +6,8 @@ import {
   listDonations,
   getDonationById,
   listBarcodes,
+  getBarcodeBySerial,
+  removeDonationItem,
   type DonationFilters,
 } from "@/data-hooks/requests/physical-donation"
 
@@ -53,3 +55,21 @@ export const useBarcodeList = (filters: DonationFilters) =>
     queryFn: () => listBarcodes(filters),
     staleTime: 30 * 1000,
   })
+
+export const useBarcodeLookup = (serial: string | null) =>
+  useQuery({
+    queryKey: ["physical-donation-barcode", serial],
+    queryFn: () => getBarcodeBySerial(serial!),
+    enabled: !!serial,
+  })
+
+export const useRemoveDonationItem = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: removeDonationItem,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["physical-donation-barcodes"] })
+      qc.invalidateQueries({ queryKey: ["physical-donations"] })
+    },
+  })
+}
