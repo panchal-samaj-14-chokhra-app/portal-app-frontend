@@ -2,7 +2,7 @@
 
 import { useState, useRef } from "react"
 import { format } from "date-fns"
-import { Search, Eye, Printer, ChevronLeft, ChevronRight, Sparkles, ShoppingCart, Banknote, Download } from "lucide-react"
+import { Search, Eye, Printer, ChevronLeft, ChevronRight, Sparkles, ShoppingCart, Banknote, Download, Gift, Loader2, MapPin } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -34,9 +34,11 @@ import ReceiptView from "@/components/seva-counter/ReceiptView"
 import { useSevaBookings } from "@/data-hooks/mutation-query/useSevaCounter"
 import { useShringarBookings } from "@/data-hooks/mutation-query/useShringar"
 import { useCashDonationList } from "@/data-hooks/mutation-query/useCashDonation"
+import { useDonationList, useDonationDetail } from "@/data-hooks/mutation-query/usePhysicalDonation"
 import type { SevaBooking, BookingFilters } from "@/data-hooks/requests/seva-counter"
 import type { Booking as ShringarBookingType } from "@/data-hooks/requests/shringar"
 import type { CashDonation as CashDonationType } from "@/data-hooks/requests/cash-donation"
+import type { PhysicalDonation } from "@/data-hooks/requests/physical-donation"
 
 const fmtCurrency = (n: number) => new Intl.NumberFormat("hi-IN").format(n)
 
@@ -70,7 +72,16 @@ const CASH_PURPOSE_MAP: Record<string, string> = {
   bhog: "भोग/प्रसाद सेवा", anna_kshetra: "अन्न क्षेत्र", gau_seva: "गौ सेवा", other: "अन्य",
 }
 
-type Tab = "seva" | "shringar" | "cash"
+const VASTU_CATEGORY_LABELS: Record<string, string> = {
+  metal: "धातु दान", clothing: "साड़ी एवं वस्त्र दान", food: "अन्न दान",
+}
+
+const VASTU_UNIT_LABELS: Record<string, string> = {
+  mg: "मिलीग्राम", gram: "ग्राम", kg: "किलोग्राम", carat: "कैरेट",
+  quintal: "क्विंटल", litre: "लीटर", piece: "पीस", bag: "बोरी",
+}
+
+type Tab = "seva" | "shringar" | "cash" | "vastu"
 
 export default function BookingHistory() {
   const [activeTab, setActiveTab] = useState<Tab>("seva")
@@ -81,14 +92,22 @@ export default function BookingHistory() {
   const [selectedCash, setSelectedCash] = useState<CashDonationType | null>(null)
   const [cashPage, setCashPage] = useState(1)
   const [cashSearch, setCashSearch] = useState("")
+  const [vastuPage, setVastuPage] = useState(1)
+  const [vastuSearch, setVastuSearch] = useState("")
+  const [selectedVastuId, setSelectedVastuId] = useState<string | null>(null)
   const receiptRef = useRef<HTMLDivElement>(null)
   const cashReceiptRef = useRef<HTMLDivElement>(null)
+  const vastuReceiptRef = useRef<HTMLDivElement>(null)
 
   const { data, isLoading } = useSevaBookings(filters)
   const { data: shringarData, isLoading: shringarLoading } = useShringarBookings()
   const { data: cashData, isLoading: cashLoading } = useCashDonationList({
     page: cashPage, limit: 20, search: cashSearch || undefined,
   })
+  const { data: vastuData, isLoading: vastuLoading } = useDonationList({
+    page: vastuPage, limit: 20, search: vastuSearch || undefined,
+  })
+  const { data: vastuDetail } = useDonationDetail(selectedVastuId)
 
   const shringarBookings = (shringarData?.data || []).filter((b) => {
     if (b.status === "blocked") return false
@@ -118,6 +137,7 @@ export default function BookingHistory() {
   const tabs = [
     { key: "seva" as Tab, label: "सेवा बुकिंग", icon: ShoppingCart },
     { key: "shringar" as Tab, label: "श्रृंगार बुकिंग", icon: Sparkles },
+    { key: "vastu" as Tab, label: "वस्तु दान", icon: Gift },
     { key: "cash" as Tab, label: "नकद दान", icon: Banknote },
   ]
 
@@ -446,6 +466,101 @@ export default function BookingHistory() {
           </>
         )}
 
+        {/* ── Vastu Daan Tab ── */}
+        {activeTab === "vastu" && (
+          <>
+            <div className="flex gap-2">
+              <Input
+                placeholder="नाम, मोबाइल या रसीद नं. खोजें..."
+                value={vastuSearch}
+                onChange={(e) => { setVastuSearch(e.target.value); setVastuPage(1) }}
+                className="min-h-[44px] max-w-md"
+              />
+            </div>
+
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>रसीद नं.</TableHead>
+                    <TableHead>दाता</TableHead>
+                    <TableHead className="hidden sm:table-cell">श्रेणी</TableHead>
+                    <TableHead className="hidden md:table-cell">वस्तुएं</TableHead>
+                    <TableHead className="hidden sm:table-cell">दिनांक</TableHead>
+                    <TableHead className="hidden lg:table-cell">काउंटर</TableHead>
+                    <TableHead></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {vastuLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <TableRow key={i}>
+                        {Array.from({ length: 7 }).map((_, j) => (
+                          <TableCell key={j}><Skeleton className="h-5 w-full" /></TableCell>
+                        ))}
+                      </TableRow>
+                    ))
+                  ) : !vastuData?.donations?.length ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
+                        कोई वस्तु दान रिकॉर्ड नहीं मिला
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    vastuData.donations.map((d) => {
+                      const cats = [...new Set(d.items.map((it: any) => it.category))]
+                      return (
+                        <TableRow key={d.id} className="cursor-pointer hover:bg-gray-50" onClick={() => setSelectedVastuId(d.id)}>
+                          <TableCell className="font-mono text-xs text-orange-700">{d.receiptNumber}</TableCell>
+                          <TableCell>
+                            <p className="font-medium">{d.donorName}</p>
+                            {d.donorPhone && <p className="text-xs text-muted-foreground">{d.donorPhone}</p>}
+                          </TableCell>
+                          <TableCell className="hidden sm:table-cell">
+                            <div className="flex flex-wrap gap-1">
+                              {cats.map((c: string) => (
+                                <Badge key={c} variant="outline" className="text-xs">{VASTU_CATEGORY_LABELS[c] || c}</Badge>
+                              ))}
+                            </div>
+                          </TableCell>
+                          <TableCell className="hidden md:table-cell text-muted-foreground">
+                            {d.items.length} वस्तु
+                          </TableCell>
+                          <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
+                            {format(new Date(d.createdAt), "dd/MM/yy")}
+                          </TableCell>
+                          <TableCell className="hidden lg:table-cell text-xs text-muted-foreground">
+                            {d.staffName || "—"}
+                          </TableCell>
+                          <TableCell>
+                            <Button variant="ghost" size="sm" className="min-h-[36px]" onClick={(e) => { e.stopPropagation(); setSelectedVastuId(d.id) }}>
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+
+            {vastuData && vastuData.totalPages > 1 && (
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-muted-foreground">पृष्ठ {vastuData.page} / {vastuData.totalPages}</p>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" className="min-h-[44px]" disabled={vastuPage <= 1} onClick={() => setVastuPage(vastuPage - 1)}>
+                    <ChevronLeft className="mr-1 h-4 w-4" /> पिछला
+                  </Button>
+                  <Button variant="outline" size="sm" className="min-h-[44px]" disabled={vastuPage >= vastuData.totalPages} onClick={() => setVastuPage(vastuPage + 1)}>
+                    अगला <ChevronRight className="ml-1 h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
         {/* ── Cash Donation Tab ── */}
         {activeTab === "cash" && (
           <>
@@ -564,6 +679,86 @@ export default function BookingHistory() {
           <ReceiptView booking={selectedBooking} />
         </div>
       )}
+
+      {/* Vastu Daan Detail Dialog */}
+      <Dialog open={!!selectedVastuId} onOpenChange={(o) => { if (!o) setSelectedVastuId(null) }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-orange-700">वस्तु दान विवरण</DialogTitle>
+          </DialogHeader>
+          {vastuDetail ? (
+            <div className="space-y-4">
+              <div ref={vastuReceiptRef} className="vastu-detail-receipt border rounded-lg p-5 bg-white text-sm space-y-3">
+                <div className="text-center">
+                  <p className="text-sm text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
+                  <h2 className="text-lg font-bold">श्री त्रिपुरासुन्दरी मंदिर</h2>
+                  <p className="text-xs text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
+                  <div className="mt-2 border-t border-dashed" />
+                  <p className="mt-2 font-semibold text-orange-700">वस्तु दान रसीद</p>
+                  <p className="text-xs text-gray-500">रसीद संख्या: {vastuDetail.receiptNumber}</p>
+                </div>
+                <div className="space-y-1">
+                  <p><span className="font-semibold">दाता:</span> {vastuDetail.donorName}</p>
+                  {vastuDetail.donorPhone && <p><span className="font-semibold">मोबाइल:</span> {vastuDetail.donorPhone}</p>}
+                  {vastuDetail.donorAddress && <p><span className="font-semibold">पता:</span> {vastuDetail.donorAddress}</p>}
+                  <p><span className="font-semibold">दिनांक:</span> {format(new Date(vastuDetail.createdAt), "dd/MM/yyyy hh:mm a")}</p>
+                </div>
+                <div className="border-t border-dashed" />
+                <div className="space-y-2">
+                  <p className="font-semibold">दान की वस्तुएं:</p>
+                  {vastuDetail.items.map((it: any, i: number) => (
+                    <div key={i} className="ml-2 border-l-2 border-orange-200 pl-2">
+                      <p className="font-medium">{it.itemType} ({VASTU_CATEGORY_LABELS[it.category] || it.category})</p>
+                      {it.description && <p className="text-xs text-gray-600">{it.description}</p>}
+                      <p className="text-xs text-gray-600">
+                        {it.weight != null && `${it.weight} ${VASTU_UNIT_LABELS[it.weightUnit || ""] || it.weightUnit}`}
+                        {(it.quantity || 0) > 1 && ` × ${it.quantity}`}
+                        {it.color && ` | ${it.color}`}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                {vastuDetail.note && (
+                  <>
+                    <div className="border-t border-dashed" />
+                    <p className="text-xs"><span className="font-semibold">टिप्पणी:</span> {vastuDetail.note}</p>
+                  </>
+                )}
+                <div className="border-t border-dashed" />
+                <p className="text-center text-sm font-semibold text-orange-700">माँ त्रिपुरा सुंदरी के श्रीचरणों में सादर समर्पित</p>
+                <div className="text-center text-xs text-gray-500">
+                  <p>काउंटर: {vastuDetail.staffName || "—"}</p>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={() => window.print()}>
+                  <Printer className="h-4 w-4 mr-2" /> प्रिंट
+                </Button>
+                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={async () => {
+                  if (!vastuReceiptRef.current) return
+                  try {
+                    const { default: html2canvas } = await import("html2canvas-pro")
+                    const { default: jsPDF } = await import("jspdf")
+                    const canvas = await html2canvas(vastuReceiptRef.current, { scale: 2, useCORS: true })
+                    const imgData = canvas.toDataURL("image/png")
+                    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
+                    const imgWidth = 210
+                    const imgHeight = (canvas.height * imgWidth) / canvas.width
+                    pdf.addImage(imgData, "PNG", 0, 0, imgWidth, imgHeight)
+                    pdf.save(`vastu-daan-${vastuDetail.receiptNumber}.pdf`)
+                  } catch {}
+                }}>
+                  <Download className="h-4 w-4 mr-2" /> PDF
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-orange-500" />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Cash Donation Detail Dialog */}
       <Dialog open={!!selectedCash} onOpenChange={() => setSelectedCash(null)}>
