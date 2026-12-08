@@ -12,6 +12,7 @@ import {
   listBlankBarcodes,
   getBlankBarcode,
   assignBarcode,
+  getPhysicalDashboard,
   type DonationFilters,
   type BlankBarcodeFilters,
 } from "@/data-hooks/requests/physical-donation"
@@ -114,3 +115,10 @@ export const useAssignBarcode = () => {
     },
   })
 }
+
+export const usePhysicalDashboard = (filters?: { from?: string; to?: string }) =>
+  useQuery({
+    queryKey: ["physical-dashboard", filters],
+    queryFn: () => getPhysicalDashboard(filters),
+    staleTime: 60 * 1000,
+  })

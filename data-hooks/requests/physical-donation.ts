@@ -209,3 +209,18 @@ export const assignBarcode = async (payload: { serialNumber: string; donationId:
   const { data } = await request.post("/physical-donation/blank-barcodes/assign", payload)
   return data.data
 }
+
+export type PhysicalDonationDashboard = {
+  totalDonations: number
+  uniqueDonors: number
+  totalItems: number
+  byCategory: { category: string; itemCount: number; donationCount: number }[]
+}
+
+export const getPhysicalDashboard = async (filters?: { from?: string; to?: string }): Promise<PhysicalDonationDashboard> => {
+  const params = new URLSearchParams()
+  if (filters?.from) params.set("from", filters.from)
+  if (filters?.to) params.set("to", filters.to)
+  const { data } = await request.get(`/physical-donation/dashboard?${params.toString()}`)
+  return data.data
+}

@@ -60,6 +60,7 @@ export type CashDashboardStats = {
   totalAmount: number
   totalDonations: number
   byPurpose: { purpose: string; total: number; count: number }[]
+  byPaymentMethod: { paymentMethod: string; total: number; count: number }[]
 }
 
 export const getCashConfig = async (): Promise<CashDonationConfig> => {
