@@ -10,14 +10,12 @@ import {
   Plus,
   Trash2,
   Camera,
-  Upload,
   MapPin,
   CheckCircle2,
   Printer,
   Download,
   PlusCircle,
   Loader2,
-  Image as ImageIcon,
   X,
   ScanLine,
 } from "lucide-react"
@@ -96,8 +94,9 @@ export default function PhysicalDonationFlow() {
 
   const receiptRef = useRef<HTMLDivElement>(null)
   const barcodeAreaRef = useRef<HTMLDivElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const cameraInputRef = useRef<HTMLInputElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const streamRef = useRef<MediaStream | null>(null)
 
   const captureLocation = useCallback(() => {
     if (!navigator.geolocation) return
@@ -115,6 +114,56 @@ export default function PhysicalDonationFlow() {
   useEffect(() => {
     if (step === "DONOR") captureLocation()
   }, [step, captureLocation])
+
+  const startCamera = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment", width: { ideal: 720 }, height: { ideal: 720 } },
+        audio: false,
+      })
+      streamRef.current = stream
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream
+        videoRef.current.play()
+      }
+    } catch {
+      toast.error("कैमरा एक्सेस नहीं मिला")
+    }
+  }, [])
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop())
+      streamRef.current = null
+    }
+    if (videoRef.current) videoRef.current.srcObject = null
+  }, [])
+
+  const capturePhoto = useCallback(() => {
+    if (!videoRef.current || !canvasRef.current) return
+    if (photos.length >= 3) return toast.error("अधिकतम 3 फ़ोटो ही ले सकते हैं")
+    const video = videoRef.current
+    const canvas = canvasRef.current
+    const size = Math.min(video.videoWidth, video.videoHeight)
+    canvas.width = size
+    canvas.height = size
+    const ctx = canvas.getContext("2d")!
+    const sx = (video.videoWidth - size) / 2
+    const sy = (video.videoHeight - size) / 2
+    ctx.drawImage(video, sx, sy, size, size, 0, 0, size, size)
+    canvas.toBlob((blob) => {
+      if (!blob) return
+      const file = new File([blob], `photo-${Date.now()}.jpg`, { type: "image/jpeg" })
+      setPhotos((prev) => [...prev, file])
+      setPhotoPreviewUrls((prev) => [...prev, URL.createObjectURL(blob)])
+    }, "image/jpeg", 0.85)
+  }, [photos.length])
+
+  useEffect(() => {
+    if (step === "PHOTOS") startCamera()
+    else stopCamera()
+    return () => stopCamera()
+  }, [step, startCamera, stopCamera])
 
   const addItem = () => {
     setItems((prev) => [
@@ -224,7 +273,7 @@ export default function PhysicalDonationFlow() {
 
   const addPhotos = (files: FileList | null) => {
     if (!files) return
-    const newFiles = Array.from(files).slice(0, 10 - photos.length)
+    const newFiles = Array.from(files).slice(0, 3 - photos.length)
     setPhotos((prev) => [...prev, ...newFiles])
     newFiles.forEach((f) => {
       const url = URL.createObjectURL(f)
@@ -640,9 +689,40 @@ export default function PhysicalDonationFlow() {
         <Card className="w-full max-w-lg border-orange-200">
           <CardHeader>
             <CardTitle className="text-xl text-orange-700">फ़ोटो कैप्चर करें</CardTitle>
-            <p className="text-sm text-muted-foreground">दान की वस्तुओं की फ़ोटो लें (वैकल्पिक, अधिकतम 10)</p>
+            <p className="text-sm text-muted-foreground">दान की वस्तुओं की फ़ोटो लें (वैकल्पिक, अधिकतम 3)</p>
           </CardHeader>
           <CardContent className="space-y-4">
+            {/* Inline camera preview */}
+            {photos.length < 3 && (
+              <div className="space-y-3">
+                <div className="relative aspect-square w-full max-w-[320px] mx-auto rounded-xl overflow-hidden border-2 border-orange-300 bg-black">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="w-full h-full object-cover"
+                  />
+                  <canvas ref={canvasRef} className="hidden" />
+                </div>
+                <Button
+                  className="w-full max-w-[320px] mx-auto flex min-h-[52px] bg-gradient-to-r from-orange-500 to-orange-600 text-white text-base font-semibold"
+                  onClick={capturePhoto}
+                >
+                  <Camera className="h-5 w-5 mr-2" />
+                  फ़ोटो खींचें ({photos.length}/3)
+                </Button>
+              </div>
+            )}
+
+            {photos.length >= 3 && (
+              <div className="text-center py-3">
+                <Badge className="bg-green-100 text-green-700 border-green-300 text-sm px-3 py-1">
+                  <CheckCircle2 className="h-4 w-4 mr-1.5" /> 3/3 फ़ोटो ली गईं
+                </Badge>
+              </div>
+            )}
+
             {/* Photo previews */}
             {photoPreviewUrls.length > 0 && (
               <div className="grid grid-cols-3 gap-2">
@@ -652,7 +732,7 @@ export default function PhysicalDonationFlow() {
                     <button
                       type="button"
                       onClick={() => removePhoto(i)}
-                      className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-0.5"
+                      className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -660,44 +740,6 @@ export default function PhysicalDonationFlow() {
                 ))}
               </div>
             )}
-
-            {photos.length < 10 && (
-              <div className="grid grid-cols-2 gap-3">
-                <Button
-                  variant="outline"
-                  className="min-h-[60px] flex-col gap-1"
-                  onClick={() => cameraInputRef.current?.click()}
-                >
-                  <Camera className="h-5 w-5 text-orange-600" />
-                  <span className="text-xs">कैमरा</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  className="min-h-[60px] flex-col gap-1"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload className="h-5 w-5 text-orange-600" />
-                  <span className="text-xs">गैलरी से चुनें</span>
-                </Button>
-              </div>
-            )}
-
-            <input
-              ref={cameraInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              onChange={(e) => { addPhotos(e.target.files); e.target.value = "" }}
-            />
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={(e) => { addPhotos(e.target.files); e.target.value = "" }}
-            />
 
             {/* General note */}
             <div className="space-y-2">
@@ -770,7 +812,7 @@ export default function PhysicalDonationFlow() {
             {/* Photos count */}
             {photos.length > 0 && (
               <div className="flex items-center gap-2 text-sm">
-                <ImageIcon className="h-4 w-4 text-gray-500" />
+                <Camera className="h-4 w-4 text-gray-500" />
                 <span>{photos.length} फ़ोटो संलग्न</span>
               </div>
             )}
