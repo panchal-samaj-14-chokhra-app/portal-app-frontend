@@ -137,8 +137,11 @@ export default function PhysicalDonationFlow() {
   const [scanItemIndex, setScanItemIndex] = useState(0)
   const [assignedSerials, setAssignedSerials] = useState<Record<string, string>>({})
 
+  const scanProcessingRef = useRef(false)
+
   const handleScanBarcode = async (serial: string) => {
-    if (!serial.trim()) return
+    if (!serial.trim() || scanProcessingRef.current) return
+    scanProcessingRef.current = true
     setScanLoading(true)
     try {
       const barcode = await getBlankBarcode(serial.trim())
@@ -148,22 +151,37 @@ export default function PhysicalDonationFlow() {
       const item = items[scanItemIndex]
       if (!item) { toast.error("वस्तु नहीं मिली"); return }
 
-      setAssignedSerials((prev) => ({ ...prev, [item._id]: serial.trim() }))
-      toast.success(`${item.itemType} → ${serial.trim()} जोड़ा गया`)
+      const newAssigned = { ...assignedSerials, [item._id]: serial.trim() }
+      setAssignedSerials(newAssigned)
+      toast.success(`${item.itemType} → ${serial.trim()}`)
 
       stopItemScanner()
       setScanSerial("")
+
       if (scanItemIndex < items.length - 1) {
-        setScanItemIndex(scanItemIndex + 1)
+        const nextIdx = scanItemIndex + 1
+        setScanItemIndex(nextIdx)
+        setTimeout(() => startItemScanner(), 500)
       } else {
-        toast.success("सभी वस्तुओं के बारकोड स्कैन हो गए!")
+        toast.success("सभी बारकोड स्कैन हो गए! दर्ज हो रहा है...")
+        setScanAllDone(true)
       }
     } catch (err: any) {
       toast.error(err?.response?.data?.message || "बारकोड खोजने में त्रुटि")
     } finally {
       setScanLoading(false)
+      scanProcessingRef.current = false
     }
   }
+
+  const [scanAllDone, setScanAllDone] = useState(false)
+
+  useEffect(() => {
+    if (scanAllDone && barcodeMode === "scan") {
+      handleSubmit()
+      setScanAllDone(false)
+    }
+  }, [scanAllDone])
 
   const startItemScanner = async () => {
     try {
@@ -171,13 +189,15 @@ export default function PhysicalDonationFlow() {
       if (itemScannerRef.current) {
         try { await itemScannerRef.current.stop() } catch {}
       }
+      await new Promise((r) => setTimeout(r, 300))
+      const el = document.getElementById("item-scanner-region")
+      if (!el) return
       const scanner = new Html5Qrcode("item-scanner-region")
       itemScannerRef.current = scanner
       await scanner.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 280, height: 100 } },
+        { fps: 10, qrbox: { width: 280, height: 100 }, videoConstraints: { facingMode: "environment" } },
         (decodedText: string) => {
-          setScanSerial(decodedText)
           handleScanBarcode(decodedText)
         },
         () => {}
@@ -271,6 +291,7 @@ export default function PhysicalDonationFlow() {
     setBarcodeMode("choice")
     setAssignedSerials({})
     setScanItemIndex(0)
+    setScanAllDone(false)
     stopItemScanner()
   }
 
@@ -758,144 +779,112 @@ export default function PhysicalDonationFlow() {
               <p className="text-sm"><span className="font-semibold">टिप्पणी:</span> {generalNote}</p>
             )}
 
-            {/* Barcode Choice: Print or Scan */}
-            <div className="border border-orange-200 rounded-lg p-4 bg-orange-50/50 space-y-3">
-              <h3 className="font-semibold text-sm flex items-center gap-2">
-                <QrCode className="h-4 w-4 text-orange-600" />
-                बारकोड लेबल
-              </h3>
+            {/* Barcode mode: choice or scanning */}
+            {barcodeMode === "choice" && (
+              <div className="flex gap-3 pt-4">
+                <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("PHOTOS")}>
+                  <ArrowLeft className="w-4 h-4 mr-2" /> पीछे
+                </Button>
+                <Button
+                  disabled={createDonation.isPending || uploadPhotos.isPending}
+                  className="min-h-[48px] flex-1 bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold"
+                  onClick={() => { setBarcodeMode("print"); handleSubmit() }}
+                >
+                  {createDonation.isPending || uploadPhotos.isPending ? (
+                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> दर्ज हो रहा है...</>
+                  ) : (
+                    <><Printer className="w-4 h-4 mr-2" /> नया प्रिंट करें</>
+                  )}
+                </Button>
+                <Button
+                  disabled={createDonation.isPending}
+                  className="min-h-[48px] flex-1 bg-gradient-to-r from-blue-500 to-blue-600 text-white font-semibold"
+                  onClick={() => {
+                    setBarcodeMode("scan")
+                    setScanItemIndex(0)
+                    setAssignedSerials({})
+                    setTimeout(() => startItemScanner(), 600)
+                  }}
+                >
+                  <ScanLine className="w-4 h-4 mr-2" /> बारकोड स्कैन करें
+                </Button>
+              </div>
+            )}
 
-              {barcodeMode === "choice" && (
-                <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">नया बारकोड प्रिंट करना है या पहले से छपा हुआ बारकोड स्कैन करके जोड़ना है?</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Button
-                      className="min-h-[52px] bg-gradient-to-r from-orange-500 to-orange-600 text-white flex flex-col items-center gap-1"
-                      onClick={() => setBarcodeMode("print")}
-                    >
-                      <Printer className="h-5 w-5" />
-                      <span className="text-sm">नया प्रिंट करें</span>
-                    </Button>
-                    <Button
-                      className="min-h-[52px] bg-gradient-to-r from-blue-500 to-blue-600 text-white flex flex-col items-center gap-1"
-                      onClick={() => { setBarcodeMode("scan"); setScanItemIndex(0) }}
-                    >
-                      <ScanLine className="h-5 w-5" />
-                      <span className="text-sm">मौजूदा स्कैन करें</span>
-                    </Button>
-                  </div>
+            {barcodeMode === "scan" && (
+              <div className="space-y-3 border-t pt-4">
+                {/* Per-item progress */}
+                <div className="space-y-1.5">
+                  {items.map((it, i) => (
+                    <div key={it._id} className={`flex items-center gap-2 p-2 rounded-lg text-sm ${
+                      assignedSerials[it._id] ? "bg-green-50 border border-green-200" :
+                      i === scanItemIndex ? "bg-blue-50 border border-blue-300" :
+                      "bg-gray-50 border border-gray-200"
+                    }`}>
+                      {assignedSerials[it._id] ? (
+                        <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />
+                      ) : i === scanItemIndex ? (
+                        <ScanLine className="h-4 w-4 text-blue-500 shrink-0 animate-pulse" />
+                      ) : (
+                        <div className="h-4 w-4 rounded-full border-2 border-gray-300 shrink-0" />
+                      )}
+                      <span className="font-medium">{it.itemType}</span>
+                      {assignedSerials[it._id] && (
+                        <Badge variant="outline" className="ml-auto text-[10px] border-green-300 text-green-700 font-mono">
+                          {assignedSerials[it._id]}
+                        </Badge>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              )}
 
-              {barcodeMode === "print" && (
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
-                  <span className="text-sm text-green-700">दान दर्ज होने के बाद नये बारकोड लेबल प्रिंट होंगे</span>
-                  <Button size="sm" variant="ghost" className="text-xs ml-auto" onClick={() => setBarcodeMode("choice")}>
-                    बदलें
+                {/* Camera + manual entry */}
+                {scanItemIndex < items.length && !assignedSerials[items[scanItemIndex]?._id] && (
+                  <div className="space-y-2">
+                    <p className="text-sm text-blue-700 font-medium">
+                      वस्तु {scanItemIndex + 1}/{items.length}: {items[scanItemIndex].itemType}
+                    </p>
+                    <div id="item-scanner-region" ref={scannerDivRef} className="w-full rounded-lg overflow-hidden border" />
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="या सीरियल नंबर टाइप करें (BL-...)"
+                        className="min-h-[44px]"
+                        value={scanSerial}
+                        onChange={(e) => setScanSerial(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") handleScanBarcode(scanSerial) }}
+                      />
+                      <Button
+                        className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white"
+                        disabled={scanLoading || !scanSerial.trim()}
+                        onClick={() => handleScanBarcode(scanSerial)}
+                      >
+                        {scanLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "जोड़ें"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {createDonation.isPending && (
+                  <div className="flex items-center justify-center gap-2 py-2">
+                    <Loader2 className="h-5 w-5 animate-spin text-orange-500" />
+                    <span className="text-sm text-orange-700">दर्ज हो रहा है...</span>
+                  </div>
+                )}
+
+                <div className="flex gap-3">
+                  <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => { stopItemScanner(); setBarcodeMode("choice"); setAssignedSerials({}) }}>
+                    <ArrowLeft className="w-4 h-4 mr-2" /> वापस
                   </Button>
                 </div>
-              )}
+              </div>
+            )}
 
-              {barcodeMode === "scan" && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-blue-700">प्रत्येक वस्तु के लिए बारकोड स्कैन करें</span>
-                    <Button size="sm" variant="ghost" className="text-xs" onClick={() => { stopItemScanner(); setBarcodeMode("choice"); setAssignedSerials({}) }}>
-                      बदलें
-                    </Button>
-                  </div>
-
-                  {/* Per-item progress */}
-                  <div className="space-y-1.5">
-                    {items.map((it, i) => (
-                      <div key={it._id} className={`flex items-center gap-2 p-2 rounded-lg text-sm ${
-                        assignedSerials[it._id] ? "bg-green-50 border border-green-200" :
-                        i === scanItemIndex ? "bg-blue-50 border border-blue-300" :
-                        "bg-gray-50 border border-gray-200"
-                      }`}>
-                        {assignedSerials[it._id] ? (
-                          <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />
-                        ) : i === scanItemIndex ? (
-                          <ScanLine className="h-4 w-4 text-blue-500 shrink-0 animate-pulse" />
-                        ) : (
-                          <div className="h-4 w-4 rounded-full border-2 border-gray-300 shrink-0" />
-                        )}
-                        <span className="font-medium">{it.itemType}</span>
-                        <Badge variant="outline" className="text-[10px]">{CATEGORY_LABELS[it.category]}</Badge>
-                        {assignedSerials[it._id] && (
-                          <Badge variant="outline" className="ml-auto text-[10px] border-green-300 text-green-700">
-                            {assignedSerials[it._id]}
-                          </Badge>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Scanner for current item */}
-                  {scanItemIndex < items.length && !assignedSerials[items[scanItemIndex]?._id] && (
-                    <div className="space-y-2 border-t pt-3">
-                      <p className="text-sm text-blue-700 font-medium">
-                        वस्तु {scanItemIndex + 1}: {items[scanItemIndex].itemType} के लिए बारकोड स्कैन करें
-                      </p>
-                      <div className="flex gap-2">
-                        <Input
-                          placeholder="सीरियल नंबर (BL-...)"
-                          className="min-h-[44px]"
-                          value={scanSerial}
-                          onChange={(e) => setScanSerial(e.target.value)}
-                          onKeyDown={(e) => { if (e.key === "Enter") handleScanBarcode(scanSerial) }}
-                        />
-                        <Button
-                          className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white"
-                          disabled={scanLoading || !scanSerial.trim()}
-                          onClick={() => handleScanBarcode(scanSerial)}
-                        >
-                          {scanLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "जोड़ें"}
-                        </Button>
-                      </div>
-                      <div>
-                        <div id="item-scanner-region" ref={scannerDivRef} className="w-full rounded-lg overflow-hidden" />
-                        <div className="flex gap-2 mt-2">
-                          <Button variant="outline" className="flex-1 min-h-[44px]" onClick={startItemScanner}>
-                            <Camera className="h-4 w-4 mr-2" /> कैमरा शुरू करें
-                          </Button>
-                          <Button variant="outline" className="flex-1 min-h-[44px]" onClick={stopItemScanner}>
-                            कैमरा बंद करें
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {Object.keys(assignedSerials).length === items.length && (
-                    <div className="text-center py-1">
-                      <p className="text-green-700 font-semibold text-sm">सभी वस्तुओं के बारकोड स्कैन हो गए!</p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="flex gap-3 pt-4">
-              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("PHOTOS")}>
-                <ArrowLeft className="w-4 h-4 mr-2" /> पीछे
-              </Button>
-              <Button
-                disabled={
-                  createDonation.isPending || uploadPhotos.isPending ||
-                  (barcodeMode === "scan" && Object.keys(assignedSerials).length < items.length)
-                }
-                className="min-h-[48px] flex-1 bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold"
-                onClick={handleSubmit}
-              >
-                {createDonation.isPending || uploadPhotos.isPending ? (
-                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> दर्ज हो रहा है...</>
-                ) : (
-                  "दान दर्ज करें"
-                )}
-              </Button>
-            </div>
+            {barcodeMode === "print" && !createDonation.isPending && !confirmedDonation && (
+              <div className="flex items-center justify-center gap-2 py-2">
+                <Loader2 className="h-5 w-5 animate-spin text-orange-500" />
+                <span className="text-sm text-orange-700">दर्ज हो रहा है...</span>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
