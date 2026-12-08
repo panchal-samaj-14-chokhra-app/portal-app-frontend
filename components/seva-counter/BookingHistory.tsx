@@ -2,7 +2,7 @@
 
 import { useState, useRef } from "react"
 import { format } from "date-fns"
-import { Search, Eye, Printer, ChevronLeft, ChevronRight, Sparkles, ShoppingCart, Banknote, Download, Gift, Loader2, MapPin, Ticket } from "lucide-react"
+import { Search, Eye, Printer, ChevronLeft, ChevronRight, Sparkles, ShoppingCart, Banknote, Download, Gift, Loader2, MapPin } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -35,8 +35,6 @@ import { useSevaBookings } from "@/data-hooks/mutation-query/useSevaCounter"
 import { useShringarBookings } from "@/data-hooks/mutation-query/useShringar"
 import { useCashDonationList } from "@/data-hooks/mutation-query/useCashDonation"
 import { useDonationList, useDonationDetail } from "@/data-hooks/mutation-query/usePhysicalDonation"
-import { useTokenList } from "@/data-hooks/mutation-query/useToken"
-import type { Token } from "@/data-hooks/requests/token"
 import type { SevaBooking, BookingFilters } from "@/data-hooks/requests/seva-counter"
 import type { Booking as ShringarBookingType } from "@/data-hooks/requests/shringar"
 import type { CashDonation as CashDonationType } from "@/data-hooks/requests/cash-donation"
@@ -83,7 +81,7 @@ const VASTU_UNIT_LABELS: Record<string, string> = {
   quintal: "क्विंटल", litre: "लीटर", piece: "पीस", bag: "बोरी",
 }
 
-type Tab = "seva" | "shringar" | "cash" | "vastu" | "tokens"
+type Tab = "seva" | "shringar" | "cash" | "vastu"
 
 export default function BookingHistory() {
   const [activeTab, setActiveTab] = useState<Tab>("seva")
@@ -97,13 +95,9 @@ export default function BookingHistory() {
   const [vastuPage, setVastuPage] = useState(1)
   const [vastuSearch, setVastuSearch] = useState("")
   const [selectedVastuId, setSelectedVastuId] = useState<string | null>(null)
-  const [tokenPage, setTokenPage] = useState(1)
-  const [tokenSearch, setTokenSearch] = useState("")
-  const [selectedToken, setSelectedToken] = useState<Token | null>(null)
   const receiptRef = useRef<HTMLDivElement>(null)
   const cashReceiptRef = useRef<HTMLDivElement>(null)
   const vastuReceiptRef = useRef<HTMLDivElement>(null)
-  const tokenReceiptRef = useRef<HTMLDivElement>(null)
 
   const { data, isLoading } = useSevaBookings(filters)
   const { data: shringarData, isLoading: shringarLoading } = useShringarBookings()
@@ -114,9 +108,6 @@ export default function BookingHistory() {
     page: vastuPage, limit: 20, search: vastuSearch || undefined,
   })
   const { data: vastuDetail } = useDonationDetail(selectedVastuId)
-  const { data: tokenData, isLoading: tokenLoading } = useTokenList({
-    page: tokenPage, limit: 20, search: tokenSearch || undefined,
-  })
 
   const shringarBookings = (shringarData?.data || []).filter((b) => {
     if (b.status === "blocked") return false
@@ -148,7 +139,6 @@ export default function BookingHistory() {
     { key: "shringar" as Tab, label: "श्रृंगार बुकिंग", icon: Sparkles },
     { key: "vastu" as Tab, label: "वस्तु दान", icon: Gift },
     { key: "cash" as Tab, label: "नकद दान", icon: Banknote },
-    { key: "tokens" as Tab, label: "टोकन", icon: Ticket },
   ]
 
   return (
@@ -657,87 +647,6 @@ export default function BookingHistory() {
           </>
         )}
 
-        {/* ── Tokens Tab ── */}
-        {activeTab === "tokens" && (
-          <>
-            <div className="flex gap-2">
-              <Input
-                placeholder="नाम, सीरियल नं. या मोबाइल खोजें..."
-                value={tokenSearch}
-                onChange={(e) => { setTokenSearch(e.target.value); setTokenPage(1) }}
-                className="min-h-[44px] max-w-md"
-              />
-            </div>
-
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>सीरियल नं.</TableHead>
-                    <TableHead>प्रकार</TableHead>
-                    <TableHead>भक्त</TableHead>
-                    <TableHead className="hidden sm:table-cell">पुजारी</TableHead>
-                    <TableHead className="text-right">राशि</TableHead>
-                    <TableHead className="hidden sm:table-cell">दिनांक</TableHead>
-                    <TableHead></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {tokenLoading ? (
-                    Array.from({ length: 5 }).map((_, i) => (
-                      <TableRow key={i}>
-                        {Array.from({ length: 7 }).map((_, j) => (
-                          <TableCell key={j}><Skeleton className="h-5 w-full" /></TableCell>
-                        ))}
-                      </TableRow>
-                    ))
-                  ) : !tokenData?.tokens?.length ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
-                        कोई टोकन रिकॉर्ड नहीं मिला
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    tokenData.tokens.map((tk) => (
-                      <TableRow key={tk.id} className="cursor-pointer hover:bg-gray-50" onClick={() => setSelectedToken(tk)}>
-                        <TableCell className="font-mono text-xs text-orange-700">{tk.serialNumber}</TableCell>
-                        <TableCell><Badge variant="outline" className="text-xs">{tk.tokenTypeName}</Badge></TableCell>
-                        <TableCell>
-                          <p className="font-medium">{tk.customerName}</p>
-                          {tk.customerPhone && <p className="text-xs text-muted-foreground">{tk.customerPhone}</p>}
-                        </TableCell>
-                        <TableCell className="hidden sm:table-cell text-sm">{tk.pujariName || "—"}</TableCell>
-                        <TableCell className="text-right font-semibold text-orange-700">₹{fmtCurrency(tk.price)}</TableCell>
-                        <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
-                          {format(new Date(tk.createdAt), "dd/MM/yy HH:mm")}
-                        </TableCell>
-                        <TableCell>
-                          <Button variant="ghost" size="sm" className="min-h-[36px]" onClick={(e) => { e.stopPropagation(); setSelectedToken(tk) }}>
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-
-            {tokenData && tokenData.totalPages > 1 && (
-              <div className="flex items-center justify-between">
-                <p className="text-sm text-muted-foreground">पृष्ठ {tokenData.page} / {tokenData.totalPages}</p>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" className="min-h-[44px]" disabled={tokenPage <= 1} onClick={() => setTokenPage(tokenPage - 1)}>
-                    <ChevronLeft className="mr-1 h-4 w-4" /> पिछला
-                  </Button>
-                  <Button variant="outline" size="sm" className="min-h-[44px]" disabled={tokenPage >= tokenData.totalPages} onClick={() => setTokenPage(tokenPage + 1)}>
-                    अगला <ChevronRight className="ml-1 h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </>
-        )}
       </div>
 
       {/* Booking Detail Dialog (seva only) */}
@@ -925,70 +834,6 @@ export default function BookingHistory() {
         </DialogContent>
       </Dialog>
 
-      {/* Token Detail Dialog */}
-      <Dialog open={!!selectedToken} onOpenChange={() => setSelectedToken(null)}>
-        <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-orange-700">टोकन विवरण</DialogTitle>
-          </DialogHeader>
-          {selectedToken && (
-            <div className="space-y-4">
-              <div ref={tokenReceiptRef} className="border rounded-lg p-5 bg-white text-sm space-y-3">
-                <div className="text-center">
-                  <p className="text-sm text-orange-700 font-semibold">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
-                  <h2 className="text-lg font-bold">श्री त्रिपुरासुन्दरी मंदिर</h2>
-                  <p className="text-xs text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
-                  <div className="mt-2 border-t border-dashed" />
-                </div>
-                <div className="text-center">
-                  <Badge className="bg-orange-500 text-white text-xl px-5 py-1.5 font-bold">
-                    {selectedToken.serialNumber}
-                  </Badge>
-                  <p className="mt-2 font-semibold text-orange-700 text-lg">{selectedToken.tokenTypeName}</p>
-                </div>
-                <div className="border-t border-dashed" />
-                <div className="space-y-1">
-                  <p><span className="font-semibold">भक्त:</span> {selectedToken.customerName}</p>
-                  {selectedToken.customerPhone && <p><span className="font-semibold">मोबाइल:</span> {selectedToken.customerPhone}</p>}
-                  {Object.entries(selectedToken.dynamicFields || {}).map(([k, v]) => (
-                    v ? <p key={k}><span className="font-semibold">{k}:</span> {v}</p> : null
-                  ))}
-                  {selectedToken.pujariName && <p><span className="font-semibold">पुजारी:</span> {selectedToken.pujariName}</p>}
-                  <p><span className="font-semibold">दिनांक:</span> {format(new Date(selectedToken.createdAt), "dd/MM/yyyy hh:mm a")}</p>
-                </div>
-                <div className="border-t border-dashed" />
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-orange-700">₹{fmtCurrency(selectedToken.price)}</p>
-                </div>
-                <div className="border-t border-dashed" />
-                <p className="text-center text-sm font-semibold text-orange-700">माँ त्रिपुरा सुंदरी के श्रीचरणों में सादर समर्पित</p>
-                <p className="text-center text-xs text-gray-500">काउंटर: {selectedToken.staffName || "—"}</p>
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={() => window.print()}>
-                  <Printer className="h-4 w-4 mr-2" /> प्रिंट
-                </Button>
-                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={async () => {
-                  if (!tokenReceiptRef.current) return
-                  try {
-                    const { default: html2canvas } = await import("html2canvas-pro")
-                    const { default: jsPDF } = await import("jspdf")
-                    const canvas = await html2canvas(tokenReceiptRef.current, { scale: 2, useCORS: true })
-                    const imgData = canvas.toDataURL("image/png")
-                    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: [80, 150] })
-                    const imgWidth = 76
-                    const imgHeight = (canvas.height * imgWidth) / canvas.width
-                    pdf.addImage(imgData, "PNG", 2, 2, imgWidth, imgHeight)
-                    pdf.save(`token-${selectedToken.serialNumber}.pdf`)
-                  } catch {}
-                }}>
-                  <Download className="h-4 w-4 mr-2" /> PDF
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
     </>
   )
 }

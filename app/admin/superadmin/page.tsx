@@ -245,7 +245,7 @@ function SuperAdmin() {
             onAddUser={() => setOpenAddUserModal(true)}
             users={users?.data || []}
             isLoading={usersLoading}
-            error={usersError || loading ? "डेटा लोड करने में त्रुटि" : null}
+            error={usersError ? "डेटा लोड करने में त्रुटि" : null}
             onToggleActive={handleToggleActive}
             pagination={users?.pagination || { page: 1, totalPages: 1, limit: 15 }}
             setPagination={setPagination}

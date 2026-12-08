@@ -17,7 +17,6 @@ import {
   Package,
   TrendingUp,
   CalendarDays,
-  Ticket,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -34,7 +33,6 @@ import {
 import { useSevaDashboard } from "@/data-hooks/mutation-query/useSevaCounter"
 import { useCashDashboard } from "@/data-hooks/mutation-query/useCashDonation"
 import { usePhysicalDashboard } from "@/data-hooks/mutation-query/usePhysicalDonation"
-import { useTokenDashboard } from "@/data-hooks/mutation-query/useToken"
 import type { LucideIcon } from "lucide-react"
 
 const fmtCurrency = (n: number) => new Intl.NumberFormat("hi-IN").format(n)
@@ -120,9 +118,7 @@ export default function CounterDashboard() {
   const { data, isLoading } = useSevaDashboard(dateFilters)
   const { data: cashStats, isLoading: cashLoading } = useCashDashboard(dateFilters)
   const { data: vastuStats, isLoading: vastuLoading } = usePhysicalDashboard(dateFilters)
-  const { data: tokenStats, isLoading: tokenLoading } = useTokenDashboard(dateFilters)
-
-  const grandTotal = (data?.totalCollection || 0) + (cashStats?.totalAmount || 0) + (tokenStats?.totalAmount || 0)
+  const grandTotal = (data?.totalCollection || 0) + (cashStats?.totalAmount || 0)
 
   return (
     <div className="space-y-6">
@@ -162,7 +158,7 @@ export default function CounterDashboard() {
           </div>
           <div className="bg-white/15 rounded-lg p-3 backdrop-blur-sm">
             <p className="text-orange-100 text-xs">कुल बुकिंग / दान</p>
-            <p className="text-2xl font-bold">{(data?.totalBookings || 0) + (cashStats?.totalDonations || 0) + (vastuStats?.totalDonations || 0) + (tokenStats?.totalTokens || 0)}</p>
+            <p className="text-2xl font-bold">{(data?.totalBookings || 0) + (cashStats?.totalDonations || 0) + (vastuStats?.totalDonations || 0)}</p>
           </div>
           <div className="bg-white/15 rounded-lg p-3 backdrop-blur-sm">
             <p className="text-orange-100 text-xs">वस्तु दान</p>
@@ -315,47 +311,6 @@ export default function CounterDashboard() {
             </div>
           ) : (
             <p className="text-muted-foreground text-center py-6">कोई वस्तु दान रिकॉर्ड नहीं</p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* ══ टोकन Section ══ */}
-      <Card className="border-purple-200">
-        <CardHeader className="pb-3 bg-gradient-to-r from-purple-50 to-white rounded-t-lg">
-          <CardTitle className="text-lg flex items-center gap-2 text-purple-700">
-            <Ticket className="h-5 w-5" />
-            टोकन रिपोर्ट
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="pt-4">
-          {tokenLoading ? <SectionSkeleton /> : tokenStats ? (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                <StatCard label="कुल टोकन" value={String(tokenStats.totalTokens)} icon={Ticket} iconColor="text-purple-600" bgColor="bg-purple-100" borderColor="border-purple-500" />
-                <StatCard label="कुल राशि" value={`₹${fmtCurrency(tokenStats.totalAmount)}`} icon={IndianRupee} iconColor="text-purple-700" bgColor="bg-purple-50" borderColor="border-purple-400" />
-              </div>
-
-              {tokenStats.byType.length > 0 && (
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground mb-2">प्रकार अनुसार विवरण</p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {tokenStats.byType.map((t) => (
-                      <div key={t.tokenTypeName} className="flex items-center justify-between rounded-lg border p-3 bg-purple-50/50">
-                        <div>
-                          <p className="font-medium">{t.tokenTypeName}</p>
-                          <p className="text-xs text-muted-foreground">{t.count} टोकन</p>
-                        </div>
-                        <Badge variant="outline" className="text-purple-700 border-purple-300 bg-purple-100 px-3">
-                          ₹{fmtCurrency(t.total)}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-center py-6">कोई टोकन रिकॉर्ड नहीं</p>
           )}
         </CardContent>
       </Card>

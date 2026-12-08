@@ -4,7 +4,7 @@ import { useSession, signOut } from "next-auth/react"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { LogOut, Landmark, Menu, ClipboardList, Banknote, Gift, Ticket } from "lucide-react"
+import { LogOut, Landmark, Menu, ClipboardList, Banknote, Gift } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 
@@ -24,7 +24,6 @@ const SIDEBAR_TABS = [
   { href: "/mandir-admin/duty-register", label: "ड्यूटी रजिस्टर", icon: ClipboardList },
   { href: "/mandir-admin/vastu-daan", label: "वस्तु दान", icon: Gift },
   { href: "/mandir-admin/nakad-daan", label: "नकद दान", icon: Banknote },
-  { href: "/mandir-admin/tokens", label: "टोकन प्रबंधन", icon: Ticket },
 ]
 
 export default function MandirAdminLayout({ children }: { children: React.ReactNode }) {
