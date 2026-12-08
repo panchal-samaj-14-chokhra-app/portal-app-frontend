@@ -1,8 +1,9 @@
 "use client"
 
 import { useState, useRef } from "react"
+import { useRouter } from "next/navigation"
 import { format } from "date-fns"
-import { Search, Eye, Printer, ChevronLeft, ChevronRight, Sparkles, ShoppingCart, Banknote, Download, Gift, Loader2, MapPin } from "lucide-react"
+import { Search, Eye, Printer, ChevronLeft, ChevronRight, Sparkles, ShoppingCart, Banknote, Download, Gift, Loader2, MapPin, ArrowLeft, History } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -83,7 +84,10 @@ const VASTU_UNIT_LABELS: Record<string, string> = {
 
 type Tab = "seva" | "shringar" | "cash" | "vastu"
 
+const APP_VERSION = "1.0.0"
+
 export default function BookingHistory() {
+  const router = useRouter()
   const [activeTab, setActiveTab] = useState<Tab>("seva")
   const [filters, setFilters] = useState<BookingFilters>({ page: 1, limit: 20 })
   const [searchInput, setSearchInput] = useState("")
@@ -151,11 +155,30 @@ export default function BookingHistory() {
         }
       `}</style>
 
-      <div className="space-y-4 print:hidden">
-        <h1 className="text-2xl font-bold">बुकिंग इतिहास</h1>
+      <div className="min-h-full bg-gradient-to-b from-orange-50/60 via-white to-amber-50/40 print:hidden">
+        <div className="mx-auto max-w-6xl px-3 sm:px-4 lg:px-6 py-4 sm:py-6 space-y-5">
+
+        {/* Header */}
+        <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-10 w-10 rounded-xl border-orange-200 hover:bg-orange-50 shadow-sm"
+            onClick={() => router.push("/seva-counter")}
+          >
+            <ArrowLeft className="h-5 w-5 text-orange-600" />
+          </Button>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2">
+              <History className="h-5 w-5 sm:h-6 sm:w-6 text-orange-500" />
+              बुकिंग इतिहास
+            </h1>
+            <p className="text-xs sm:text-sm text-gray-500">सभी सेवाओं का रिकॉर्ड</p>
+          </div>
+        </div>
 
         {/* Tabs */}
-        <div className="flex gap-2 border-b pb-2">
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
           {tabs.map((tab) => {
             const Icon = tab.icon
             const active = activeTab === tab.key
@@ -164,10 +187,10 @@ export default function BookingHistory() {
                 key={tab.key}
                 type="button"
                 onClick={() => { setActiveTab(tab.key); setSearchInput("") }}
-                className={`flex items-center gap-2 rounded-t-lg px-4 py-2.5 text-sm font-semibold transition min-h-[44px] ${
+                className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all min-h-[44px] whitespace-nowrap border ${
                   active
-                    ? "bg-orange-500 text-white shadow-sm"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    ? "bg-gradient-to-r from-orange-500 to-orange-600 text-white border-orange-500 shadow-md shadow-orange-200"
+                    : "bg-white text-gray-600 border-gray-200 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-700 shadow-sm"
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -182,102 +205,92 @@ export default function BookingHistory() {
           <>
             {/* Summary Cards */}
             {data && (
-              <div className="flex flex-wrap gap-3">
-                <Card className="flex-1 min-w-[180px]">
-                  <CardContent className="p-4">
-                    <p className="text-sm text-muted-foreground">कुल बुकिंग</p>
-                    <p className="text-2xl font-bold">{data.total}</p>
-                  </CardContent>
-                </Card>
-                <Card className="flex-1 min-w-[180px]">
-                  <CardContent className="p-4">
-                    <p className="text-sm text-muted-foreground">भुगतान प्राप्त</p>
-                    <p className="text-2xl font-bold text-green-700">₹{fmtCurrency(data.paidTotal)}</p>
-                    <p className="text-xs text-muted-foreground">{data.paidCount} बुकिंग</p>
-                  </CardContent>
-                </Card>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 p-4 text-white shadow-lg">
+                  <div className="absolute -right-3 -top-3 h-16 w-16 rounded-full bg-white/10" />
+                  <p className="text-blue-100 text-xs font-medium uppercase tracking-wide">कुल बुकिंग</p>
+                  <p className="text-2xl font-bold mt-1">{data.total}</p>
+                </div>
+                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 p-4 text-white shadow-lg">
+                  <div className="absolute -right-3 -top-3 h-16 w-16 rounded-full bg-white/10" />
+                  <p className="text-emerald-100 text-xs font-medium uppercase tracking-wide">भुगतान प्राप्त</p>
+                  <p className="text-2xl font-bold mt-1">₹{fmtCurrency(data.paidTotal)}</p>
+                  <p className="text-xs text-emerald-200 mt-0.5">{data.paidCount} बुकिंग</p>
+                </div>
               </div>
             )}
 
             {/* Filter Bar */}
-            <div className="flex flex-wrap items-end gap-2">
+            <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm space-y-3">
               <div className="flex flex-1 min-w-[200px] gap-2">
                 <Input
                   placeholder="बुकिंग नंबर, नाम, या मोबाइल खोजें..."
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                  className="min-h-[44px]"
+                  className="min-h-[44px] rounded-xl"
                 />
-                <Button onClick={handleSearch} variant="outline" className="min-h-[44px]">
-                  <Search className="h-4 w-4" />
+                <Button onClick={handleSearch} variant="outline" className="min-h-[44px] rounded-xl border-orange-200 hover:bg-orange-50">
+                  <Search className="h-4 w-4 text-orange-600" />
                 </Button>
               </div>
-
-              <Input
-                type="date"
-                className="min-h-[44px] w-[160px]"
-                placeholder="से"
-                onChange={(e) => handleFilterChange("from", e.target.value)}
-              />
-              <Input
-                type="date"
-                className="min-h-[44px] w-[160px]"
-                placeholder="तक"
-                onChange={(e) => handleFilterChange("to", e.target.value)}
-              />
-
-              <Select onValueChange={(v) => handleFilterChange("status", v)}>
-                <SelectTrigger className="min-h-[44px] w-[150px]">
-                  <SelectValue placeholder="स्थिति" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">सभी स्थिति</SelectItem>
-                  <SelectItem value="PAID">सफल</SelectItem>
-                  <SelectItem value="PENDING">लंबित</SelectItem>
-                  <SelectItem value="CANCELLED">रद्द</SelectItem>
-                  <SelectItem value="FAILED">असफल</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <Select onValueChange={(v) => handleFilterChange("paymentMethod", v)}>
-                <SelectTrigger className="min-h-[44px] w-[150px]">
-                  <SelectValue placeholder="भुगतान" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">सभी भुगतान</SelectItem>
-                  <SelectItem value="CASH">नकद</SelectItem>
-                  <SelectItem value="UPI">UPI</SelectItem>
-                  <SelectItem value="POS_CARD">कार्ड</SelectItem>
-                  <SelectItem value="OTHER">अन्य</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <Select onValueChange={(v) => handleFilterChange("source", v)}>
-                <SelectTrigger className="min-h-[44px] w-[150px]">
-                  <SelectValue placeholder="स्रोत" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">सभी स्रोत</SelectItem>
-                  <SelectItem value="OFFLINE_COUNTER">काउंटर</SelectItem>
-                  <SelectItem value="website">वेबसाइट</SelectItem>
-                </SelectContent>
-              </Select>
+              <div className="flex flex-wrap items-end gap-2">
+                <Input
+                  type="date"
+                  className="min-h-[44px] w-[150px] rounded-xl"
+                  placeholder="से"
+                  onChange={(e) => handleFilterChange("from", e.target.value)}
+                />
+                <Input
+                  type="date"
+                  className="min-h-[44px] w-[150px] rounded-xl"
+                  placeholder="तक"
+                  onChange={(e) => handleFilterChange("to", e.target.value)}
+                />
+                <Select onValueChange={(v) => handleFilterChange("status", v)}>
+                  <SelectTrigger className="min-h-[44px] w-[140px] rounded-xl"><SelectValue placeholder="स्थिति" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">सभी स्थिति</SelectItem>
+                    <SelectItem value="PAID">सफल</SelectItem>
+                    <SelectItem value="PENDING">लंबित</SelectItem>
+                    <SelectItem value="CANCELLED">रद्द</SelectItem>
+                    <SelectItem value="FAILED">असफल</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select onValueChange={(v) => handleFilterChange("paymentMethod", v)}>
+                  <SelectTrigger className="min-h-[44px] w-[140px] rounded-xl"><SelectValue placeholder="भुगतान" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">सभी भुगतान</SelectItem>
+                    <SelectItem value="CASH">नकद</SelectItem>
+                    <SelectItem value="UPI">UPI</SelectItem>
+                    <SelectItem value="POS_CARD">कार्ड</SelectItem>
+                    <SelectItem value="OTHER">अन्य</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select onValueChange={(v) => handleFilterChange("source", v)}>
+                  <SelectTrigger className="min-h-[44px] w-[140px] rounded-xl"><SelectValue placeholder="स्रोत" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">सभी स्रोत</SelectItem>
+                    <SelectItem value="OFFLINE_COUNTER">काउंटर</SelectItem>
+                    <SelectItem value="website">वेबसाइट</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             {/* Table */}
-            <div className="rounded-md border">
+            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>रसीद नं.</TableHead>
-                    <TableHead>भक्त</TableHead>
-                    <TableHead className="hidden sm:table-cell">मोबाइल</TableHead>
-                    <TableHead className="hidden md:table-cell">सेवाएं</TableHead>
-                    <TableHead className="text-right">राशि</TableHead>
-                    <TableHead>भुगतान</TableHead>
-                    <TableHead>स्थिति</TableHead>
-                    <TableHead className="hidden sm:table-cell">दिनांक</TableHead>
+                  <TableRow className="bg-gray-50/50">
+                    <TableHead className="text-xs font-semibold uppercase tracking-wide text-gray-500">रसीद नं.</TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-wide text-gray-500">भक्त</TableHead>
+                    <TableHead className="hidden sm:table-cell text-xs font-semibold uppercase tracking-wide text-gray-500">मोबाइल</TableHead>
+                    <TableHead className="hidden md:table-cell text-xs font-semibold uppercase tracking-wide text-gray-500">सेवाएं</TableHead>
+                    <TableHead className="text-right text-xs font-semibold uppercase tracking-wide text-gray-500">राशि</TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-wide text-gray-500">भुगतान</TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-wide text-gray-500">स्थिति</TableHead>
+                    <TableHead className="hidden sm:table-cell text-xs font-semibold uppercase tracking-wide text-gray-500">दिनांक</TableHead>
                     <TableHead></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -302,11 +315,11 @@ export default function BookingHistory() {
                     data.orders.map((order) => {
                       const st = STATUS_CONFIG[order.status] || { label: order.status, variant: "outline" as const, className: "" }
                       return (
-                        <TableRow key={order.id}>
-                          <TableCell className="font-mono text-xs">
+                        <TableRow key={order.id} className="hover:bg-orange-50/30 transition-colors">
+                          <TableCell className="font-mono text-xs text-gray-600">
                             {order.bookingNumber || order.orderId.slice(0, 15)}
                           </TableCell>
-                          <TableCell className="font-medium">{order.customerName}</TableCell>
+                          <TableCell className="font-medium text-gray-900">{order.customerName}</TableCell>
                           <TableCell className="hidden sm:table-cell">{order.customerPhone}</TableCell>
                           <TableCell className="hidden md:table-cell max-w-[200px] truncate text-sm text-muted-foreground">
                             {order.items.map((i) => i.name).join(", ")}
@@ -375,18 +388,16 @@ export default function BookingHistory() {
         {/* ── Shringar Bookings Tab ── */}
         {activeTab === "shringar" && (
           <>
-            {/* Search */}
             <div className="flex gap-2">
               <Input
                 placeholder="नाम, मोबाइल या ईमेल खोजें..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="min-h-[44px] max-w-md"
+                className="min-h-[44px] max-w-md rounded-xl"
               />
             </div>
 
-            {/* Table */}
-            <div className="rounded-md border">
+            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -474,20 +485,20 @@ export default function BookingHistory() {
                 placeholder="नाम, मोबाइल या रसीद नं. खोजें..."
                 value={vastuSearch}
                 onChange={(e) => { setVastuSearch(e.target.value); setVastuPage(1) }}
-                className="min-h-[44px] max-w-md"
+                className="min-h-[44px] max-w-md rounded-xl"
               />
             </div>
 
-            <div className="rounded-md border">
+            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>रसीद नं.</TableHead>
-                    <TableHead>दाता</TableHead>
-                    <TableHead className="hidden sm:table-cell">श्रेणी</TableHead>
-                    <TableHead className="hidden md:table-cell">वस्तुएं</TableHead>
-                    <TableHead className="hidden sm:table-cell">दिनांक</TableHead>
-                    <TableHead className="hidden lg:table-cell">काउंटर</TableHead>
+                  <TableRow className="bg-gray-50/50">
+                    <TableHead className="text-xs font-semibold uppercase tracking-wide text-gray-500">रसीद नं.</TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-wide text-gray-500">दाता</TableHead>
+                    <TableHead className="hidden sm:table-cell text-xs font-semibold uppercase tracking-wide text-gray-500">श्रेणी</TableHead>
+                    <TableHead className="hidden md:table-cell text-xs font-semibold uppercase tracking-wide text-gray-500">वस्तुएं</TableHead>
+                    <TableHead className="hidden sm:table-cell text-xs font-semibold uppercase tracking-wide text-gray-500">दिनांक</TableHead>
+                    <TableHead className="hidden lg:table-cell text-xs font-semibold uppercase tracking-wide text-gray-500">काउंटर</TableHead>
                     <TableHead></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -569,20 +580,20 @@ export default function BookingHistory() {
                 placeholder="नाम, मोबाइल या रसीद नं. खोजें..."
                 value={cashSearch}
                 onChange={(e) => { setCashSearch(e.target.value); setCashPage(1) }}
-                className="min-h-[44px] max-w-md"
+                className="min-h-[44px] max-w-md rounded-xl"
               />
             </div>
 
-            <div className="rounded-md border">
+            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>रसीद नं.</TableHead>
-                    <TableHead>दाता</TableHead>
-                    <TableHead className="hidden sm:table-cell">उपलक्ष्य</TableHead>
-                    <TableHead className="hidden sm:table-cell">भुगतान</TableHead>
-                    <TableHead className="text-right">राशि</TableHead>
-                    <TableHead className="hidden sm:table-cell">दिनांक</TableHead>
+                  <TableRow className="bg-gray-50/50">
+                    <TableHead className="text-xs font-semibold uppercase tracking-wide text-gray-500">रसीद नं.</TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-wide text-gray-500">दाता</TableHead>
+                    <TableHead className="hidden sm:table-cell text-xs font-semibold uppercase tracking-wide text-gray-500">उपलक्ष्य</TableHead>
+                    <TableHead className="hidden sm:table-cell text-xs font-semibold uppercase tracking-wide text-gray-500">भुगतान</TableHead>
+                    <TableHead className="text-right text-xs font-semibold uppercase tracking-wide text-gray-500">राशि</TableHead>
+                    <TableHead className="hidden sm:table-cell text-xs font-semibold uppercase tracking-wide text-gray-500">दिनांक</TableHead>
                     <TableHead></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -647,6 +658,25 @@ export default function BookingHistory() {
           </>
         )}
 
+        {/* Footer */}
+        <footer className="pt-4 pb-6">
+          <div className="flex flex-col items-center gap-2">
+            <div className="h-px w-32 bg-gradient-to-r from-transparent via-orange-200 to-transparent" />
+            <div className="flex items-center gap-2 text-[11px] text-gray-400">
+              <span>Mandir Seva Counter</span>
+              <span className="text-gray-300">|</span>
+              <span>v{APP_VERSION}</span>
+            </div>
+            <p className="text-[11px] text-gray-400">
+              Powered by{" "}
+              <a href="https://placego.online" target="_blank" rel="noopener noreferrer" className="font-semibold text-orange-500 hover:text-orange-600 transition-colors">
+                PlaceGo.online
+              </a>
+            </p>
+          </div>
+        </footer>
+
+        </div>
       </div>
 
       {/* Booking Detail Dialog (seva only) */}
