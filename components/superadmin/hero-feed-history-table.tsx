@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
-import { Loader2, Eye, Download, ChevronLeft, ChevronRight, X } from "lucide-react"
+import { Loader2, Eye, Download, ChevronLeft, ChevronRight, X, Heart, MessageSquare } from "lucide-react"
 import { useHeroFeedHistory } from "@/data-hooks/mutation-query/useHeroFeed"
 import { FEED_TYPES } from "@/data-hooks/requests/hero-feed"
 import type { HeroFeed } from "@/data-hooks/requests/hero-feed"
@@ -104,6 +104,8 @@ export default function HeroFeedHistoryTable() {
                 <th className="px-4 py-3 font-medium">प्रकार</th>
                 <th className="px-4 py-3 font-medium">शीर्षक</th>
                 <th className="px-4 py-3 font-medium">व्यक्ति</th>
+                <th className="px-4 py-3 font-medium text-center">लाइक</th>
+                <th className="px-4 py-3 font-medium text-center">टिप्पणी</th>
                 <th className="px-4 py-3 font-medium hidden md:table-cell">स्थिति</th>
                 <th className="px-4 py-3 font-medium text-center">क्रियाएं</th>
               </tr>
@@ -145,6 +147,16 @@ export default function HeroFeedHistoryTable() {
                       <div className="truncate font-medium text-gray-800">{row.heading}</div>
                     </td>
                     <td className="px-4 py-3 text-orange-600 whitespace-nowrap">{row.personName}</td>
+                    <td className="px-4 py-3 text-center">
+                      <span className="inline-flex items-center gap-1 text-pink-600 text-xs font-medium">
+                        <Heart className="w-3.5 h-3.5" />{row.likesCount || 0}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className="inline-flex items-center gap-1 text-blue-600 text-xs font-medium">
+                        <MessageSquare className="w-3.5 h-3.5" />{row._count?.comments || 0}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 hidden md:table-cell">
                       <Badge
                         variant={row.status === "published" ? "default" : "secondary"}
