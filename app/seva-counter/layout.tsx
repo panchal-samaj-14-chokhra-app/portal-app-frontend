@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   UserCircle,
   Gift,
+  Banknote,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -30,6 +31,7 @@ import ProfileDialog from "@/components/seva-counter/ProfileDialog"
 const NAV_LINKS = [
   { href: "/seva-counter", label: "नई बुकिंग", icon: ShoppingCart },
   { href: "/seva-counter/vastu-daan", label: "वस्तु दान", icon: Gift },
+  { href: "/seva-counter/nakad-daan", label: "नकद दान", icon: Banknote },
   { href: "/seva-counter/history", label: "बुकिंग इतिहास", icon: History },
   {
     href: "/seva-counter/dashboard",
