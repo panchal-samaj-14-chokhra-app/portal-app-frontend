@@ -7,6 +7,8 @@ export type Denominations = {
   coins: Record<string, number>
 }
 
+export type PaymentMethod = "CASH" | "UPI" | "POS"
+
 export type CashDonation = {
   id: string
   receiptNumber: string
@@ -20,6 +22,8 @@ export type CashDonation = {
   totalNotes: number
   totalCoins: number
   totalAmount: number
+  paymentMethod: PaymentMethod
+  transactionRef: string | null
   countedBy: string | null
   verifiedBy: string | null
   staffId: string | null
@@ -31,6 +35,7 @@ export type CashDonation = {
 
 export type CashDonationConfig = {
   purposes: Record<string, string>
+  paymentMethods: Record<string, string>
   noteDenominations: number[]
   coinDenominations: number[]
 }
@@ -69,7 +74,10 @@ export const createCashDonation = async (payload: {
   donationDate?: string
   purpose: string
   customPurpose?: string
-  denominations: Denominations
+  denominations?: Denominations
+  amount?: number
+  paymentMethod?: PaymentMethod
+  transactionRef?: string
   countedBy?: string
   verifiedBy?: string
   note?: string

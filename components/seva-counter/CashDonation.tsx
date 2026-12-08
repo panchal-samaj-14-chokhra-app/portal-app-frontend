@@ -13,6 +13,8 @@ import {
   Loader2,
   Banknote,
   Coins,
+  Smartphone,
+  CreditCard,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -20,17 +22,10 @@ import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { useCreateCashDonation } from "@/data-hooks/mutation-query/useCashDonation"
-import type { CashDonation as CDType, Denominations } from "@/data-hooks/requests/cash-donation"
+import type { CashDonation as CDType, Denominations, PaymentMethod } from "@/data-hooks/requests/cash-donation"
 
-type Step = "DONOR" | "PURPOSE" | "COUNTING" | "VERIFY" | "RECEIPT"
+type Step = "DONOR" | "PURPOSE" | "PAYMENT" | "COUNTING" | "AMOUNT" | "VERIFY" | "RECEIPT"
 
 const PURPOSES: { key: string; label: string }[] = [
   { key: "general", label: "सामान्य दान" },
@@ -47,6 +42,14 @@ const PURPOSES: { key: string; label: string }[] = [
 
 const PURPOSE_MAP: Record<string, string> = Object.fromEntries(PURPOSES.map((p) => [p.key, p.label]))
 
+const PAYMENT_OPTIONS: { key: PaymentMethod; label: string; sublabel: string; icon: typeof Banknote; color: string; activeColor: string }[] = [
+  { key: "CASH", label: "नकद", sublabel: "नोट एवं सिक्के गिनें", icon: Banknote, color: "border-green-300 text-green-700 hover:bg-green-50", activeColor: "bg-green-600 hover:bg-green-700 text-white border-green-600" },
+  { key: "UPI", label: "UPI", sublabel: "GPay, PhonePe, Paytm आदि", icon: Smartphone, color: "border-purple-300 text-purple-700 hover:bg-purple-50", activeColor: "bg-purple-600 hover:bg-purple-700 text-white border-purple-600" },
+  { key: "POS", label: "POS / कार्ड", sublabel: "कार्ड स्वाइप / POS मशीन", icon: CreditCard, color: "border-blue-300 text-blue-700 hover:bg-blue-50", activeColor: "bg-blue-600 hover:bg-blue-700 text-white border-blue-600" },
+]
+
+const PAYMENT_LABEL: Record<string, string> = { CASH: "नकद", UPI: "UPI", POS: "POS/कार्ड" }
+
 const NOTE_DENOMS = [500, 200, 100, 50, 20, 10]
 const COIN_DENOMS = [20, 10, 5, 2, 1]
 
@@ -58,6 +61,9 @@ export default function CashDonation() {
   const [donationDate, setDonationDate] = useState(format(new Date(), "yyyy-MM-dd"))
   const [purpose, setPurpose] = useState("")
   const [customPurpose, setCustomPurpose] = useState("")
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH")
+  const [directAmount, setDirectAmount] = useState("")
+  const [transactionRef, setTransactionRef] = useState("")
   const [notes, setNotes] = useState<Record<number, number>>({})
   const [coins, setCoins] = useState<Record<number, number>>({})
   const [countedBy, setCountedBy] = useState("")
@@ -70,32 +76,42 @@ export default function CashDonation() {
 
   const totalNotes = NOTE_DENOMS.reduce((sum, d) => sum + d * (notes[d] || 0), 0)
   const totalCoins = COIN_DENOMS.reduce((sum, d) => sum + d * (coins[d] || 0), 0)
-  const grandTotal = totalNotes + totalCoins
+  const cashTotal = totalNotes + totalCoins
   const noteCount = NOTE_DENOMS.reduce((sum, d) => sum + (notes[d] || 0), 0)
   const coinCount = COIN_DENOMS.reduce((sum, d) => sum + (coins[d] || 0), 0)
+
+  const grandTotal = paymentMethod === "CASH" ? cashTotal : (parseInt(directAmount, 10) || 0)
 
   const handleSubmit = async () => {
     if (grandTotal <= 0) return toast.error("दान राशि शून्य से अधिक होनी चाहिए")
     try {
-      const denominations: Denominations = {
-        notes: Object.fromEntries(NOTE_DENOMS.filter((d) => notes[d]).map((d) => [String(d), notes[d]])),
-        coins: Object.fromEntries(COIN_DENOMS.filter((d) => coins[d]).map((d) => [String(d), coins[d]])),
-      }
-      const donation = await createDonation.mutateAsync({
+      const payload: any = {
         donorName: donorName.trim(),
         donorPhone: donorPhone.replace(/\D/g, "") || undefined,
         donorAddress: donorAddress.trim() || undefined,
         donationDate,
         purpose,
         customPurpose: purpose === "other" ? customPurpose.trim() : undefined,
-        denominations,
+        paymentMethod,
         countedBy: countedBy.trim() || undefined,
         verifiedBy: verifiedBy.trim() || undefined,
         note: generalNote.trim() || undefined,
-      })
+      }
+
+      if (paymentMethod === "CASH") {
+        payload.denominations = {
+          notes: Object.fromEntries(NOTE_DENOMS.filter((d) => notes[d]).map((d) => [String(d), notes[d]])),
+          coins: Object.fromEntries(COIN_DENOMS.filter((d) => coins[d]).map((d) => [String(d), coins[d]])),
+        }
+      } else {
+        payload.amount = parseInt(directAmount, 10)
+        payload.transactionRef = transactionRef.trim()
+      }
+
+      const donation = await createDonation.mutateAsync(payload)
       setConfirmedDonation(donation)
       setStep("RECEIPT")
-      toast.success("नकद दान सफलतापूर्वक दर्ज!")
+      toast.success("दान सफलतापूर्वक दर्ज!")
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err.message || "दान दर्ज करने में त्रुटि")
     }
@@ -109,6 +125,9 @@ export default function CashDonation() {
     setDonationDate(format(new Date(), "yyyy-MM-dd"))
     setPurpose("")
     setCustomPurpose("")
+    setPaymentMethod("CASH")
+    setDirectAmount("")
+    setTransactionRef("")
     setNotes({})
     setCoins({})
     setCountedBy("")
@@ -128,7 +147,7 @@ export default function CashDonation() {
       const imgData = canvas.toDataURL("image/png")
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: [80, canvas.height * 80 / canvas.width] })
       pdf.addImage(imgData, "PNG", 0, 0, 80, canvas.height * 80 / canvas.width)
-      pdf.save(`nakad-daan-${confirmedDonation?.receiptNumber || "receipt"}.pdf`)
+      pdf.save(`daan-${confirmedDonation?.receiptNumber || "receipt"}.pdf`)
     } catch { toast.error("PDF बनाने में त्रुटि") }
   }
 
@@ -215,7 +234,7 @@ export default function CashDonation() {
                 onClick={() => {
                   if (!purpose) return toast.error("उपलक्ष्य चुनें")
                   if (purpose === "other" && !customPurpose.trim()) return toast.error("विवरण दें")
-                  setStep("COUNTING")
+                  setStep("PAYMENT")
                 }}
               >
                 आगे बढ़ें <ArrowRight className="w-4 h-4 ml-2" />
@@ -227,7 +246,60 @@ export default function CashDonation() {
     )
   }
 
-  // ── Step 3: Cash Counting ──
+  // ── Step 3: Payment Method ──
+  if (step === "PAYMENT") {
+    return (
+      <div className="flex justify-center py-6 px-4">
+        <Card className="w-full max-w-lg border-green-200">
+          <CardHeader>
+            <CardTitle className="text-xl text-green-700">भुगतान का तरीका</CardTitle>
+            <p className="text-sm text-muted-foreground">{donorName} — {PURPOSE_MAP[purpose] || customPurpose}</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 gap-3">
+              {PAYMENT_OPTIONS.map((opt) => {
+                const Icon = opt.icon
+                const active = paymentMethod === opt.key
+                return (
+                  <button
+                    key={opt.key}
+                    className={`flex items-center gap-4 rounded-xl border-2 p-4 min-h-[72px] transition-all ${active ? opt.activeColor : opt.color}`}
+                    onClick={() => setPaymentMethod(opt.key)}
+                  >
+                    <Icon className="h-8 w-8 flex-shrink-0" />
+                    <div className="text-left">
+                      <p className="text-lg font-bold">{opt.label}</p>
+                      <p className={`text-xs ${active ? "text-white/80" : "text-muted-foreground"}`}>{opt.sublabel}</p>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="flex gap-3 pt-4">
+              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("PURPOSE")}>
+                <ArrowLeft className="w-4 h-4 mr-2" /> पीछे
+              </Button>
+              <Button
+                className="min-h-[48px] flex-1 bg-gradient-to-r from-green-500 to-green-600 text-white font-semibold"
+                onClick={() => {
+                  if (paymentMethod === "CASH") {
+                    setStep("COUNTING")
+                  } else {
+                    setStep("AMOUNT")
+                  }
+                }}
+              >
+                आगे बढ़ें <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // ── Step 3a: Cash Counting (only for CASH) ──
   if (step === "COUNTING") {
     return (
       <div className="flex justify-center py-6 px-4">
@@ -314,18 +386,89 @@ export default function CashDonation() {
             {/* Grand Total */}
             <div className="rounded-lg bg-green-50 border-2 border-green-300 p-4 text-center">
               <p className="text-sm text-green-700 mb-1">कुल दान राशि</p>
-              <p className="text-3xl font-bold text-green-800">{formatCurrency(grandTotal)}</p>
+              <p className="text-3xl font-bold text-green-800">{formatCurrency(cashTotal)}</p>
               <p className="text-xs text-muted-foreground mt-1">{noteCount} नोट + {coinCount} सिक्के</p>
             </div>
 
             <div className="flex gap-3 pt-2">
-              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("PURPOSE")}>
+              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("PAYMENT")}>
                 <ArrowLeft className="w-4 h-4 mr-2" /> पीछे
               </Button>
               <Button
                 className="min-h-[48px] flex-1 bg-gradient-to-r from-green-500 to-green-600 text-white font-semibold"
                 onClick={() => {
-                  if (grandTotal <= 0) return toast.error("कम से कम एक नोट/सिक्का दर्ज करें")
+                  if (cashTotal <= 0) return toast.error("कम से कम एक नोट/सिक्का दर्ज करें")
+                  setStep("VERIFY")
+                }}
+              >
+                आगे बढ़ें <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // ── Step 3b: Amount + Reference (for UPI / POS) ──
+  if (step === "AMOUNT") {
+    const isUPI = paymentMethod === "UPI"
+    const MethodIcon = isUPI ? Smartphone : CreditCard
+    return (
+      <div className="flex justify-center py-6 px-4">
+        <Card className={`w-full max-w-lg ${isUPI ? "border-purple-200" : "border-blue-200"}`}>
+          <CardHeader>
+            <CardTitle className={`text-xl flex items-center gap-2 ${isUPI ? "text-purple-700" : "text-blue-700"}`}>
+              <MethodIcon className="h-5 w-5" /> {PAYMENT_LABEL[paymentMethod]} से दान
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">{donorName} — {PURPOSE_MAP[purpose] || customPurpose}</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>दान राशि <span className="text-destructive">*</span></Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-lg font-bold text-gray-500">₹</span>
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  placeholder="राशि दर्ज करें"
+                  className="min-h-[56px] pl-8 text-2xl font-bold"
+                  value={directAmount}
+                  onChange={(e) => setDirectAmount(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>
+                {isUPI ? "UPI Transaction ID / Reference No." : "POS Receipt No. / Transaction Ref."} <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                placeholder={isUPI ? "जैसे: 435267891234" : "जैसे: TXN-78901234"}
+                className="min-h-[44px]"
+                value={transactionRef}
+                onChange={(e) => setTransactionRef(e.target.value)}
+              />
+            </div>
+
+            {(parseInt(directAmount, 10) || 0) > 0 && (
+              <div className={`rounded-lg p-4 text-center border-2 ${isUPI ? "bg-purple-50 border-purple-300" : "bg-blue-50 border-blue-300"}`}>
+                <p className={`text-sm mb-1 ${isUPI ? "text-purple-700" : "text-blue-700"}`}>दान राशि ({PAYMENT_LABEL[paymentMethod]})</p>
+                <p className={`text-3xl font-bold ${isUPI ? "text-purple-800" : "text-blue-800"}`}>{formatCurrency(parseInt(directAmount, 10))}</p>
+              </div>
+            )}
+
+            <div className="flex gap-3 pt-2">
+              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("PAYMENT")}>
+                <ArrowLeft className="w-4 h-4 mr-2" /> पीछे
+              </Button>
+              <Button
+                className={`min-h-[48px] flex-1 text-white font-semibold ${isUPI ? "bg-gradient-to-r from-purple-500 to-purple-600" : "bg-gradient-to-r from-blue-500 to-blue-600"}`}
+                onClick={() => {
+                  const amt = parseInt(directAmount, 10) || 0
+                  if (amt <= 0) return toast.error("दान राशि दर्ज करें")
+                  if (!transactionRef.trim()) return toast.error("ट्रांजेक्शन/रेफरेंस नंबर दें")
                   setStep("VERIFY")
                 }}
               >
@@ -354,34 +497,44 @@ export default function CashDonation() {
               {donorAddress && <p><span className="font-semibold">पता:</span> {donorAddress}</p>}
               <p><span className="font-semibold">दिनांक:</span> {format(new Date(donationDate), "dd/MM/yyyy")}</p>
               <p><span className="font-semibold">उपलक्ष्य:</span> {PURPOSE_MAP[purpose] || customPurpose}</p>
+              <p><span className="font-semibold">भुगतान:</span> <Badge variant="outline" className="ml-1">{PAYMENT_LABEL[paymentMethod]}</Badge></p>
             </div>
 
-            {/* Cash summary */}
+            {/* Payment summary */}
             <div className="rounded-lg border p-3 space-y-2 text-sm">
-              <p className="font-semibold">नकद विवरण:</p>
-              {NOTE_DENOMS.filter((d) => notes[d]).map((d) => (
-                <div key={d} className="flex justify-between text-sm">
-                  <span>₹{d} × {notes[d]}</span>
-                  <span className="font-medium">{formatCurrency(d * notes[d])}</span>
-                </div>
-              ))}
-              {totalNotes > 0 && (
-                <div className="flex justify-between border-t pt-1 text-sm font-semibold text-green-700">
-                  <span>नोट कुल ({noteCount})</span>
-                  <span>{formatCurrency(totalNotes)}</span>
-                </div>
-              )}
-              {COIN_DENOMS.filter((d) => coins[d]).map((d) => (
-                <div key={d} className="flex justify-between text-sm">
-                  <span>₹{d} × {coins[d]}</span>
-                  <span className="font-medium">{formatCurrency(d * coins[d])}</span>
-                </div>
-              ))}
-              {totalCoins > 0 && (
-                <div className="flex justify-between border-t pt-1 text-sm font-semibold text-amber-700">
-                  <span>सिक्के कुल ({coinCount})</span>
-                  <span>{formatCurrency(totalCoins)}</span>
-                </div>
+              {paymentMethod === "CASH" ? (
+                <>
+                  <p className="font-semibold">नकद विवरण:</p>
+                  {NOTE_DENOMS.filter((d) => notes[d]).map((d) => (
+                    <div key={d} className="flex justify-between text-sm">
+                      <span>₹{d} × {notes[d]}</span>
+                      <span className="font-medium">{formatCurrency(d * notes[d])}</span>
+                    </div>
+                  ))}
+                  {totalNotes > 0 && (
+                    <div className="flex justify-between border-t pt-1 text-sm font-semibold text-green-700">
+                      <span>नोट कुल ({noteCount})</span>
+                      <span>{formatCurrency(totalNotes)}</span>
+                    </div>
+                  )}
+                  {COIN_DENOMS.filter((d) => coins[d]).map((d) => (
+                    <div key={d} className="flex justify-between text-sm">
+                      <span>₹{d} × {coins[d]}</span>
+                      <span className="font-medium">{formatCurrency(d * coins[d])}</span>
+                    </div>
+                  ))}
+                  {totalCoins > 0 && (
+                    <div className="flex justify-between border-t pt-1 text-sm font-semibold text-amber-700">
+                      <span>सिक्के कुल ({coinCount})</span>
+                      <span>{formatCurrency(totalCoins)}</span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold">{PAYMENT_LABEL[paymentMethod]} विवरण:</p>
+                  <p><span className="font-medium">Reference:</span> {transactionRef}</p>
+                </>
               )}
               <div className="flex justify-between border-t-2 border-green-300 pt-2 text-base font-bold text-green-800">
                 <span>कुल दान राशि</span>
@@ -409,7 +562,7 @@ export default function CashDonation() {
             </div>
 
             <div className="flex gap-3 pt-4">
-              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("COUNTING")}>
+              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep(paymentMethod === "CASH" ? "COUNTING" : "AMOUNT")}>
                 <ArrowLeft className="w-4 h-4 mr-2" /> पीछे
               </Button>
               <Button
@@ -434,6 +587,7 @@ export default function CashDonation() {
   if (step === "RECEIPT" && confirmedDonation) {
     const d = confirmedDonation
     const denom = d.denominations || { notes: {}, coins: {} }
+    const isCash = d.paymentMethod === "CASH"
     return (
       <>
         <style>{`
@@ -449,7 +603,7 @@ export default function CashDonation() {
             <div className="animate-bounce">
               <CheckCircle2 className="h-16 w-16 text-green-500" />
             </div>
-            <h2 className="text-2xl font-bold text-green-700">नकद दान सफलतापूर्वक दर्ज!</h2>
+            <h2 className="text-2xl font-bold text-green-700">दान सफलतापूर्वक दर्ज!</h2>
           </div>
 
           {/* Receipt */}
@@ -459,7 +613,7 @@ export default function CashDonation() {
               <h2 className="text-xl font-bold">श्री त्रिपुरासुन्दरी मंदिर</h2>
               <p className="text-sm text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
               <div className="mt-2 border-t border-dashed border-gray-400" />
-              <p className="mt-2 font-semibold text-green-700">नकद दान रसीद</p>
+              <p className="mt-2 font-semibold text-green-700">दान रसीद</p>
               <p className="text-xs text-gray-500">रसीद संख्या: {d.receiptNumber}</p>
             </div>
 
@@ -469,29 +623,42 @@ export default function CashDonation() {
               {d.donorAddress && <p><span className="font-semibold">पता:</span> {d.donorAddress}</p>}
               <p><span className="font-semibold">दिनांक:</span> {format(new Date(d.donationDate), "dd/MM/yyyy")}</p>
               <p><span className="font-semibold">उपलक्ष्य:</span> {PURPOSE_MAP[d.purpose] || d.customPurpose || d.purpose}</p>
+              <p><span className="font-semibold">भुगतान:</span> {PAYMENT_LABEL[d.paymentMethod] || d.paymentMethod}</p>
             </div>
 
             <div className="my-2 border-t border-dashed border-gray-400" />
 
-            <div className="space-y-1 text-sm">
-              <p className="font-semibold">नकद विवरण:</p>
-              {NOTE_DENOMS.filter((dn) => denom.notes?.[dn]).map((dn) => (
-                <div key={dn} className="flex justify-between ml-2">
-                  <span>₹{dn} × {denom.notes[dn]}</span>
-                  <span>{formatCurrency(dn * denom.notes[dn])}</span>
+            {isCash ? (
+              <div className="space-y-1 text-sm">
+                <p className="font-semibold">नकद विवरण:</p>
+                {NOTE_DENOMS.filter((dn) => denom.notes?.[dn]).map((dn) => (
+                  <div key={dn} className="flex justify-between ml-2">
+                    <span>₹{dn} × {denom.notes[dn]}</span>
+                    <span>{formatCurrency(dn * denom.notes[dn])}</span>
+                  </div>
+                ))}
+                {COIN_DENOMS.filter((dn) => denom.coins?.[dn]).map((dn) => (
+                  <div key={dn} className="flex justify-between ml-2">
+                    <span>₹{dn} (सिक्का) × {denom.coins[dn]}</span>
+                    <span>{formatCurrency(dn * denom.coins[dn])}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between font-bold border-t border-dashed border-gray-300 pt-1 mt-1">
+                  <span>कुल राशि</span>
+                  <span>{formatCurrency(d.totalAmount)}</span>
                 </div>
-              ))}
-              {COIN_DENOMS.filter((dn) => denom.coins?.[dn]).map((dn) => (
-                <div key={dn} className="flex justify-between ml-2">
-                  <span>₹{dn} (सिक्का) × {denom.coins[dn]}</span>
-                  <span>{formatCurrency(dn * denom.coins[dn])}</span>
-                </div>
-              ))}
-              <div className="flex justify-between font-bold border-t border-dashed border-gray-300 pt-1 mt-1">
-                <span>कुल राशि</span>
-                <span>{formatCurrency(d.totalAmount)}</span>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-1 text-sm">
+                <div className="flex justify-between font-bold">
+                  <span>कुल राशि</span>
+                  <span>{formatCurrency(d.totalAmount)}</span>
+                </div>
+                {d.transactionRef && (
+                  <p className="text-xs text-gray-600">Ref: {d.transactionRef}</p>
+                )}
+              </div>
+            )}
 
             {(d.countedBy || d.verifiedBy) && (
               <>
@@ -533,7 +700,7 @@ export default function CashDonation() {
               className="w-full min-h-[52px] bg-gradient-to-r from-green-600 to-green-700 text-base text-white hover:from-green-700 hover:to-green-800"
               onClick={handleNewDonation}
             >
-              <PlusCircle className="mr-2 h-5 w-5" /> नया नकद दान
+              <PlusCircle className="mr-2 h-5 w-5" /> नया दान दर्ज करें
             </Button>
           </div>
         </div>

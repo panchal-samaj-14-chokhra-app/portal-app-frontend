@@ -23,6 +23,8 @@ const PURPOSE_MAP: Record<string, string> = {
   bhog: "भोग/प्रसाद सेवा", anna_kshetra: "अन्न क्षेत्र", gau_seva: "गौ सेवा", other: "अन्य",
 }
 
+const PAYMENT_LABEL: Record<string, string> = { CASH: "नकद", UPI: "UPI", POS: "POS/कार्ड" }
+
 const NOTE_DENOMS = [500, 200, 100, 50, 20, 10]
 const COIN_DENOMS = [20, 10, 5, 2, 1]
 
@@ -103,6 +105,7 @@ export default function CashDonationHistory() {
                       <th className="p-3 text-left">रसीद नं.</th>
                       <th className="p-3 text-left">दाता</th>
                       <th className="p-3 text-left">उपलक्ष्य</th>
+                      <th className="p-3 text-center">भुगतान</th>
                       <th className="p-3 text-right">राशि</th>
                       <th className="p-3 text-left">दिनांक</th>
                       <th className="p-3 text-center w-16"></th>
@@ -118,6 +121,9 @@ export default function CashDonationHistory() {
                         </td>
                         <td className="p-3">
                           <Badge variant="outline" className="text-xs">{PURPOSE_MAP[d.purpose] || d.customPurpose || d.purpose}</Badge>
+                        </td>
+                        <td className="p-3 text-center">
+                          <Badge variant="secondary" className="text-xs">{PAYMENT_LABEL[d.paymentMethod] || d.paymentMethod || "नकद"}</Badge>
                         </td>
                         <td className="p-3 text-right font-bold text-green-700">{fmt(d.totalAmount)}</td>
                         <td className="p-3 text-xs">{format(new Date(d.donationDate), "dd/MM/yyyy")}</td>
@@ -171,6 +177,8 @@ export default function CashDonationHistory() {
                   {detail.donorPhone && <p><span className="font-semibold">मोबाइल:</span> {detail.donorPhone}</p>}
                   <p><span className="font-semibold">दिनांक:</span> {format(new Date(detail.donationDate), "dd/MM/yyyy")}</p>
                   <p><span className="font-semibold">उपलक्ष्य:</span> {PURPOSE_MAP[detail.purpose] || detail.customPurpose}</p>
+                  <p><span className="font-semibold">भुगतान:</span> {PAYMENT_LABEL[detail.paymentMethod] || detail.paymentMethod || "नकद"}</p>
+                  {detail.transactionRef && <p><span className="font-semibold">Ref:</span> {detail.transactionRef}</p>}
                 </div>
                 <div className="my-2 border-t border-dashed" />
                 <div className="space-y-1 text-sm">
