@@ -1,0 +1,119 @@
+import request from "@/config/request"
+
+export type DonationCategory = "metal" | "clothing" | "food"
+
+export type DonationItem = {
+  id?: string
+  category: DonationCategory
+  itemType: string
+  description?: string
+  weight?: number | null
+  weightUnit?: string
+  quantity?: number
+  color?: string
+  note?: string
+}
+
+export type DonationPhoto = {
+  id: string
+  donationId: string
+  itemId?: string | null
+  storageId?: string | null
+  url: string
+  createdAt: string
+}
+
+export type PhysicalDonation = {
+  id: string
+  receiptNumber: string
+  donorName: string
+  donorPhone: string | null
+  donorAddress: string | null
+  note: string | null
+  latitude: number | null
+  longitude: number | null
+  locationCapturedAt: string | null
+  staffId: string | null
+  staffName: string | null
+  createdAt: string
+  updatedAt: string
+  items: DonationItem[]
+  photos: DonationPhoto[]
+}
+
+export type DonationConfig = {
+  categories: Record<string, string>
+  itemTypes: Record<string, string[]>
+  weightUnits: string[]
+}
+
+export type DonationListResponse = {
+  donations: PhysicalDonation[]
+  total: number
+  page: number
+  totalPages: number
+}
+
+export type DonationFilters = {
+  page?: number
+  limit?: number
+  search?: string
+  category?: string
+  from?: string
+  to?: string
+}
+
+export const getConfig = async (): Promise<DonationConfig> => {
+  const { data } = await request.get("/physical-donation/config")
+  return data
+}
+
+export const createDonation = async (payload: {
+  donorName: string
+  donorPhone?: string
+  donorAddress?: string
+  note?: string
+  latitude?: number | null
+  longitude?: number | null
+  locationCapturedAt?: string
+  items: DonationItem[]
+}): Promise<PhysicalDonation> => {
+  const { data } = await request.post("/physical-donation", payload)
+  return data.data
+}
+
+export const uploadDonationPhotos = async (
+  donationId: string,
+  photos: File[],
+  itemId?: string
+): Promise<PhysicalDonation> => {
+  const form = new FormData()
+  photos.forEach((f) => form.append("photos", f))
+  if (itemId) form.append("itemId", itemId)
+  const { data } = await request.post(`/physical-donation/${donationId}/photos`, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  })
+  return data.data
+}
+
+export const getDonationById = async (id: string): Promise<PhysicalDonation> => {
+  const { data } = await request.get(`/physical-donation/${id}`)
+  return data.data
+}
+
+export const getDonationByReceipt = async (receiptNumber: string): Promise<PhysicalDonation> => {
+  const { data } = await request.get(`/physical-donation/receipt/${receiptNumber}`)
+  return data.data
+}
+
+export const listDonations = async (filters: DonationFilters): Promise<DonationListResponse> => {
+  const params = new URLSearchParams()
+  if (filters.page) params.set("page", String(filters.page))
+  if (filters.limit) params.set("limit", String(filters.limit))
+  if (filters.search) params.set("search", filters.search)
+  if (filters.category) params.set("category", filters.category)
+  if (filters.from) params.set("from", filters.from)
+  if (filters.to) params.set("to", filters.to)
+  const { data } = await request.get(`/physical-donation/list?${params.toString()}`)
+  return data
+}

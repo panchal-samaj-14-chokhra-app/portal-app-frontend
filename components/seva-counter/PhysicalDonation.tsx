@@ -1,0 +1,757 @@
+"use client"
+
+import { useState, useRef, useEffect, useCallback } from "react"
+import { format } from "date-fns"
+import { toast } from "sonner"
+import {
+  Gift,
+  ArrowLeft,
+  ArrowRight,
+  Plus,
+  Trash2,
+  Camera,
+  Upload,
+  MapPin,
+  CheckCircle2,
+  Printer,
+  Download,
+  PlusCircle,
+  Loader2,
+  Image as ImageIcon,
+  X,
+} from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  useCreateDonation,
+  useUploadDonationPhotos,
+} from "@/data-hooks/mutation-query/usePhysicalDonation"
+import type { DonationItem, DonationCategory, PhysicalDonation as PDType } from "@/data-hooks/requests/physical-donation"
+
+const CATEGORIES: { key: DonationCategory; label: string; icon: string }[] = [
+  { key: "metal", label: "धातु दान", icon: "💎" },
+  { key: "clothing", label: "साड़ी एवं वस्त्र दान", icon: "👗" },
+  { key: "food", label: "अन्न दान", icon: "🌾" },
+]
+
+const ITEM_TYPES: Record<string, string[]> = {
+  metal: ["सोना", "चांदी", "हीरा", "तांबा", "अन्य धातु / आभूषण"],
+  clothing: ["साड़ी", "धोती", "कुर्ता", "शॉल", "चुनरी", "अन्य वस्त्र"],
+  food: ["गेहूं", "चावल", "दाल", "आटा", "गुड़", "चीनी", "अन्य खाद्य सामग्री"],
+}
+
+const WEIGHT_UNITS: Record<string, string[]> = {
+  metal: ["mg", "gram", "kg", "carat"],
+  clothing: ["piece", "kg"],
+  food: ["gram", "kg", "quintal", "litre", "bag"],
+}
+
+const UNIT_LABELS: Record<string, string> = {
+  mg: "मिलीग्राम", gram: "ग्राम", kg: "किलोग्राम", carat: "कैरेट",
+  quintal: "क्विंटल", litre: "लीटर", piece: "पीस", bag: "बोरी",
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+  metal: "धातु दान", clothing: "साड़ी एवं वस्त्र दान", food: "अन्न दान",
+}
+
+type Step = "CATEGORY" | "DONOR" | "ITEMS" | "PHOTOS" | "REVIEW" | "RECEIPT"
+
+type ItemEntry = DonationItem & { _id: string }
+
+export default function PhysicalDonationFlow() {
+  const createDonation = useCreateDonation()
+  const uploadPhotos = useUploadDonationPhotos()
+
+  const [step, setStep] = useState<Step>("CATEGORY")
+  const [selectedCategory, setSelectedCategory] = useState<DonationCategory | "">("")
+  const [donorName, setDonorName] = useState("")
+  const [donorPhone, setDonorPhone] = useState("")
+  const [donorAddress, setDonorAddress] = useState("")
+  const [generalNote, setGeneralNote] = useState("")
+  const [items, setItems] = useState<ItemEntry[]>([])
+  const [photos, setPhotos] = useState<File[]>([])
+  const [photoPreviewUrls, setPhotoPreviewUrls] = useState<string[]>([])
+  const [location, setLocation] = useState<{ lat: number; lng: number; ts: string } | null>(null)
+  const [locationLoading, setLocationLoading] = useState(false)
+  const [confirmedDonation, setConfirmedDonation] = useState<PDType | null>(null)
+  const receiptRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const cameraInputRef = useRef<HTMLInputElement>(null)
+
+  const captureLocation = useCallback(() => {
+    if (!navigator.geolocation) return
+    setLocationLoading(true)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude, ts: new Date().toISOString() })
+        setLocationLoading(false)
+      },
+      () => setLocationLoading(false),
+      { enableHighAccuracy: true, timeout: 10000 }
+    )
+  }, [])
+
+  useEffect(() => {
+    if (step === "DONOR") captureLocation()
+  }, [step, captureLocation])
+
+  const addItem = () => {
+    setItems((prev) => [
+      ...prev,
+      {
+        _id: Date.now().toString(),
+        category: selectedCategory as DonationCategory,
+        itemType: "",
+        description: "",
+        weight: null,
+        weightUnit: WEIGHT_UNITS[selectedCategory || "metal"]?.[0] || "gram",
+        quantity: 1,
+        color: "",
+        note: "",
+      },
+    ])
+  }
+
+  const updateItem = (id: string, field: string, value: any) => {
+    setItems((prev) => prev.map((it) => (it._id === id ? { ...it, [field]: value } : it)))
+  }
+
+  const removeItem = (id: string) => {
+    setItems((prev) => prev.filter((it) => it._id !== id))
+  }
+
+  const addPhotos = (files: FileList | null) => {
+    if (!files) return
+    const newFiles = Array.from(files).slice(0, 10 - photos.length)
+    setPhotos((prev) => [...prev, ...newFiles])
+    newFiles.forEach((f) => {
+      const url = URL.createObjectURL(f)
+      setPhotoPreviewUrls((prev) => [...prev, url])
+    })
+  }
+
+  const removePhoto = (idx: number) => {
+    URL.revokeObjectURL(photoPreviewUrls[idx])
+    setPhotos((prev) => prev.filter((_, i) => i !== idx))
+    setPhotoPreviewUrls((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  const handleSubmit = async () => {
+    if (items.length === 0) return toast.error("कम से कम एक वस्तु जोड़ें")
+    for (const it of items) {
+      if (!it.itemType) return toast.error("सभी वस्तुओं का प्रकार चुनें")
+    }
+
+    try {
+      const donation = await createDonation.mutateAsync({
+        donorName: donorName.trim(),
+        donorPhone: donorPhone.replace(/\D/g, "") || undefined,
+        donorAddress: donorAddress.trim() || undefined,
+        note: generalNote.trim() || undefined,
+        latitude: location?.lat || null,
+        longitude: location?.lng || null,
+        locationCapturedAt: location?.ts,
+        items: items.map(({ _id, ...rest }) => rest),
+      })
+
+      if (photos.length > 0) {
+        try {
+          await uploadPhotos.mutateAsync({ donationId: donation.id, photos })
+        } catch {
+          toast.error("फ़ोटो अपलोड में त्रुटि, लेकिन दान दर्ज हो गया")
+        }
+      }
+
+      setConfirmedDonation(donation)
+      setStep("RECEIPT")
+      toast.success("वस्तु दान सफलतापूर्वक दर्ज!")
+    } catch (err: any) {
+      toast.error(err.message || "दान दर्ज करने में त्रुटि")
+    }
+  }
+
+  const handleNewDonation = () => {
+    setStep("CATEGORY")
+    setSelectedCategory("")
+    setDonorName("")
+    setDonorPhone("")
+    setDonorAddress("")
+    setGeneralNote("")
+    setItems([])
+    setPhotos([])
+    photoPreviewUrls.forEach(URL.revokeObjectURL)
+    setPhotoPreviewUrls([])
+    setLocation(null)
+    setConfirmedDonation(null)
+  }
+
+  const handlePrint = () => window.print()
+
+  const handleDownloadPDF = async () => {
+    if (!receiptRef.current) return
+    try {
+      const html2canvas = (await import("html2canvas-pro")).default
+      const jsPDF = (await import("jspdf")).default
+      const canvas = await html2canvas(receiptRef.current, { scale: 2, useCORS: true, backgroundColor: "#ffffff" })
+      const imgWidth = 210
+      const imgHeight = (canvas.height * imgWidth) / canvas.width
+      const pdf = new jsPDF("p", "mm", "a4")
+      pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, imgWidth, imgHeight)
+      pdf.save(`vastu-daan-${confirmedDonation?.receiptNumber || "receipt"}.pdf`)
+    } catch (err) {
+      console.error("PDF generation failed:", err)
+    }
+  }
+
+  // ── Step 1: Category ──
+  if (step === "CATEGORY") {
+    return (
+      <div className="p-4 sm:p-6">
+        <div className="mx-auto max-w-2xl space-y-5">
+          <div className="flex items-center gap-3">
+            <Gift className="h-6 w-6 text-orange-600" />
+            <h1 className="text-2xl font-bold">वस्तु दान</h1>
+          </div>
+          <p className="text-muted-foreground">दान की श्रेणी चुनें</p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {CATEGORIES.map((cat) => (
+              <Card
+                key={cat.key}
+                className={`cursor-pointer transition-all hover:shadow-md hover:scale-[1.02] active:scale-[0.98] min-h-[120px] ${
+                  selectedCategory === cat.key ? "ring-2 ring-orange-500 bg-orange-50" : ""
+                }`}
+                onClick={() => {
+                  setSelectedCategory(cat.key)
+                  setItems([{
+                    _id: Date.now().toString(),
+                    category: cat.key,
+                    itemType: "",
+                    description: "",
+                    weight: null,
+                    weightUnit: WEIGHT_UNITS[cat.key][0],
+                    quantity: 1,
+                    color: "",
+                    note: "",
+                  }])
+                  setStep("DONOR")
+                }}
+              >
+                <CardContent className="flex flex-col items-center justify-center p-6 gap-2">
+                  <span className="text-3xl">{cat.icon}</span>
+                  <p className="font-semibold text-center">{cat.label}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ── Step 2: Donor Info ──
+  if (step === "DONOR") {
+    return (
+      <div className="flex justify-center py-6 px-4">
+        <Card className="w-full max-w-lg border-orange-200">
+          <CardHeader>
+            <CardTitle className="text-xl text-orange-700">दाता की जानकारी</CardTitle>
+            <Badge className="w-fit bg-orange-100 text-orange-700 border-orange-300">
+              {CATEGORY_LABELS[selectedCategory]}
+            </Badge>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label>दाता का नाम <span className="text-destructive">*</span></Label>
+              <Input
+                placeholder="पूरा नाम"
+                className="min-h-[44px]"
+                value={donorName}
+                onChange={(e) => setDonorName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>मोबाइल नंबर</Label>
+              <Input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="10 अंकों का मोबाइल नंबर"
+                className="min-h-[44px]"
+                value={donorPhone}
+                onChange={(e) => setDonorPhone(e.target.value.replace(/\D/g, ""))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>पता (वैकल्पिक)</Label>
+              <Textarea
+                placeholder="दाता का पता"
+                value={donorAddress}
+                onChange={(e) => setDonorAddress(e.target.value)}
+                rows={2}
+              />
+            </div>
+
+            {/* Location */}
+            <div className="rounded-lg border p-3 bg-gray-50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-sm">
+                  <MapPin className="h-4 w-4 text-gray-500" />
+                  <span className="text-muted-foreground">GPS स्थान:</span>
+                </div>
+                {location ? (
+                  <Badge className="bg-green-100 text-green-700 border-green-300 text-xs">
+                    {location.lat.toFixed(4)}, {location.lng.toFixed(4)}
+                  </Badge>
+                ) : locationLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-orange-500" />
+                ) : (
+                  <Button variant="outline" size="sm" onClick={captureLocation}>
+                    स्थान लें
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex gap-3 pt-4">
+              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => { setStep("CATEGORY"); setSelectedCategory("") }}>
+                <ArrowLeft className="w-4 h-4 mr-2" /> पीछे
+              </Button>
+              <Button
+                className="min-h-[44px] flex-1 bg-gradient-to-r from-orange-500 to-orange-600 text-white"
+                onClick={() => {
+                  if (!donorName.trim() || donorName.trim().length < 2) return toast.error("दाता का नाम दें")
+                  setStep("ITEMS")
+                }}
+              >
+                आगे बढ़ें <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // ── Step 3: Items ──
+  if (step === "ITEMS") {
+    const catTypes = ITEM_TYPES[selectedCategory] || []
+    const catUnits = WEIGHT_UNITS[selectedCategory] || []
+
+    return (
+      <div className="flex justify-center py-6 px-4">
+        <Card className="w-full max-w-2xl border-orange-200">
+          <CardHeader>
+            <CardTitle className="text-xl text-orange-700">दान की वस्तुएं</CardTitle>
+            <p className="text-sm text-muted-foreground">{CATEGORY_LABELS[selectedCategory]} — {donorName}</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {items.map((item, idx) => (
+              <div key={item._id} className="rounded-lg border p-4 space-y-3 bg-gray-50/50">
+                <div className="flex items-center justify-between">
+                  <p className="font-semibold text-sm text-orange-700">वस्तु {idx + 1}</p>
+                  {items.length > 1 && (
+                    <Button variant="ghost" size="sm" onClick={() => removeItem(item._id)} className="text-red-500 h-8">
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">वस्तु का प्रकार <span className="text-destructive">*</span></Label>
+                    <Select value={item.itemType} onValueChange={(v) => updateItem(item._id, "itemType", v)}>
+                      <SelectTrigger className="min-h-[44px]"><SelectValue placeholder="प्रकार चुनें" /></SelectTrigger>
+                      <SelectContent>
+                        {catTypes.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">विवरण</Label>
+                    <Input
+                      placeholder="विवरण"
+                      className="min-h-[44px]"
+                      value={item.description || ""}
+                      onChange={(e) => updateItem(item._id, "description", e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">वजन / मात्रा</Label>
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      placeholder="वजन"
+                      className="min-h-[44px]"
+                      value={item.weight ?? ""}
+                      onChange={(e) => updateItem(item._id, "weight", e.target.value ? parseFloat(e.target.value) : null)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">इकाई</Label>
+                    <Select value={item.weightUnit || ""} onValueChange={(v) => updateItem(item._id, "weightUnit", v)}>
+                      <SelectTrigger className="min-h-[44px]"><SelectValue placeholder="इकाई" /></SelectTrigger>
+                      <SelectContent>
+                        {catUnits.map((u) => <SelectItem key={u} value={u}>{UNIT_LABELS[u] || u}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">संख्या</Label>
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      className="min-h-[44px]"
+                      value={item.quantity ?? 1}
+                      onChange={(e) => updateItem(item._id, "quantity", parseInt(e.target.value, 10) || 1)}
+                    />
+                  </div>
+                </div>
+
+                {selectedCategory === "clothing" && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">रंग / अन्य विवरण</Label>
+                    <Input
+                      placeholder="रंग या अन्य विवरण"
+                      className="min-h-[44px]"
+                      value={item.color || ""}
+                      onChange={(e) => updateItem(item._id, "color", e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+
+            <Button variant="outline" className="w-full min-h-[44px]" onClick={addItem}>
+              <Plus className="h-4 w-4 mr-2" /> और वस्तु जोड़ें
+            </Button>
+
+            {/* Add items from other categories */}
+            {CATEGORIES.filter((c) => c.key !== selectedCategory).map((cat) => (
+              <Button
+                key={cat.key}
+                variant="ghost"
+                size="sm"
+                className="text-xs text-muted-foreground"
+                onClick={() => {
+                  setItems((prev) => [...prev, {
+                    _id: Date.now().toString(),
+                    category: cat.key,
+                    itemType: "",
+                    description: "",
+                    weight: null,
+                    weightUnit: WEIGHT_UNITS[cat.key][0],
+                    quantity: 1,
+                    color: "",
+                    note: "",
+                  }])
+                }}
+              >
+                <Plus className="h-3 w-3 mr-1" /> {cat.label} भी जोड़ें
+              </Button>
+            ))}
+
+            <div className="flex gap-3 pt-4">
+              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("DONOR")}>
+                <ArrowLeft className="w-4 h-4 mr-2" /> पीछे
+              </Button>
+              <Button
+                className="min-h-[44px] flex-1 bg-gradient-to-r from-orange-500 to-orange-600 text-white"
+                onClick={() => {
+                  for (const it of items) {
+                    if (!it.itemType) return toast.error("सभी वस्तुओं का प्रकार चुनें")
+                  }
+                  setStep("PHOTOS")
+                }}
+              >
+                आगे बढ़ें <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // ── Step 4: Photos ──
+  if (step === "PHOTOS") {
+    return (
+      <div className="flex justify-center py-6 px-4">
+        <Card className="w-full max-w-lg border-orange-200">
+          <CardHeader>
+            <CardTitle className="text-xl text-orange-700">फ़ोटो कैप्चर करें</CardTitle>
+            <p className="text-sm text-muted-foreground">दान की वस्तुओं की फ़ोटो लें (वैकल्पिक, अधिकतम 10)</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Photo previews */}
+            {photoPreviewUrls.length > 0 && (
+              <div className="grid grid-cols-3 gap-2">
+                {photoPreviewUrls.map((url, i) => (
+                  <div key={i} className="relative aspect-square rounded-lg overflow-hidden border">
+                    <img src={url} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(i)}
+                      className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-0.5"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {photos.length < 10 && (
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  variant="outline"
+                  className="min-h-[60px] flex-col gap-1"
+                  onClick={() => cameraInputRef.current?.click()}
+                >
+                  <Camera className="h-5 w-5 text-orange-600" />
+                  <span className="text-xs">कैमरा</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  className="min-h-[60px] flex-col gap-1"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="h-5 w-5 text-orange-600" />
+                  <span className="text-xs">गैलरी से चुनें</span>
+                </Button>
+              </div>
+            )}
+
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => { addPhotos(e.target.files); e.target.value = "" }}
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => { addPhotos(e.target.files); e.target.value = "" }}
+            />
+
+            {/* General note */}
+            <div className="space-y-2">
+              <Label>अतिरिक्त टिप्पणी</Label>
+              <Textarea
+                placeholder="कोई विशेष टिप्पणी..."
+                value={generalNote}
+                onChange={(e) => setGeneralNote(e.target.value)}
+                rows={2}
+              />
+            </div>
+
+            <div className="flex gap-3 pt-4">
+              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("ITEMS")}>
+                <ArrowLeft className="w-4 h-4 mr-2" /> पीछे
+              </Button>
+              <Button
+                className="min-h-[44px] flex-1 bg-gradient-to-r from-orange-500 to-orange-600 text-white"
+                onClick={() => setStep("REVIEW")}
+              >
+                समीक्षा करें <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // ── Step 5: Review ──
+  if (step === "REVIEW") {
+    return (
+      <div className="flex justify-center py-6 px-4">
+        <Card className="w-full max-w-lg border-orange-200">
+          <CardHeader>
+            <CardTitle className="text-xl text-orange-700">समीक्षा करें</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Donor */}
+            <div className="rounded-lg bg-orange-50 p-3 border border-orange-200 space-y-1 text-sm">
+              <p><span className="font-semibold">दाता:</span> {donorName}</p>
+              {donorPhone && <p><span className="font-semibold">मोबाइल:</span> {donorPhone}</p>}
+              {donorAddress && <p><span className="font-semibold">पता:</span> {donorAddress}</p>}
+              {location && (
+                <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <MapPin className="h-3 w-3" /> {location.lat.toFixed(4)}, {location.lng.toFixed(4)}
+                </p>
+              )}
+            </div>
+
+            {/* Items */}
+            <div className="space-y-2">
+              <p className="font-semibold text-sm">दान की वस्तुएं ({items.length}):</p>
+              {items.map((it, i) => (
+                <div key={it._id} className="rounded border p-2.5 text-sm bg-gray-50">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">{it.itemType}</span>
+                    <Badge variant="outline" className="text-xs">{CATEGORY_LABELS[it.category]}</Badge>
+                  </div>
+                  {it.description && <p className="text-muted-foreground text-xs mt-0.5">{it.description}</p>}
+                  <div className="flex gap-3 mt-1 text-xs text-muted-foreground">
+                    {it.weight != null && <span>वजन: {it.weight} {UNIT_LABELS[it.weightUnit || ""] || it.weightUnit}</span>}
+                    {(it.quantity || 0) > 1 && <span>संख्या: {it.quantity}</span>}
+                    {it.color && <span>रंग: {it.color}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Photos count */}
+            {photos.length > 0 && (
+              <div className="flex items-center gap-2 text-sm">
+                <ImageIcon className="h-4 w-4 text-gray-500" />
+                <span>{photos.length} फ़ोटो संलग्न</span>
+              </div>
+            )}
+
+            {generalNote && (
+              <p className="text-sm"><span className="font-semibold">टिप्पणी:</span> {generalNote}</p>
+            )}
+
+            <div className="flex gap-3 pt-4">
+              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("PHOTOS")}>
+                <ArrowLeft className="w-4 h-4 mr-2" /> पीछे
+              </Button>
+              <Button
+                disabled={createDonation.isPending || uploadPhotos.isPending}
+                className="min-h-[48px] flex-1 bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold"
+                onClick={handleSubmit}
+              >
+                {createDonation.isPending || uploadPhotos.isPending ? (
+                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> दर्ज हो रहा है...</>
+                ) : (
+                  "दान दर्ज करें"
+                )}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // ── Step 6: Receipt ──
+  if (step === "RECEIPT" && confirmedDonation) {
+    return (
+      <>
+        <style>{`
+          @media print {
+            body * { visibility: hidden !important; }
+            .vastu-receipt, .vastu-receipt * { visibility: visible !important; }
+            .vastu-receipt { position: absolute; left: 0; top: 0; width: 100%; }
+          }
+        `}</style>
+
+        <div className="mx-auto max-w-xl space-y-6 py-4 px-4 print:hidden">
+          <div className="flex flex-col items-center space-y-2">
+            <div className="animate-bounce">
+              <CheckCircle2 className="h-16 w-16 text-green-500" />
+            </div>
+            <h2 className="text-2xl font-bold text-green-700">वस्तु दान सफलतापूर्वक दर्ज!</h2>
+          </div>
+
+          {/* Receipt */}
+          <div
+            ref={receiptRef}
+            className="vastu-receipt mx-auto max-w-[400px] border border-gray-300 bg-white p-6 text-sm"
+          >
+            <div className="mb-3 text-center">
+              <p className="text-sm text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
+              <h2 className="text-xl font-bold">श्री त्रिपुरासुन्दरी मंदिर</h2>
+              <p className="text-sm text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
+              <div className="mt-2 border-t border-dashed border-gray-400" />
+              <p className="mt-2 font-semibold text-orange-700">वस्तु दान रसीद</p>
+              <p className="text-xs text-gray-500">रसीद संख्या: {confirmedDonation.receiptNumber}</p>
+            </div>
+
+            <div className="space-y-1 text-sm">
+              <p><span className="font-semibold">दाता:</span> {confirmedDonation.donorName}</p>
+              {confirmedDonation.donorPhone && <p><span className="font-semibold">मोबाइल:</span> {confirmedDonation.donorPhone}</p>}
+              {confirmedDonation.donorAddress && <p><span className="font-semibold">पता:</span> {confirmedDonation.donorAddress}</p>}
+              <p><span className="font-semibold">दिनांक:</span> {format(new Date(confirmedDonation.createdAt), "dd/MM/yyyy hh:mm a")}</p>
+            </div>
+
+            <div className="my-2 border-t border-dashed border-gray-400" />
+
+            <div className="space-y-2 text-sm">
+              <p className="font-semibold">दान की वस्तुएं:</p>
+              {confirmedDonation.items.map((it, i) => (
+                <div key={i} className="ml-2 border-l-2 border-orange-200 pl-2">
+                  <p className="font-medium">{it.itemType} ({CATEGORY_LABELS[it.category]})</p>
+                  {it.description && <p className="text-xs text-gray-600">{it.description}</p>}
+                  <p className="text-xs text-gray-600">
+                    {it.weight != null && `${it.weight} ${UNIT_LABELS[it.weightUnit || ""] || it.weightUnit}`}
+                    {(it.quantity || 0) > 1 && ` × ${it.quantity}`}
+                    {it.color && ` | ${it.color}`}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {confirmedDonation.note && (
+              <>
+                <div className="my-2 border-t border-dashed border-gray-400" />
+                <p className="text-xs"><span className="font-semibold">टिप्पणी:</span> {confirmedDonation.note}</p>
+              </>
+            )}
+
+            <div className="my-3 border-t border-dashed border-gray-400" />
+            <p className="text-center text-sm font-semibold text-orange-700">
+              माँ त्रिपुरा सुंदरी के श्रीचरणों में सादर समर्पित
+            </p>
+
+            <div className="mt-3 text-center text-xs text-gray-500 space-y-0.5">
+              <p>काउंटर: {confirmedDonation.staffName || "—"}</p>
+              <p>यह कंप्यूटर जनित रसीद है</p>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="space-y-3">
+            <Button variant="outline" className="w-full min-h-[48px] text-base" onClick={handlePrint}>
+              <Printer className="mr-2 h-5 w-5" /> रसीद प्रिंट करें
+            </Button>
+            <Button variant="outline" className="w-full min-h-[48px] text-base" onClick={handleDownloadPDF}>
+              <Download className="mr-2 h-5 w-5" /> PDF डाउनलोड करें
+            </Button>
+            <Button
+              className="w-full min-h-[52px] bg-gradient-to-r from-green-600 to-green-700 text-base text-white hover:from-green-700 hover:to-green-800"
+              onClick={handleNewDonation}
+            >
+              <PlusCircle className="mr-2 h-5 w-5" /> नया वस्तु दान
+            </Button>
+          </div>
+        </div>
+      </>
+    )
+  }
+
+  return null
+}
