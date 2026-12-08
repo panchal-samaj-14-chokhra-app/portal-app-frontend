@@ -2,7 +2,11 @@
 
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ChevronRight, ArrowLeft, Heart } from "lucide-react"
+import {
+  ChevronRight, ArrowLeft, Heart,
+  Info, Radio, List, ShieldCheck, Store,
+  BookOpen, Users, Scissors, AlertTriangle, Star, FileText, ShoppingCart, HandCoins, Package,
+} from "lucide-react"
 import { MANDIR_SECTIONS, SECTION_CATEGORIES, type SectionDef } from "@/lib/mandir-sections"
 import ContentSectionEditor from "./content-section-editor"
 import AartiManager from "./aarti-manager"
@@ -17,6 +21,22 @@ import SectionFeatureFlags from "./section-feature-flags"
 import { useSearchParams, useRouter, usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 import { getAccessToken } from "@/lib/auth/client"
+
+const CATEGORY_META: Record<string, { icon: typeof Info; color: string; chipBg: string; chipText: string; chipBorder: string; chipHover: string }> = {
+  "सामान्य जानकारी": { icon: Info,        color: "text-blue-600",    chipBg: "bg-blue-50",    chipText: "text-blue-700",    chipBorder: "border-blue-200",    chipHover: "hover:bg-blue-100 hover:border-blue-300" },
+  "लाइव व समय":      { icon: Radio,       color: "text-emerald-600", chipBg: "bg-emerald-50",  chipText: "text-emerald-700",  chipBorder: "border-emerald-200", chipHover: "hover:bg-emerald-100 hover:border-emerald-300" },
+  "सूचियाँ":          { icon: List,        color: "text-violet-600",  chipBg: "bg-violet-50",   chipText: "text-violet-700",   chipBorder: "border-violet-200",  chipHover: "hover:bg-violet-100 hover:border-violet-300" },
+  "नियम व संपर्क":    { icon: ShieldCheck, color: "text-amber-600",   chipBg: "bg-amber-50",    chipText: "text-amber-700",    chipBorder: "border-amber-200",   chipHover: "hover:bg-amber-100 hover:border-amber-300" },
+  "ई-स्टोर व दान":    { icon: Store,       color: "text-rose-600",    chipBg: "bg-rose-50",     chipText: "text-rose-700",     chipBorder: "border-rose-200",    chipHover: "hover:bg-rose-100 hover:border-rose-300" },
+}
+
+const SECTION_ICONS: Record<string, typeof Info> = {
+  "blogs": BookOpen, "subscribers": Users, "shringar": Scissors,
+  "grievances": AlertTriangle, "testimonials": Star, "order-book": FileText,
+  "donations": HandCoins, "estore-orders": Package,
+}
+
+const BLOG_CATEGORY_META = { icon: BookOpen, color: "text-pink-600", chipBg: "bg-pink-50", chipText: "text-pink-700", chipBorder: "border-pink-200", chipHover: "hover:bg-pink-100 hover:border-pink-300" }
 
 const API_URL = process.env.NEXT_PUBLIC_REQUEST_URL || process.env.NEXT_PUBLIC_API_URL
 
@@ -185,58 +205,69 @@ export default function MandirContent() {
           description="मंदिर पोर्टल की सुविधाएं चालू / बंद करें"
         />
       </div>
-      <p className="text-sm text-gray-600">किसी अनुभाग को संपादित करने के लिए उस पर क्लिक करें। यह सामग्री मंदिर वेबसाइट पर दिखेगी।</p>
+      <p className="text-sm text-gray-500">किसी अनुभाग पर क्लिक करें — सामग्री मंदिर वेबसाइट पर दिखेगी।</p>
 
       {SECTION_CATEGORIES.map((category) => {
         const sections = MANDIR_SECTIONS.filter((s) => s.category === category)
         if (sections.length === 0) return null
+        const meta = CATEGORY_META[category] || CATEGORY_META["सामान्य जानकारी"]
+        const CatIcon = meta.icon
         return (
-          <div key={category} className="space-y-2">
-            <h3 className="text-sm font-semibold text-orange-700 uppercase tracking-wide">{category}</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div key={category} className="space-y-3">
+            <div className="flex items-center gap-2">
+              <CatIcon className={`w-4 h-4 ${meta.color}`} />
+              <h3 className={`text-sm font-bold ${meta.color} tracking-wide`}>{category}</h3>
+            </div>
+            <div className="flex flex-wrap gap-2">
               {sections.map((s) => (
-                <Card key={s.key} className="hover:shadow-md transition-shadow cursor-pointer border-orange-200/60" onClick={() => openSection(s.key)}>
-                  <CardContent className="p-4 flex items-center justify-between">
-                    <div>
-                      <p className="font-medium text-gray-900">{s.title}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        {s.type === "html" ? "रिच-टेक्स्ट" : s.type === "items" || s.type === "custom" ? "सूची" : "विवरण"}
-                      </p>
-                    </div>
-                    <ChevronRight className="w-5 h-5 text-orange-400" />
-                  </CardContent>
-                </Card>
+                <button
+                  key={s.key}
+                  onClick={() => openSection(s.key)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-sm font-medium transition-all duration-150 cursor-pointer active:scale-[0.97] ${meta.chipBg} ${meta.chipText} ${meta.chipBorder} ${meta.chipHover}`}
+                >
+                  {s.title}
+                  <ChevronRight className="w-3.5 h-3.5 opacity-50" />
+                </button>
               ))}
-              {category === "ई-स्टोर व दान" && ESTORE_SPECIAL.map((s) => (
-                <Card key={s.key} className="hover:shadow-md transition-shadow cursor-pointer border-orange-200/60" onClick={() => openSection(s.key)}>
-                  <CardContent className="p-4 flex items-center justify-between">
-                    <div>
-                      <p className="font-medium text-gray-900">{s.title}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">{s.note}</p>
-                    </div>
-                    <ChevronRight className="w-5 h-5 text-orange-400" />
-                  </CardContent>
-                </Card>
-              ))}
+              {category === "ई-स्टोर व दान" && ESTORE_SPECIAL.map((s) => {
+                const SIcon = SECTION_ICONS[s.key] || Store
+                return (
+                  <button
+                    key={s.key}
+                    onClick={() => openSection(s.key)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-sm font-medium transition-all duration-150 cursor-pointer active:scale-[0.97] ${meta.chipBg} ${meta.chipText} ${meta.chipBorder} ${meta.chipHover}`}
+                  >
+                    <SIcon className="w-3.5 h-3.5 opacity-60" />
+                    {s.title}
+                    <ChevronRight className="w-3.5 h-3.5 opacity-50" />
+                  </button>
+                )
+              })}
             </div>
           </div>
         )
       })}
 
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-orange-700 uppercase tracking-wide">{BLOG_CATEGORY}</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {SPECIAL_SECTIONS.map((s) => (
-            <Card key={s.key} className="hover:shadow-md transition-shadow cursor-pointer border-orange-200/60" onClick={() => openSection(s.key)}>
-              <CardContent className="p-4 flex items-center justify-between">
-                <div>
-                  <p className="font-medium text-gray-900">{s.title}</p>
-                  <p className="text-xs text-gray-500 mt-0.5">{s.note}</p>
-                </div>
-                <ChevronRight className="w-5 h-5 text-orange-400" />
-              </CardContent>
-            </Card>
-          ))}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <BLOG_CATEGORY_META.icon className={`w-4 h-4 ${BLOG_CATEGORY_META.color}`} />
+          <h3 className={`text-sm font-bold ${BLOG_CATEGORY_META.color} tracking-wide`}>{BLOG_CATEGORY}</h3>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {SPECIAL_SECTIONS.map((s) => {
+            const SIcon = SECTION_ICONS[s.key] || BookOpen
+            return (
+              <button
+                key={s.key}
+                onClick={() => openSection(s.key)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-sm font-medium transition-all duration-150 cursor-pointer active:scale-[0.97] ${BLOG_CATEGORY_META.chipBg} ${BLOG_CATEGORY_META.chipText} ${BLOG_CATEGORY_META.chipBorder} ${BLOG_CATEGORY_META.chipHover}`}
+              >
+                <SIcon className="w-3.5 h-3.5 opacity-60" />
+                {s.title}
+                <ChevronRight className="w-3.5 h-3.5 opacity-50" />
+              </button>
+            )
+          })}
         </div>
       </div>
     </div>
