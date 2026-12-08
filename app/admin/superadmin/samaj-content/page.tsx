@@ -42,6 +42,7 @@ import { FEED_TYPES } from "@/data-hooks/requests/hero-feed"
 import { Heart, LayoutTemplate, UserCog } from "lucide-react"
 import { usePortalConfig, useUpdatePortalConfig } from "@/data-hooks/mutation-query/usePortalConfig"
 import KaryakarniManagement from "@/components/superadmin/karyakarni-management"
+import HeroFeedHistoryTable from "@/components/superadmin/hero-feed-history-table"
 
 type Tab = "hero" | "news" | "press" | "events" | "posts" | "feed" | "grievances" | "flags" | "karyakarni"
 
@@ -1070,6 +1071,8 @@ function HeroFeedPanel() {
           )}
         </CardContent>
       </Card>
+
+      <HeroFeedHistoryTable />
 
       {/* Add / Edit Dialog */}
       <Dialog open={open} onOpenChange={v => !v && closeForm()}>

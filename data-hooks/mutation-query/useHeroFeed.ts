@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import {
   getHeroFeed, getHeroFeedAdmin, createHeroFeed, updateHeroFeed, deleteHeroFeed,
-  likeHeroFeed, getHeroFeedComments, addHeroFeedComment,
+  likeHeroFeed, getHeroFeedComments, addHeroFeedComment, getHeroFeedHistory,
 } from "@/data-hooks/requests/hero-feed"
 
 const KEY = ["hero-feed"]
@@ -42,3 +42,10 @@ export function useAddHeroFeedComment(id: string) {
     onSuccess: () => qc.invalidateQueries({ queryKey: [...KEY, id, "comments"] }),
   })
 }
+
+export const useHeroFeedHistory = (page: number, limit: number, date?: string, type?: string) =>
+  useQuery({
+    queryKey: [...KEY, "history", page, limit, date, type],
+    queryFn: () => getHeroFeedHistory(page, limit, date, type),
+    staleTime: 0,
+  })

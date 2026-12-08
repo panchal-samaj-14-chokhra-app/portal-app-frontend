@@ -53,6 +53,14 @@ export const updateHeroFeed   = (id: string, body: Partial<HeroFeed>) =>
 export const deleteHeroFeed   = (id: string) =>
   request.delete(`${BASE}/${id}`)
 
+export const getHeroFeedHistory = async (page: number, limit: number, date?: string, type?: string) => {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) })
+  if (date) params.set("date", date)
+  if (type) params.set("type", type)
+  const { data } = await request.get(`${BASE}/admin/history?${params}`)
+  return data
+}
+
 export const FEED_TYPES: { value: HeroFeedType; label: string; color: string; bg: string }[] = [
   { value: "badhai",   label: "बधाई संदेश",      color: "text-green-700",  bg: "bg-green-100" },
   { value: "janmdin",  label: "जन्मदिवस",         color: "text-pink-700",   bg: "bg-pink-100" },
