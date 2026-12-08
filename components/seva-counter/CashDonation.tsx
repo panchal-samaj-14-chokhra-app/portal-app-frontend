@@ -591,7 +591,7 @@ export default function CashDonation() {
               <p><span className="font-semibold">दाता:</span> {d.donorName}</p>
               {d.donorPhone && <p><span className="font-semibold">मोबाइल:</span> {d.donorPhone}</p>}
               {d.donorAddress && <p><span className="font-semibold">पता:</span> {d.donorAddress}</p>}
-              <p><span className="font-semibold">दिनांक:</span> {format(new Date(d.donationDate), "dd/MM/yyyy")}</p>
+              <p><span className="font-semibold">दिनांक:</span> {format(new Date(d.createdAt), "dd/MM/yyyy hh:mm a")}</p>
               <p><span className="font-semibold">उपलक्ष्य:</span> {PURPOSE_MAP[d.purpose] || d.customPurpose || d.purpose}</p>
               <p><span className="font-semibold">भुगतान:</span> {PAYMENT_LABEL[d.paymentMethod] || d.paymentMethod}</p>
             </div>

@@ -126,7 +126,7 @@ export default function CashDonationHistory() {
                           <Badge variant="secondary" className="text-xs">{PAYMENT_LABEL[d.paymentMethod] || d.paymentMethod || "नकद"}</Badge>
                         </td>
                         <td className="p-3 text-right font-bold text-orange-700">{fmt(d.totalAmount)}</td>
-                        <td className="p-3 text-xs">{format(new Date(d.donationDate), "dd/MM/yyyy")}</td>
+                        <td className="p-3 text-xs">{format(new Date(d.createdAt), "dd/MM/yyyy hh:mm a")}</td>
                         <td className="p-3 text-center">
                           <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setDetail(d) }}>
                             <Eye className="h-4 w-4" />
@@ -175,7 +175,7 @@ export default function CashDonationHistory() {
                 <div className="space-y-1 text-sm">
                   <p><span className="font-semibold">दाता:</span> {detail.donorName}</p>
                   {detail.donorPhone && <p><span className="font-semibold">मोबाइल:</span> {detail.donorPhone}</p>}
-                  <p><span className="font-semibold">दिनांक:</span> {format(new Date(detail.donationDate), "dd/MM/yyyy")}</p>
+                  <p><span className="font-semibold">दिनांक:</span> {format(new Date(detail.createdAt), "dd/MM/yyyy hh:mm a")}</p>
                   <p><span className="font-semibold">उपलक्ष्य:</span> {PURPOSE_MAP[detail.purpose] || detail.customPurpose}</p>
                   <p><span className="font-semibold">भुगतान:</span> {PAYMENT_LABEL[detail.paymentMethod] || detail.paymentMethod || "नकद"}</p>
                   {detail.transactionRef && <p><span className="font-semibold">Ref:</span> {detail.transactionRef}</p>}
