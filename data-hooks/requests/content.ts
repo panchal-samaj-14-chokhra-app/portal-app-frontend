@@ -24,3 +24,10 @@ export const broadcastEmail = async (payload: { subject: string; html: string })
   const { data } = await request.post(`/subscriber/broadcast`, payload)
   return data
 }
+
+export const getDarshanHistory = async (page: number, limit: number, date?: string) => {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) })
+  if (date) params.set("date", date)
+  const { data } = await request.get(`/content/darshan-history?${params}`)
+  return data
+}

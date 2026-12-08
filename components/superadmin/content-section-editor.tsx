@@ -12,6 +12,7 @@ import RichTextEditor from "./rich-text-editor"
 import { useContent, useUpsertContent } from "@/data-hooks/mutation-query/useContent"
 import { uploadBlogImage, uploadVideo } from "@/data-hooks/requests/blog"
 import type { SectionDef, SectionField } from "@/lib/mandir-sections"
+import DarshanHistoryTable from "./darshan-history-table"
 
 function ImageField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { toast } = useToast()
@@ -392,6 +393,8 @@ export default function ContentSectionEditor({ section, onBack }: { section: Sec
             ))}
           </div>
         )}
+
+        {section.key === "aaj-ke-darshan" && <DarshanHistoryTable />}
 
         {section.type === "items" && (
           <div className="space-y-3">
