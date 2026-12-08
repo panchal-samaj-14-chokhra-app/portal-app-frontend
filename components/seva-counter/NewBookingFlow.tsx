@@ -116,6 +116,7 @@ function reducer(state: State, action: Action): State {
 
 // ── Main component ───────────────────────────────────────────────────────────
 
+const APP_VERSION = "1.0.0"
 const CART_STORAGE_KEY = "seva-counter-cart"
 
 export default function NewBookingFlow() {
@@ -135,7 +136,6 @@ export default function NewBookingFlow() {
 
   const createBooking = useCreateBooking()
 
-  // Persist cart to sessionStorage
   useEffect(() => {
     try {
       sessionStorage.setItem(CART_STORAGE_KEY, JSON.stringify(state.cart))
@@ -218,15 +218,15 @@ export default function NewBookingFlow() {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col bg-gradient-to-br from-orange-50/60 via-white to-amber-50/40">
       <div className="flex-1 overflow-auto">
         {state.step === "SELECT_SERVICES" && (
           <div className="flex h-full flex-col lg:flex-row">
-            <div className="flex-1 overflow-auto p-3 sm:p-4">
+            <div className="flex-1 overflow-auto p-4 sm:p-5">
               <ServiceGrid onAddToCart={handleAddToCart} />
             </div>
             {state.cart.length > 0 && (
-              <div className="lg:w-80 xl:w-96 border-t lg:border-t-0 lg:border-l bg-white">
+              <div className="lg:w-80 xl:w-96 border-t lg:border-t-0 lg:border-l border-gray-100 bg-white shadow-sm">
                 <CartPanel
                   cart={state.cart}
                   onUpdateQuantity={handleUpdateQuantity}
@@ -273,6 +273,16 @@ export default function NewBookingFlow() {
             />
           </div>
         )}
+      </div>
+
+      {/* Footer */}
+      <div className="border-t border-gray-100 bg-white/80 backdrop-blur-sm py-2 px-4 text-center">
+        <p className="text-xs text-gray-400">
+          Mandir Seva Counter | v{APP_VERSION}
+        </p>
+        <p className="text-[10px] text-gray-300 mt-0.5">
+          Powered by PlaceGo.online
+        </p>
       </div>
     </div>
   )

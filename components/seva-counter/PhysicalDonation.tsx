@@ -141,7 +141,7 @@ export default function PhysicalDonationFlow() {
 
   const capturePhoto = useCallback(() => {
     if (!videoRef.current || !canvasRef.current) return
-    if (photos.length >= 3) return toast.error("अधिकतम 3 फ़ोटो ही ले सकते हैं")
+    if (photos.length >= 3) { toast.error("अधिकतम 3 फ़ोटो ही ले सकते हैं"); return }
     const video = videoRef.current
     const canvas = canvasRef.current
     const size = Math.min(video.videoWidth, video.videoHeight)
