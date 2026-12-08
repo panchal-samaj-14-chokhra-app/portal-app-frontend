@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { Loader2, Eye, Download, ChevronLeft, ChevronRight, X, Heart, MessageSquare } from "lucide-react"
-import { useHeroFeedHistory } from "@/data-hooks/mutation-query/useHeroFeed"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { useHeroFeedHistory, useHeroFeedComments } from "@/data-hooks/mutation-query/useHeroFeed"
 import { FEED_TYPES } from "@/data-hooks/requests/hero-feed"
 import type { HeroFeed } from "@/data-hooks/requests/hero-feed"
 
@@ -46,11 +47,47 @@ async function downloadImage(url: string) {
   }
 }
 
+function CommentsDialog({ feedId, heading, onClose }: { feedId: string; heading: string; onClose: () => void }) {
+  const { data: comments, isLoading } = useHeroFeedComments(feedId)
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-base">टिप्पणियां — {heading}</DialogTitle>
+        </DialogHeader>
+        {isLoading ? (
+          <div className="flex justify-center py-6">
+            <Loader2 className="w-5 h-5 animate-spin text-orange-500" />
+          </div>
+        ) : !comments?.length ? (
+          <p className="text-sm text-gray-400 text-center py-6">कोई टिप्पणी नहीं।</p>
+        ) : (
+          <div className="space-y-3">
+            {comments.map((c: any) => (
+              <div key={c.id} className="border border-gray-100 rounded-xl p-3 bg-gray-50/50">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-semibold text-orange-700">{c.authorName}</span>
+                  <span className="text-[11px] text-gray-400">
+                    {new Date(c.createdAt).toLocaleString("hi-IN", { dateStyle: "medium", timeStyle: "short" })}
+                  </span>
+                </div>
+                <p className="text-sm text-gray-700">{c.content}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export default function HeroFeedHistoryTable() {
   const [page, setPage] = useState(1)
   const [dateFilter, setDateFilter] = useState("")
   const [typeFilter, setTypeFilter] = useState("")
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [commentsFeed, setCommentsFeed] = useState<{ id: string; heading: string } | null>(null)
   const limit = 10
 
   const { data, isLoading } = useHeroFeedHistory(page, limit, dateFilter || undefined, typeFilter || undefined)
@@ -153,9 +190,12 @@ export default function HeroFeedHistoryTable() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <span className="inline-flex items-center gap-1 text-blue-600 text-xs font-medium">
+                      <button
+                        className="inline-flex items-center gap-1 text-blue-600 text-xs font-medium hover:text-blue-800 hover:underline cursor-pointer"
+                        onClick={() => setCommentsFeed({ id: row.id, heading: row.heading })}
+                      >
                         <MessageSquare className="w-3.5 h-3.5" />{row._count?.comments || 0}
-                      </span>
+                      </button>
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell">
                       <Badge
@@ -228,6 +268,7 @@ export default function HeroFeedHistoryTable() {
       )}
 
       {previewUrl && <ImagePreviewModal url={previewUrl} onClose={() => setPreviewUrl(null)} />}
+      {commentsFeed && <CommentsDialog feedId={commentsFeed.id} heading={commentsFeed.heading} onClose={() => setCommentsFeed(null)} />}
     </div>
   )
 }

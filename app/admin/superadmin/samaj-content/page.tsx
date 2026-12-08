@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef, useEffect, useCallback } from "react"
+import { useSearchParams, useRouter } from "next/navigation"
 import {
   Plus, Pencil, Trash2, Loader2, Newspaper, FileText, Calendar, MessageSquare,
   Eye, EyeOff, Upload, ChevronUp, ChevronDown, Save, AlertTriangle, CheckCircle, Clock,
@@ -1386,7 +1387,24 @@ function GrievancesPanel() {
 // ══════════════════════════════════════════════════════════════════════════════
 
 export default function SamajContentPage() {
-  const [tab, setTab] = useState<Tab>("hero")
+  const searchParams = useSearchParams()
+  const router = useRouter()
+  const tabParam = searchParams.get("section") as Tab | null
+  const [tab, setTabState] = useState<Tab>(tabParam && TABS.some(t => t.id === tabParam) ? tabParam : "hero")
+
+  const setTab = useCallback((id: Tab) => {
+    setTabState(id)
+    const params = new URLSearchParams(searchParams.toString())
+    params.set("section", id)
+    router.replace(`?${params.toString()}`, { scroll: false })
+  }, [searchParams, router])
+
+  useEffect(() => {
+    if (tabParam && TABS.some(t => t.id === tabParam) && tabParam !== tab) {
+      setTabState(tabParam)
+    }
+  }, [tabParam])
+
   const active = TABS.find(t => t.id === tab)!
 
   return (
