@@ -44,9 +44,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { toast } from "sonner"
-import { useBarcodeList, useBarcodeLookup, useRemoveDonationItem } from "@/data-hooks/mutation-query/usePhysicalDonation"
+import { useBarcodeList, useBarcodeLookup, useRemoveDonationItem, useGenerateBlankBarcodes, useBlankBarcodeList } from "@/data-hooks/mutation-query/usePhysicalDonation"
 import { getBarcodeBySerial } from "@/data-hooks/requests/physical-donation"
-import type { BarcodeItem } from "@/data-hooks/requests/physical-donation"
+import type { BarcodeItem, BlankBarcode } from "@/data-hooks/requests/physical-donation"
 
 const CATEGORY_LABELS: Record<string, string> = {
   metal: "धातु", clothing: "वस्त्र", food: "अन्न",
@@ -107,7 +107,69 @@ export default function BarcodeLibrary() {
   const scannerRef = useRef<HTMLDivElement>(null)
   const html5QrScannerRef = useRef<any>(null)
 
+  const [showBlankGen, setShowBlankGen] = useState(false)
+  const [blankCount, setBlankCount] = useState(50)
+  const [showBlankList, setShowBlankList] = useState(false)
+  const [blankPage, setBlankPage] = useState(1)
+  const [blankFilter, setBlankFilter] = useState<"all" | "available" | "assigned">("all")
+  const [selectedBlank, setSelectedBlank] = useState<Set<string>>(new Set())
+
   const removeMutation = useRemoveDonationItem()
+  const generateBlank = useGenerateBlankBarcodes()
+  const { data: blankData, isLoading: blankLoading } = useBlankBarcodeList({
+    page: blankPage,
+    limit: 50,
+    status: blankFilter === "all" ? undefined : blankFilter,
+  })
+
+  const handleGenerateBlank = async () => {
+    if (blankCount < 1 || blankCount > 500) { toast.error("1 से 500 के बीच संख्या दें"); return }
+    try {
+      const result = await generateBlank.mutateAsync(blankCount)
+      toast.success(`${result.count} ब्लैंक बारकोड बनाए गए (${result.batchId})`)
+      setShowBlankGen(false)
+      setShowBlankList(true)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "त्रुटि हुई")
+    }
+  }
+
+  const handlePrintBlankLabels = () => {
+    if (!blankData?.barcodes?.length) return
+    const toPrint = selectedBlank.size > 0
+      ? blankData.barcodes.filter((b) => selectedBlank.has(b.serialNumber))
+      : blankData.barcodes.filter((b) => b.status === "available")
+    if (!toPrint.length) { toast.error("प्रिंट करने के लिए कोई बारकोड नहीं"); return }
+
+    const w = window.open("", "_blank")
+    if (!w) return
+    w.document.write(`<html><head><title>Blank Barcode Labels</title>
+      <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"><\/script>
+      <style>
+        @page { size: auto; margin: 3mm; }
+        body { display: flex; flex-wrap: wrap; gap: 2mm; padding: 0; margin: 0; font-family: sans-serif; }
+        .label { width: 38mm; height: 15mm; border: 0.5px solid #ccc; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 1mm; box-sizing: border-box; break-inside: avoid; }
+        canvas { max-height: 7mm; max-width: 100%; }
+        .serial { font-size: 7px; font-family: monospace; font-weight: bold; margin-top: 0.5mm; }
+        .info { font-size: 6px; color: #666; }
+      </style></head><body>`)
+    toPrint.forEach((b) => {
+      w.document.write(`
+        <div class="label">
+          <canvas id="bc-${b.serialNumber}"></canvas>
+          <div class="serial">${b.serialNumber}</div>
+          <div class="info">ब्लैंक लेबल</div>
+          <div class="info">${new Date(b.createdAt).toLocaleDateString("hi-IN")}</div>
+        </div>`)
+    })
+    w.document.write(`<script>
+      window.onload = function() {
+        ${toPrint.map((b) => `try { JsBarcode("#bc-${b.serialNumber}", "${b.serialNumber}", { format: "CODE128", width: 1.2, height: 30, displayValue: false, margin: 2 }); } catch(e) {}`).join("\n")}
+        setTimeout(function() { window.print(); }, 500);
+      }
+    <\/script></body></html>`)
+    w.document.close()
+  }
 
   const handleScanLookup = async (serial: string) => {
     if (!serial.trim()) return
@@ -250,13 +312,25 @@ export default function BarcodeLibrary() {
           </CardContent>
         </Card>
 
-        {/* Scanner Button */}
-        <div className="flex gap-2">
+        {/* Action Buttons */}
+        <div className="flex flex-wrap gap-2">
           <Button
             className="bg-gradient-to-r from-orange-500 to-orange-600 text-white"
             onClick={() => { setShowScanner(true); setScanResult(null); setScanSerial(""); setScanError("") }}
           >
             <ScanLine className="h-4 w-4 mr-2" /> बारकोड स्कैन करें
+          </Button>
+          <Button
+            className="bg-gradient-to-r from-blue-500 to-blue-600 text-white"
+            onClick={() => setShowBlankGen(true)}
+          >
+            <QrCode className="h-4 w-4 mr-2" /> ब्लैंक बारकोड बनाएं
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setShowBlankList(true)}
+          >
+            <Eye className="h-4 w-4 mr-2" /> ब्लैंक बारकोड सूची
           </Button>
         </div>
 
@@ -583,6 +657,146 @@ export default function BarcodeLibrary() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Blank Barcode Generate Dialog */}
+      <Dialog open={showBlankGen} onOpenChange={setShowBlankGen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-blue-700 flex items-center gap-2">
+              <QrCode className="h-5 w-5" /> ब्लैंक बारकोड बनाएं
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              ब्लैंक बारकोड लेबल बनाएं जो बाद में दान की वस्तुओं से जोड़े जा सकते हैं।
+            </p>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">कितने बारकोड बनाने हैं?</label>
+              <Input
+                type="number"
+                min={1}
+                max={500}
+                value={blankCount}
+                onChange={(e) => setBlankCount(parseInt(e.target.value, 10) || 0)}
+              />
+              <p className="text-xs text-muted-foreground">अधिकतम 500</p>
+            </div>
+            <Button
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+              disabled={generateBlank.isPending || blankCount < 1}
+              onClick={handleGenerateBlank}
+            >
+              {generateBlank.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <QrCode className="h-4 w-4 mr-2" />}
+              {generateBlank.isPending ? "बन रहा है..." : `${blankCount} बारकोड बनाएं`}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Blank Barcode List Dialog */}
+      <Dialog open={showBlankList} onOpenChange={setShowBlankList}>
+        <DialogContent className="sm:max-w-3xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-blue-700 flex items-center gap-2">
+              <QrCode className="h-5 w-5" /> ब्लैंक बारकोड सूची
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2 items-center">
+              <Select value={blankFilter} onValueChange={(v) => { setBlankFilter(v as any); setBlankPage(1) }}>
+                <SelectTrigger className="w-[150px]"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">सभी</SelectItem>
+                  <SelectItem value="available">उपलब्ध</SelectItem>
+                  <SelectItem value="assigned">उपयोग हो चुके</SelectItem>
+                </SelectContent>
+              </Select>
+              {selectedBlank.size > 0 && (
+                <Button size="sm" variant="outline" onClick={handlePrintBlankLabels}>
+                  <Printer className="h-4 w-4 mr-1.5" /> {selectedBlank.size} लेबल प्रिंट
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={handlePrintBlankLabels}>
+                <Printer className="h-4 w-4 mr-1.5" /> सभी उपलब्ध प्रिंट
+              </Button>
+              <span className="text-sm text-muted-foreground ml-auto">
+                कुल: {blankData?.total || 0}
+              </span>
+            </div>
+
+            {blankLoading ? (
+              <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-blue-500" /></div>
+            ) : !blankData?.barcodes?.length ? (
+              <p className="text-center text-muted-foreground py-8">कोई ब्लैंक बारकोड नहीं मिला</p>
+            ) : (
+              <div className="border rounded-lg overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="p-2 w-10">
+                        <Checkbox
+                          checked={blankData.barcodes.every((b) => selectedBlank.has(b.serialNumber))}
+                          onCheckedChange={() => {
+                            const all = blankData.barcodes.map((b) => b.serialNumber)
+                            if (all.every((s) => selectedBlank.has(s))) {
+                              setSelectedBlank(new Set())
+                            } else {
+                              setSelectedBlank(new Set(all))
+                            }
+                          }}
+                        />
+                      </th>
+                      <th className="p-2 text-left">सीरियल नंबर</th>
+                      <th className="p-2 text-left">बैच</th>
+                      <th className="p-2 text-left">स्थिति</th>
+                      <th className="p-2 text-left">दिनांक</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {blankData.barcodes.map((b) => (
+                      <tr key={b.id} className="border-t hover:bg-gray-50">
+                        <td className="p-2">
+                          <Checkbox
+                            checked={selectedBlank.has(b.serialNumber)}
+                            onCheckedChange={() => {
+                              setSelectedBlank((prev) => {
+                                const next = new Set(prev)
+                                if (next.has(b.serialNumber)) next.delete(b.serialNumber)
+                                else next.add(b.serialNumber)
+                                return next
+                              })
+                            }}
+                          />
+                        </td>
+                        <td className="p-2 font-mono text-xs font-bold">{b.serialNumber}</td>
+                        <td className="p-2 text-xs text-muted-foreground">{b.batchId}</td>
+                        <td className="p-2">
+                          <Badge variant={b.status === "available" ? "default" : "secondary"} className={b.status === "available" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600"}>
+                            {b.status === "available" ? "उपलब्ध" : "उपयोग हो चुका"}
+                          </Badge>
+                        </td>
+                        <td className="p-2 text-xs">{format(new Date(b.createdAt), "dd/MM/yy")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {(blankData?.totalPages || 0) > 1 && (
+              <div className="flex justify-center gap-2">
+                <Button size="sm" variant="outline" disabled={blankPage <= 1} onClick={() => setBlankPage(blankPage - 1)}>
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <span className="text-sm py-1">{blankPage} / {blankData?.totalPages}</span>
+                <Button size="sm" variant="outline" disabled={blankPage >= (blankData?.totalPages || 1)} onClick={() => setBlankPage(blankPage + 1)}>
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

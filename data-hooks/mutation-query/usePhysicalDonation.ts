@@ -8,7 +8,12 @@ import {
   listBarcodes,
   getBarcodeBySerial,
   removeDonationItem,
+  generateBlankBarcodes,
+  listBlankBarcodes,
+  getBlankBarcode,
+  assignBarcode,
   type DonationFilters,
+  type BlankBarcodeFilters,
 } from "@/data-hooks/requests/physical-donation"
 
 export const useDonationConfig = () =>
@@ -68,6 +73,42 @@ export const useRemoveDonationItem = () => {
   return useMutation({
     mutationFn: removeDonationItem,
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["physical-donation-barcodes"] })
+      qc.invalidateQueries({ queryKey: ["physical-donations"] })
+    },
+  })
+}
+
+// ── Blank Barcodes ──
+
+export const useGenerateBlankBarcodes = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: generateBlankBarcodes,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["blank-barcodes"] }),
+  })
+}
+
+export const useBlankBarcodeList = (filters: BlankBarcodeFilters) =>
+  useQuery({
+    queryKey: ["blank-barcodes", filters],
+    queryFn: () => listBlankBarcodes(filters),
+    staleTime: 30 * 1000,
+  })
+
+export const useBlankBarcodeLookup = (serial: string | null) =>
+  useQuery({
+    queryKey: ["blank-barcode", serial],
+    queryFn: () => getBlankBarcode(serial!),
+    enabled: !!serial,
+  })
+
+export const useAssignBarcode = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: assignBarcode,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["blank-barcodes"] })
       qc.invalidateQueries({ queryKey: ["physical-donation-barcodes"] })
       qc.invalidateQueries({ queryKey: ["physical-donations"] })
     },

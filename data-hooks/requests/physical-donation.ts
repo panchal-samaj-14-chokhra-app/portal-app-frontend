@@ -155,3 +155,57 @@ export const removeDonationItem = async (itemId: string) => {
   const { data } = await request.delete(`/physical-donation/item/${itemId}`)
   return data
 }
+
+// ── Blank Barcodes ──
+
+export type BlankBarcode = {
+  id: string
+  serialNumber: string
+  batchId: string
+  status: "available" | "assigned"
+  assignedToDonationId?: string | null
+  assignedToItemId?: string | null
+  createdAt: string
+  assignedAt?: string | null
+}
+
+export type BlankBarcodeListResponse = {
+  barcodes: BlankBarcode[]
+  total: number
+  page: number
+  totalPages: number
+}
+
+export type BlankBarcodeFilters = {
+  page?: number
+  limit?: number
+  status?: string
+  batchId?: string
+  search?: string
+}
+
+export const generateBlankBarcodes = async (count: number) => {
+  const { data } = await request.post("/physical-donation/blank-barcodes/generate", { count })
+  return data.data
+}
+
+export const listBlankBarcodes = async (filters: BlankBarcodeFilters): Promise<BlankBarcodeListResponse> => {
+  const params = new URLSearchParams()
+  if (filters.page) params.set("page", String(filters.page))
+  if (filters.limit) params.set("limit", String(filters.limit))
+  if (filters.status) params.set("status", filters.status)
+  if (filters.batchId) params.set("batchId", filters.batchId)
+  if (filters.search) params.set("search", filters.search)
+  const { data } = await request.get(`/physical-donation/blank-barcodes?${params.toString()}`)
+  return data
+}
+
+export const getBlankBarcode = async (serialNumber: string): Promise<BlankBarcode | null> => {
+  const { data } = await request.get(`/physical-donation/blank-barcodes/${serialNumber}`)
+  return data.data
+}
+
+export const assignBarcode = async (payload: { serialNumber: string; donationId: string; itemId: string }) => {
+  const { data } = await request.post("/physical-donation/blank-barcodes/assign", payload)
+  return data.data
+}
