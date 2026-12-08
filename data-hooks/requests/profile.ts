@@ -19,7 +19,7 @@ export type LoginSession = {
 }
 
 export const getProfile = async (): Promise<UserProfile> => {
-  const { data } = await request.get("/auth/profile")
+  const { data } = await request.get("/api/auth/profile")
   return data.data
 }
 
@@ -27,7 +27,7 @@ export const updateProfile = async (payload: {
   mobileNumber?: string
   email?: string
 }): Promise<UserProfile> => {
-  const { data } = await request.patch("/auth/profile", payload)
+  const { data } = await request.patch("/api/auth/profile", payload)
   return data.data
 }
 
@@ -35,11 +35,11 @@ export const changePassword = async (payload: {
   currentPassword: string
   newPassword: string
 }): Promise<{ message: string }> => {
-  const { data } = await request.post("/auth/change-password", payload)
+  const { data } = await request.post("/api/auth/change-password", payload)
   return data
 }
 
 export const getLoginHistory = async (): Promise<LoginSession[]> => {
-  const { data } = await request.get("/auth/login-history")
+  const { data } = await request.get("/api/auth/login-history")
   return data.data
 }
