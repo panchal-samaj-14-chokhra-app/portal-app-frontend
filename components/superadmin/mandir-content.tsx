@@ -7,7 +7,7 @@ import {
   Info, Radio, List, ShieldCheck, Store,
   BookOpen, Users, Scissors, AlertTriangle, Star, FileText, HandCoins, Package,
   TableProperties, Loader2, ChevronLeft, ChevronRight as ChevronRightIcon,
-  Gift, QrCode,
+  Gift, QrCode, Banknote,
 } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { MANDIR_SECTIONS, SECTION_CATEGORIES, type SectionDef } from "@/lib/mandir-sections"
@@ -21,6 +21,7 @@ import OrderBook from "./order-book"
 import DonationManagement from "./donation-management"
 import EstoreOrderManagement from "./estore-order-management"
 import PhysicalDonationManagement from "./physical-donation-management"
+import CashDonationHistory from "@/components/seva-counter/CashDonationHistory"
 import BarcodeLibrary from "./barcode-library"
 import SectionFeatureFlags from "./section-feature-flags"
 import { useSearchParams, useRouter, usePathname } from "next/navigation"
@@ -39,7 +40,7 @@ const SECTION_ICONS: Record<string, typeof Info> = {
   "blogs": BookOpen, "subscribers": Users, "shringar": Scissors,
   "grievances": AlertTriangle, "testimonials": Star, "order-book": FileText,
   "donations": HandCoins, "estore-orders": Package,
-  "physical-donations": Gift, "barcode-library": QrCode,
+  "physical-donations": Gift, "cash-donations": Banknote, "barcode-library": QrCode,
 }
 
 
@@ -187,12 +188,13 @@ function DarshanLikeCount() {
   )
 }
 
-type SpecialKey = "blogs" | "subscribers" | "shringar" | "grievances" | "testimonials" | "order-book" | "donations" | "estore-orders" | "physical-donations" | "barcode-library"
+type SpecialKey = "blogs" | "subscribers" | "shringar" | "grievances" | "testimonials" | "order-book" | "donations" | "estore-orders" | "physical-donations" | "cash-donations" | "barcode-library"
 
 const ESTORE_SPECIAL: { key: SpecialKey; title: string; note: string }[] = [
   { key: "donations", title: "ऑनलाइन दान", note: "दान भुगतान सूची व रसीद" },
   { key: "estore-orders", title: "ई-सेवा ऑर्डर", note: "ई-सेवा बुकिंग व भुगतान सूची" },
   { key: "physical-donations", title: "वस्तु दान", note: "भौतिक दान रिकॉर्ड" },
+  { key: "cash-donations", title: "नकद दान", note: "नकद दान रसीद व रिकॉर्ड" },
   { key: "barcode-library", title: "बारकोड लाइब्रेरी", note: "इन्वेंटरी बारकोड" },
 ]
 
@@ -285,6 +287,14 @@ export default function MandirContent() {
     return (
       <SpecialSectionView title="वस्तु दान — भौतिक दान रिकॉर्ड" onBack={closeSection}>
         <PhysicalDonationManagement />
+      </SpecialSectionView>
+    )
+  }
+
+  if (activeSpecial?.key === "cash-donations") {
+    return (
+      <SpecialSectionView title="नकद दान — दान रिकॉर्ड" onBack={closeSection}>
+        <CashDonationHistory />
       </SpecialSectionView>
     )
   }

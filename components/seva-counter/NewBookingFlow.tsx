@@ -1,7 +1,6 @@
 "use client"
 import { useReducer, useEffect, useCallback } from "react"
 import { toast } from "sonner"
-import { Check } from "lucide-react"
 import { useCreateBooking } from "@/data-hooks/mutation-query/useSevaCounter"
 import type { SevaService, DevoteeInfo, SevaBooking } from "@/data-hooks/requests/seva-counter"
 import ServiceGrid from "./ServiceGrid"
@@ -115,58 +114,6 @@ function reducer(state: State, action: Action): State {
   }
 }
 
-// ── Step indicator ───────────────────────────────────────────────────────────
-
-const STEPS: { key: Step; label: string }[] = [
-  { key: "SELECT_SERVICES", label: "सेवा चुनें" },
-  { key: "DEVOTEE_DETAILS", label: "भक्त विवरण" },
-  { key: "PAYMENT", label: "भुगतान" },
-  { key: "CONFIRMATION", label: "पुष्टि" },
-]
-
-function StepIndicator({ current }: { current: Step }) {
-  const currentIdx = STEPS.findIndex((s) => s.key === current)
-  return (
-    <div className="flex items-center justify-center gap-0 py-4 px-4 print:hidden">
-      {STEPS.map((step, i) => {
-        const done = i < currentIdx
-        const active = i === currentIdx
-        return (
-          <div key={step.key} className="flex items-center">
-            <div className="flex flex-col items-center">
-              <div
-                className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-colors ${
-                  done
-                    ? "bg-green-500 text-white"
-                    : active
-                      ? "bg-orange-500 text-white"
-                      : "bg-gray-200 text-gray-500"
-                }`}
-              >
-                {done ? <Check className="h-4 w-4" /> : i + 1}
-              </div>
-              <span
-                className={`mt-1 text-[10px] sm:text-xs font-medium ${
-                  active ? "text-orange-600" : "text-gray-400"
-                }`}
-              >
-                {step.label}
-              </span>
-            </div>
-            {i < STEPS.length - 1 && (
-              <div
-                className={`mx-1 sm:mx-2 h-0.5 w-6 sm:w-12 ${
-                  i < currentIdx ? "bg-green-400" : "bg-gray-200"
-                }`}
-              />
-            )}
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 // ── Main component ───────────────────────────────────────────────────────────
 
 const CART_STORAGE_KEY = "seva-counter-cart"
@@ -272,8 +219,6 @@ export default function NewBookingFlow() {
 
   return (
     <div className="flex h-full flex-col">
-      <StepIndicator current={state.step} />
-
       <div className="flex-1 overflow-auto">
         {state.step === "SELECT_SERVICES" && (
           <div className="flex h-full flex-col lg:flex-row">
