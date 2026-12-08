@@ -6,7 +6,9 @@ import {
   ChevronRight, ArrowLeft, Heart,
   Info, Radio, List, ShieldCheck, Store,
   BookOpen, Users, Scissors, AlertTriangle, Star, FileText, HandCoins, Package,
+  TableProperties, Loader2, ChevronLeft, ChevronRight as ChevronRightIcon,
 } from "lucide-react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { MANDIR_SECTIONS, SECTION_CATEGORIES, type SectionDef } from "@/lib/mandir-sections"
 import ContentSectionEditor from "./content-section-editor"
 import AartiManager from "./aarti-manager"
@@ -41,9 +43,97 @@ const BLOG_CATEGORY_META = { icon: BookOpen, color: "text-pink-600", chipBg: "bg
 
 const API_URL = process.env.NEXT_PUBLIC_REQUEST_URL || process.env.NEXT_PUBLIC_API_URL
 
+function DarshanLikeHistoryDialog({ onClose }: { onClose: () => void }) {
+  const [page, setPage] = useState(1)
+  const [rows, setRows] = useState<{ date: string; count: number }[]>([])
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 })
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    ;(async () => {
+      try {
+        setLoading(true)
+        const token = await getAccessToken()
+        const res = await fetch(`${API_URL}/darshan/likes/history?page=${page}&limit=15`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            ...(process.env.NEXT_PUBLIC_MANDIR_API_KEY ? { "x-api-key": process.env.NEXT_PUBLIC_MANDIR_API_KEY } : {}),
+          },
+          cache: "no-store",
+        })
+        const d = await res.json()
+        if (d.data) setRows(d.data)
+        if (d.pagination) setPagination(d.pagination)
+      } catch {}
+      finally { setLoading(false) }
+    })()
+  }, [page])
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-base flex items-center gap-2">
+            <Heart className="w-4 h-4 fill-red-500 stroke-red-500" />
+            दर्शन पसंद — दिनांक अनुसार
+          </DialogTitle>
+        </DialogHeader>
+        {loading ? (
+          <div className="flex justify-center py-8">
+            <Loader2 className="w-5 h-5 animate-spin text-red-500" />
+          </div>
+        ) : rows.length === 0 ? (
+          <p className="text-sm text-gray-400 text-center py-6">कोई रिकॉर्ड नहीं।</p>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-gray-200">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-gray-50 text-left text-gray-600">
+                  <th className="px-4 py-2.5 font-medium">क्र.</th>
+                  <th className="px-4 py-2.5 font-medium">दिनांक</th>
+                  <th className="px-4 py-2.5 font-medium text-center">पसंद</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {rows.map((row, idx) => (
+                  <tr key={row.date} className="hover:bg-gray-50/50">
+                    <td className="px-4 py-2.5 text-gray-500">{(pagination.page - 1) * 15 + idx + 1}</td>
+                    <td className="px-4 py-2.5">
+                      {new Date(row.date).toLocaleDateString("hi-IN", { year: "numeric", month: "short", day: "numeric" })}
+                    </td>
+                    <td className="px-4 py-2.5 text-center">
+                      <span className="inline-flex items-center gap-1 text-red-600 font-semibold">
+                        <Heart className="w-3.5 h-3.5 fill-red-500 stroke-red-500" />{row.count}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {pagination.totalPages > 1 && (
+          <div className="flex items-center justify-between text-sm text-gray-500 pt-2">
+            <span>पेज {pagination.page} / {pagination.totalPages}</span>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
+                <ChevronLeft className="w-4 h-4 mr-1" />पिछला
+              </Button>
+              <Button size="sm" variant="outline" disabled={page >= pagination.totalPages} onClick={() => setPage(p => p + 1)}>
+                अगला<ChevronRightIcon className="w-4 h-4 ml-1" />
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function DarshanLikeCount() {
   const [count, setCount] = useState<number | null>(null)
   const [lastLikedAt, setLastLikedAt] = useState<string | null>(null)
+  const [showHistory, setShowHistory] = useState(false)
 
   useEffect(() => {
     ;(async () => {
@@ -64,20 +154,32 @@ function DarshanLikeCount() {
   }, [])
 
   return (
-    <Card className="border-red-200/60 bg-red-50/40">
-      <CardContent className="p-4 flex items-center gap-4">
-        <div className="flex items-center justify-center rounded-full bg-red-100 p-3">
-          <Heart className="w-5 h-5 fill-red-500 stroke-red-500" />
-        </div>
-        <div>
-          <p className="text-xs text-gray-500">आज के दर्शन — पसंद</p>
-          <p className="text-2xl font-bold text-red-600">
-            {count === null ? "…" : count.toLocaleString("hi-IN")}
-          </p>
-          {lastLikedAt && <p className="text-xs text-gray-400 mt-0.5">अंतिम: {lastLikedAt}</p>}
-        </div>
-      </CardContent>
-    </Card>
+    <>
+      <Card className="border-red-200/60 bg-red-50/40">
+        <CardContent className="p-4 flex items-center gap-4">
+          <div className="flex items-center justify-center rounded-full bg-red-100 p-3">
+            <Heart className="w-5 h-5 fill-red-500 stroke-red-500" />
+          </div>
+          <div className="flex-1">
+            <p className="text-xs text-gray-500">आज के दर्शन — पसंद</p>
+            <p className="text-2xl font-bold text-red-600">
+              {count === null ? "…" : count.toLocaleString("hi-IN")}
+            </p>
+            {lastLikedAt && <p className="text-xs text-gray-400 mt-0.5">अंतिम: {lastLikedAt}</p>}
+          </div>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-9 w-9 text-red-500 hover:bg-red-100 hover:text-red-700"
+            onClick={() => setShowHistory(true)}
+            title="दिनांक अनुसार पसंद सूची"
+          >
+            <TableProperties className="w-5 h-5" />
+          </Button>
+        </CardContent>
+      </Card>
+      {showHistory && <DarshanLikeHistoryDialog onClose={() => setShowHistory(false)} />}
+    </>
   )
 }
 
