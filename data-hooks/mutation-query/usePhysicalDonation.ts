@@ -5,6 +5,7 @@ import {
   uploadDonationPhotos,
   listDonations,
   getDonationById,
+  listBarcodes,
   type DonationFilters,
 } from "@/data-hooks/requests/physical-donation"
 
@@ -44,4 +45,11 @@ export const useDonationDetail = (id: string | null) =>
     queryKey: ["physical-donation", id],
     queryFn: () => getDonationById(id!),
     enabled: !!id,
+  })
+
+export const useBarcodeList = (filters: DonationFilters) =>
+  useQuery({
+    queryKey: ["physical-donation-barcodes", filters],
+    queryFn: () => listBarcodes(filters),
+    staleTime: 30 * 1000,
   })

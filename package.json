@@ -52,6 +52,8 @@
     "embla-carousel-react": "latest",
     "html2canvas-pro": "^2.6.6",
     "input-otp": "latest",
+    "jsbarcode": "^3.12.3",
+    "jsbarcode": "^3.11.6",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.7",
     "lucide-react": "^0.454.0",

@@ -38,6 +38,7 @@ import {
   useUploadDonationPhotos,
 } from "@/data-hooks/mutation-query/usePhysicalDonation"
 import type { DonationItem, DonationCategory, PhysicalDonation as PDType } from "@/data-hooks/requests/physical-donation"
+import { QrCode } from "lucide-react"
 
 const CATEGORIES: { key: DonationCategory; label: string; icon: string }[] = [
   { key: "metal", label: "धातु दान", icon: "💎" },
@@ -87,6 +88,7 @@ export default function PhysicalDonationFlow() {
   const [locationLoading, setLocationLoading] = useState(false)
   const [confirmedDonation, setConfirmedDonation] = useState<PDType | null>(null)
   const receiptRef = useRef<HTMLDivElement>(null)
+  const barcodeAreaRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
 
@@ -213,6 +215,52 @@ export default function PhysicalDonationFlow() {
     } catch (err) {
       console.error("PDF generation failed:", err)
     }
+  }
+
+  const renderBarcodes = useCallback(async () => {
+    if (!confirmedDonation?.items?.length || !barcodeAreaRef.current) return
+    try {
+      const JsBarcode = (await import("jsbarcode")).default
+      barcodeAreaRef.current.querySelectorAll<HTMLCanvasElement>("canvas[data-serial]").forEach((canvas) => {
+        const serial = canvas.dataset.serial
+        if (serial) {
+          JsBarcode(canvas, serial, { format: "CODE128", width: 1.2, height: 30, displayValue: false, margin: 2 })
+        }
+      })
+    } catch {}
+  }, [confirmedDonation])
+
+  useEffect(() => {
+    if (step === "RECEIPT" && confirmedDonation) renderBarcodes()
+  }, [step, confirmedDonation, renderBarcodes])
+
+  const handlePrintBarcodes = () => {
+    if (!barcodeAreaRef.current) return
+    const printWin = window.open("", "_blank", "width=600,height=400")
+    if (!printWin) return
+    printWin.document.write(`
+      <html><head><title>बारकोड लेबल</title>
+      <style>
+        body { margin: 3mm; display: flex; flex-wrap: wrap; gap: 2mm; font-family: sans-serif; }
+        .label { width: 38mm; height: 15mm; border: 0.5px solid #ccc; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.5mm 1mm; box-sizing: border-box; }
+        .label canvas { max-width: 100%; max-height: 7mm; }
+        .serial { font-size: 6px; font-family: monospace; font-weight: bold; margin-top: 0.3mm; }
+        .item-name { font-size: 5.5px; }
+        .date { font-size: 5px; color: #666; }
+      </style></head><body>
+      ${barcodeAreaRef.current.innerHTML}
+      </body></html>
+    `)
+    printWin.document.close()
+    setTimeout(() => {
+      import("jsbarcode").then((JsBarcode) => {
+        printWin.document.querySelectorAll<HTMLCanvasElement>("canvas[data-serial]").forEach((canvas) => {
+          const serial = canvas.dataset.serial
+          if (serial) JsBarcode.default(canvas, serial, { format: "CODE128", width: 1.2, height: 30, displayValue: false, margin: 2 })
+        })
+        setTimeout(() => { printWin.print(); printWin.close() }, 300)
+      })
+    }, 100)
   }
 
   // ── Step 1: Category ──
@@ -732,6 +780,37 @@ export default function PhysicalDonationFlow() {
               <p>यह कंप्यूटर जनित रसीद है</p>
             </div>
           </div>
+
+          {/* Barcode Labels */}
+          {confirmedDonation.items.some((it) => it.serialNumber) && (
+            <div className="border border-orange-200 rounded-lg p-4 bg-orange-50/50">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-sm flex items-center gap-2">
+                  <QrCode className="h-4 w-4 text-orange-600" />
+                  बारकोड लेबल (38 × 15 mm)
+                </h3>
+                <Button size="sm" variant="outline" className="text-orange-700 border-orange-300" onClick={handlePrintBarcodes}>
+                  <Printer className="h-3.5 w-3.5 mr-1.5" /> लेबल प्रिंट
+                </Button>
+              </div>
+              <div ref={barcodeAreaRef} className="flex flex-wrap gap-2">
+                {confirmedDonation.items.filter((it) => it.serialNumber).map((it, i) => (
+                  <div
+                    key={i}
+                    className="label inline-flex flex-col items-center justify-center border border-gray-300 bg-white px-1.5 py-0.5"
+                    style={{ width: "143.6px", height: "56.7px" }}
+                  >
+                    <canvas data-serial={it.serialNumber} style={{ maxHeight: "24px", maxWidth: "100%" }} />
+                    <p className="serial text-[7px] font-mono font-bold leading-tight mt-0.5">{it.serialNumber}</p>
+                    <p className="item-name text-[6px] leading-tight truncate max-w-full">{it.itemType}</p>
+                    <p className="date text-[5.5px] text-gray-500 leading-tight">
+                      {format(new Date(confirmedDonation.createdAt), "dd/MM/yy")}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Action Buttons */}
           <div className="space-y-3">

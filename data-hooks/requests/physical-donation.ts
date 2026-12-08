@@ -4,6 +4,7 @@ export type DonationCategory = "metal" | "clothing" | "food"
 
 export type DonationItem = {
   id?: string
+  serialNumber?: string
   category: DonationCategory
   itemType: string
   description?: string
@@ -12,6 +13,21 @@ export type DonationItem = {
   quantity?: number
   color?: string
   note?: string
+}
+
+export type BarcodeItem = DonationItem & {
+  donationId: string
+  receiptNumber: string
+  donorName: string
+  donorPhone: string | null
+  donationDate: string
+}
+
+export type BarcodeListResponse = {
+  items: BarcodeItem[]
+  total: number
+  page: number
+  totalPages: number
 }
 
 export type DonationPhoto = {
@@ -116,4 +132,21 @@ export const listDonations = async (filters: DonationFilters): Promise<DonationL
   if (filters.to) params.set("to", filters.to)
   const { data } = await request.get(`/physical-donation/list?${params.toString()}`)
   return data
+}
+
+export const listBarcodes = async (filters: DonationFilters): Promise<BarcodeListResponse> => {
+  const params = new URLSearchParams()
+  if (filters.page) params.set("page", String(filters.page))
+  if (filters.limit) params.set("limit", String(filters.limit))
+  if (filters.search) params.set("search", filters.search)
+  if (filters.category) params.set("category", filters.category)
+  if (filters.from) params.set("from", filters.from)
+  if (filters.to) params.set("to", filters.to)
+  const { data } = await request.get(`/physical-donation/barcodes?${params.toString()}`)
+  return data
+}
+
+export const getBarcodeBySerial = async (serialNumber: string) => {
+  const { data } = await request.get(`/physical-donation/barcode/${serialNumber}`)
+  return data.data
 }
