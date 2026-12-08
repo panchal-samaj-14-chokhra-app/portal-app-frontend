@@ -126,7 +126,7 @@ function Row({ item, kind, onChanged }: { item: Submission; kind: SubmissionKind
 }
 
 // Lists what visitors sent from the website forms (grievances or testimonials), newest first.
-export default function SubmissionsList({ kind }: { kind: SubmissionKind }) {
+export default function SubmissionsList({ kind, excludeSource }: { kind: SubmissionKind; excludeSource?: string }) {
   const qc = useQueryClient()
   const [status, setStatus] = useState<"" | SubmissionStatus>("")
   const [search, setSearch] = useState("")
@@ -134,8 +134,8 @@ export default function SubmissionsList({ kind }: { kind: SubmissionKind }) {
   const [page, setPage] = useState(1)
 
   const { data, isLoading, isFetching, error } = useQuery({
-    queryKey: ["submissions", kind, status, q, page],
-    queryFn: () => getSubmissions({ kind, status: status || undefined, q: q || undefined, page }),
+    queryKey: ["submissions", kind, status, q, page, excludeSource],
+    queryFn: () => getSubmissions({ kind, excludeSource, status: status || undefined, q: q || undefined, page }),
     staleTime: 0,
   })
   const refresh = () => qc.invalidateQueries({ queryKey: ["submissions"] })

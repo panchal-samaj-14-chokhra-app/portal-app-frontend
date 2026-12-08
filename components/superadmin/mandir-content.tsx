@@ -318,7 +318,7 @@ export default function MandirContent() {
   if (activeSpecial?.key === "grievances") {
     return (
       <SpecialSectionView title="शिकायत निवारण — दर्ज शिकायतें" onBack={closeSection}>
-        <SubmissionsList kind="grievance" />
+        <SubmissionsList kind="grievance" excludeSource="samaj_niyamavali" />
       </SpecialSectionView>
     )
   }
