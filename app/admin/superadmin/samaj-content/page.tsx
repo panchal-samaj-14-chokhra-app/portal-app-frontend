@@ -1158,7 +1158,6 @@ function GrievancesPanel() {
   const [selected, setSelected] = useState<Submission | null>(null)
   const [adminNote, setAdminNote] = useState("")
   const [savingNote, setSavingNote] = useState(false)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ["admin-grievances", statusFilter, q, page],
@@ -1173,11 +1172,6 @@ function GrievancesPanel() {
     onError: (e: any) => toast({ title: "त्रुटि", description: e?.message, variant: "destructive" }),
   })
 
-  const deleteMut = useMutation({
-    mutationFn: (id: string) => deleteSubmission(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-grievances"] }); setDeletingId(null); toast({ title: "शिकायत हटाई गई", variant: "success" }) },
-    onError: (e: any) => toast({ title: "त्रुटि", description: e?.message, variant: "destructive" }),
-  })
 
   const openDetail = (g: Submission) => { setSelected(g); setAdminNote(g.adminNote || "") }
   const closeDetail = () => setSelected(null)
@@ -1251,12 +1245,6 @@ function GrievancesPanel() {
                           {g.place && <span>📍 {g.place}</span>}
                           <span>{fmtDate(g.createdAt)}</span>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Button size="icon" variant="ghost" className="h-8 w-8 text-red-400 hover:bg-red-50"
-                          onClick={e => { e.stopPropagation(); setDeletingId(g.id) }}>
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
                       </div>
                     </div>
                   </div>
@@ -1364,20 +1352,6 @@ function GrievancesPanel() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete confirm */}
-      <AlertDialog open={!!deletingId} onOpenChange={v => !v && setDeletingId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>शिकायत हटाएं?</AlertDialogTitle>
-            <AlertDialogDescription>यह क्रिया पूर्ववत नहीं की जा सकती। फ़ोटो भी हट जाएंगी।</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>रद्द करें</AlertDialogCancel>
-            <AlertDialogAction onClick={() => deletingId && deleteMut.mutate(deletingId)}
-              className="bg-red-600 hover:bg-red-700 text-white">हटाएं</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   )
 }
