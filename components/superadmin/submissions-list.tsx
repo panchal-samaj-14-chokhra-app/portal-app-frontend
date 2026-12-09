@@ -7,14 +7,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
-import { Loader2, Search, Trash2, Phone, Mail, MapPin, Save, Inbox } from "lucide-react"
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { Loader2, Search, Phone, Mail, MapPin, Save, Inbox } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import {
-  getSubmissions, updateSubmission, deleteSubmission,
+  getSubmissions, updateSubmission,
   type Submission, type SubmissionKind, type SubmissionStatus,
 } from "@/data-hooks/requests/submissions"
 
@@ -41,15 +37,9 @@ function formatDate(iso: string) {
 function Row({ item, kind, onChanged }: { item: Submission; kind: SubmissionKind; onChanged: () => void }) {
   const { toast } = useToast()
   const [note, setNote] = useState(item.adminNote || "")
-  const [confirmDelete, setConfirmDelete] = useState(false)
   const update = useMutation({
     mutationFn: (p: { status?: SubmissionStatus; adminNote?: string }) => updateSubmission(item.id, p),
     onSuccess: () => { toast({ title: "सहेजा गया", variant: "success" }); onChanged() },
-    onError: (e: any) => toast({ title: "त्रुटि", description: e?.response?.data?.message || e?.message, variant: "destructive" }),
-  })
-  const remove = useMutation({
-    mutationFn: () => deleteSubmission(item.id),
-    onSuccess: () => { toast({ title: "हटा दिया गया", variant: "success" }); onChanged() },
     onError: (e: any) => toast({ title: "त्रुटि", description: e?.response?.data?.message || e?.message, variant: "destructive" }),
   })
 
@@ -65,9 +55,6 @@ function Row({ item, kind, onChanged }: { item: Submission; kind: SubmissionKind
             </div>
             <p className="mt-0.5 text-xs text-gray-500">{formatDate(item.createdAt)}</p>
           </div>
-          <Button variant="ghost" size="sm" className="text-red-600" onClick={() => setConfirmDelete(true)} aria-label="हटाएँ">
-            <Trash2 className="h-4 w-4" />
-          </Button>
         </div>
 
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-700">
@@ -108,19 +95,6 @@ function Row({ item, kind, onChanged }: { item: Submission; kind: SubmissionKind
           </Button>
         </div>
       </CardContent>
-
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>क्या आप इसे हटाना चाहते हैं?</AlertDialogTitle>
-            <AlertDialogDescription>{item.ref} — {item.name}। फ़ोटो भी हट जाएँगी और यह वापस नहीं आएगा।</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>रद्द करें</AlertDialogCancel>
-            <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={() => remove.mutate()}>हाँ, हटाएँ</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Card>
   )
 }
