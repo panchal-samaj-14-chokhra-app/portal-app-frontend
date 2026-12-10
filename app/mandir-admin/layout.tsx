@@ -3,8 +3,8 @@ import { useState } from "react"
 import { useSession, signOut } from "next-auth/react"
 import Image from "next/image"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { LogOut, Landmark, Menu, ClipboardList, Banknote, Gift, Wallet } from "lucide-react"
+import { usePathname } from "next/navigation"
+import { LogOut, Landmark, Menu, ClipboardList, Banknote, Gift, Wallet, Building2, QrCode, HandCoins, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 
@@ -19,18 +19,127 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
-const SIDEBAR_TABS = [
+type NavItem = { href: string; label: string; icon: typeof Landmark }
+type NavGroup = { group: string; icon: typeof Building2; items: NavItem[] }
+type SidebarEntry = NavItem | NavGroup
+
+const SIDEBAR: SidebarEntry[] = [
   { href: "/mandir-admin/mandir", label: "मंदिर प्रबंधन", icon: Landmark },
   { href: "/mandir-admin/duty-register", label: "ड्यूटी रजिस्टर", icon: ClipboardList },
-  { href: "/mandir-admin/vastu-daan", label: "वस्तु दान", icon: Gift },
-  { href: "/mandir-admin/nakad-daan", label: "नकद दान", icon: Banknote },
-  { href: "/mandir-admin/expense", label: "खर्च प्रबंधन", icon: Wallet },
+  {
+    group: "Mandir ERP",
+    icon: Building2,
+    items: [
+      { href: "/mandir-admin/nakad-daan", label: "नकद दान", icon: Banknote },
+      { href: "/mandir-admin/vastu-daan", label: "वस्तु दान", icon: Gift },
+      { href: "/mandir-admin/expense", label: "खर्च प्रबंधन", icon: Wallet },
+    ],
+  },
 ]
+
+function isGroup(entry: SidebarEntry): entry is NavGroup {
+  return "group" in entry
+}
+
+function SidebarNav({
+  entries,
+  isActive,
+  onLinkClick,
+}: {
+  entries: SidebarEntry[]
+  isActive: (href: string) => boolean
+  onLinkClick?: () => void
+}) {
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {}
+    for (const e of entries) {
+      if (isGroup(e)) {
+        init[e.group] = true
+      }
+    }
+    return init
+  })
+
+  const toggleGroup = (group: string) =>
+    setOpenGroups((prev) => ({ ...prev, [group]: !prev[group] }))
+
+  return (
+    <div className="space-y-1.5">
+      {entries.map((entry) => {
+        if (isGroup(entry)) {
+          const GroupIcon = entry.icon
+          const open = openGroups[entry.group] !== false
+          const anyActive = entry.items.some((i) => isActive(i.href))
+          return (
+            <div key={entry.group}>
+              <button
+                onClick={() => toggleGroup(entry.group)}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-sm font-semibold transition-all duration-200 ${
+                  anyActive
+                    ? "text-orange-700 bg-orange-50"
+                    : "text-gray-500 hover:text-gray-700 hover:bg-gray-50"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <GroupIcon className="w-4 h-4" />
+                  {entry.group}
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform duration-200 ${open ? "" : "-rotate-90"}`}
+                />
+              </button>
+              {open && (
+                <div className="ml-3 pl-3 border-l border-orange-200 mt-1 space-y-1">
+                  {entry.items.map((item) => {
+                    const Icon = item.icon
+                    const active = isActive(item.href)
+                    return (
+                      <Link key={item.href} href={item.href} onClick={onLinkClick}>
+                        <Button
+                          variant={active ? "default" : "ghost"}
+                          className={`w-full justify-start text-left font-medium transition-all duration-200 ${
+                            active
+                              ? "bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-lg"
+                              : "text-gray-700 hover:bg-orange-50 hover:text-orange-800"
+                          }`}
+                        >
+                          <Icon className="w-5 h-5 mr-3" />
+                          {item.label}
+                        </Button>
+                      </Link>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )
+        }
+
+        const Icon = entry.icon
+        const active = isActive(entry.href)
+        return (
+          <Link key={entry.href} href={entry.href} onClick={onLinkClick}>
+            <Button
+              variant={active ? "default" : "ghost"}
+              className={`w-full justify-start text-left font-medium transition-all duration-200 ${
+                active
+                  ? "bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-lg"
+                  : "text-gray-700 hover:bg-orange-50 hover:text-orange-800"
+              }`}
+            >
+              <Icon className="w-5 h-5 mr-3" />
+              {entry.label}
+            </Button>
+          </Link>
+        )
+      })}
+    </div>
+  )
+}
 
 export default function MandirAdminLayout({ children }: { children: React.ReactNode }) {
   const { data: userData } = useSession()
   const pathname = usePathname()
-  const router = useRouter()
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
@@ -81,26 +190,11 @@ export default function MandirAdminLayout({ children }: { children: React.ReactN
                       </div>
                     </div>
                     <nav className="flex-1 p-4">
-                      <div className="space-y-2">
-                        {SIDEBAR_TABS.map((tab) => {
-                          const Icon = tab.icon
-                          const active = isActive(tab.href)
-                          return (
-                            <Link key={tab.href} href={tab.href} onClick={() => setMobileMenuOpen(false)}>
-                              <Button
-                                variant={active ? "default" : "ghost"}
-                                className={`w-full justify-start text-left font-medium transition-all duration-200 ${active
-                                  ? "bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-lg"
-                                  : "text-gray-700 hover:bg-orange-50 hover:text-orange-800"
-                                  }`}
-                              >
-                                <Icon className="w-5 h-5 mr-3" />
-                                {tab.label}
-                              </Button>
-                            </Link>
-                          )
-                        })}
-                      </div>
+                      <SidebarNav
+                        entries={SIDEBAR}
+                        isActive={isActive}
+                        onLinkClick={() => setMobileMenuOpen(false)}
+                      />
                     </nav>
                     <div className="p-4 border-t">
                       <Button
@@ -147,25 +241,8 @@ export default function MandirAdminLayout({ children }: { children: React.ReactN
       <div className="flex items-start">
         {/* Desktop Sidebar */}
         <aside className="hidden md:flex md:flex-col w-64 shrink-0 bg-white border-r shadow-sm min-h-[calc(100vh-6rem)] sticky top-0">
-          <nav className="flex-1 p-4 space-y-1.5">
-            {SIDEBAR_TABS.map((tab) => {
-              const Icon = tab.icon
-              const active = isActive(tab.href)
-              return (
-                <Link key={tab.href} href={tab.href}>
-                  <Button
-                    variant={active ? "default" : "ghost"}
-                    className={`w-full justify-start text-left font-medium transition-all duration-200 ${active
-                      ? "bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-lg"
-                      : "text-gray-700 hover:bg-orange-50 hover:text-orange-800"
-                      }`}
-                  >
-                    <Icon className="w-5 h-5 mr-3" />
-                    {tab.label}
-                  </Button>
-                </Link>
-              )
-            })}
+          <nav className="flex-1 p-4">
+            <SidebarNav entries={SIDEBAR} isActive={isActive} />
           </nav>
         </aside>
 
