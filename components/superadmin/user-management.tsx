@@ -5,9 +5,23 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Switch } from "@/components/ui/switch"
-import { Users, Plus, UserCheck, UserX, Loader2, Mail } from "lucide-react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Users, Plus, UserCheck, UserX, Loader2, Mail, Settings2 } from "lucide-react"
 import { Input } from "../ui/input/input"
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import { toast } from "sonner"
+import request from "@/config/request"
+
+type Permissions = {
+  sevaBooking?: boolean
+  shringar?: boolean
+  nakadDaan?: boolean
+  vastuDaan?: boolean
+  expense?: boolean
+  dashboard?: boolean
+}
 
 interface User {
   id: string
@@ -16,7 +30,8 @@ interface User {
   globalRole: string
   isActive: boolean
   createdAt: string
-  CodeNo?: string;
+  CodeNo?: string
+  permissions?: Permissions | null
   village?: {
     name: string
   }
@@ -24,6 +39,23 @@ interface User {
     name: string
   }
 }
+
+const MODULE_LABELS: { key: keyof Permissions; label: string }[] = [
+  { key: "sevaBooking", label: "सेवा बुकिंग" },
+  { key: "shringar", label: "श्रृंगार बुकिंग" },
+  { key: "nakadDaan", label: "नकद दान" },
+  { key: "vastuDaan", label: "वस्तु दान" },
+  { key: "expense", label: "खर्च प्रबंधन" },
+  { key: "dashboard", label: "डैशबोर्ड" },
+]
+
+const ROLE_OPTIONS = [
+  { value: "SUPER_ADMIN", label: "सुपर एडमिन" },
+  { value: "MANDIR_ADMIN", label: "मंदिर एडमिन" },
+  { value: "VILLAGE_MEMBER", label: "गांव सदस्य" },
+  { value: "CHOKHLA_MEMBER", label: "चोखरा एडमिन" },
+  { value: "MATRIMONIAL_USER", label: "मेट्रिमोनियल सदस्य" },
+]
 
 interface PaginationInfo {
   page: number;
@@ -73,6 +105,45 @@ const UserManagement: React.FC<UserManagementProps> = ({ users,
   onlyActive,
   setOnlyActive,
   totalPages }) => {
+
+  const [editUser, setEditUser] = useState<User | null>(null)
+  const [editPerms, setEditPerms] = useState<Permissions>({})
+  const [editRole, setEditRole] = useState("")
+  const [saving, setSaving] = useState(false)
+
+  const openPermissions = (user: User) => {
+    setEditUser(user)
+    setEditPerms(user.permissions || {})
+    setEditRole(user.globalRole)
+  }
+
+  const togglePerm = (key: keyof Permissions) => {
+    setEditPerms((p) => ({ ...p, [key]: !p[key] }))
+  }
+
+  const savePermissions = async () => {
+    if (!editUser) return
+    setSaving(true)
+    try {
+      const promises: Promise<any>[] = []
+      promises.push(request.put(`/auth/${editUser.id}/permissions`, { permissions: editPerms }))
+      if (editRole !== editUser.globalRole) {
+        promises.push(request.put(`/auth/${editUser.id}/role`, { globalRole: editRole }))
+      }
+      await Promise.all(promises)
+      toast.success("अनुमतियां अपडेट हो गईं")
+      // update local user data
+      const idx = users.findIndex((u) => u.id === editUser.id)
+      if (idx >= 0) {
+        users[idx] = { ...users[idx], permissions: editPerms, globalRole: editRole }
+      }
+      setEditUser(null)
+    } catch (err: any) {
+      toast.error(err.message || "अपडेट में त्रुटि")
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const getRoleBadge = (role: string) => {
     switch (role) {
@@ -357,6 +428,17 @@ const UserManagement: React.FC<UserManagementProps> = ({ users,
                               {user?.CodeNo ? user.CodeNo : <span className="text-gray-500">-</span>}
                             </span>
                           </div>
+                          <div className="pt-2 border-t">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openPermissions(user)}
+                              className="w-full border-purple-300 text-purple-700 hover:bg-purple-50"
+                            >
+                              <Settings2 className="w-4 h-4 mr-1" />
+                              अनुमतियां सेट करें
+                            </Button>
+                          </div>
                         </div>
                       </CardContent>
                     </Card>
@@ -392,6 +474,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ users,
 
 
                     <TableHead className="text-center">सक्रिय/निष्क्रिय</TableHead>
+                    <TableHead className="text-center">अनुमतियां</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -431,11 +514,22 @@ const UserManagement: React.FC<UserManagementProps> = ({ users,
                             className="data-[state=checked]:bg-green-600"
                           />
                         </TableCell>
+                        <TableCell className="text-center">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openPermissions(user)}
+                            className="border-purple-300 text-purple-700 hover:bg-purple-50"
+                          >
+                            <Settings2 className="w-4 h-4 mr-1" />
+                            अनुमतियां
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={8} className="text-center py-12">
+                      <TableCell colSpan={9} className="text-center py-12">
                         <Users className="w-16 h-16 text-gray-400 mx-auto mb-4" />
                         <h3 className="text-lg font-semibold text-gray-700 mb-2">कोई उपयोगकर्ता नहीं मिला</h3>
                         <p className="text-gray-600 mb-4">अभी तक कोई उपयोगकर्ता पंजीकृत नहीं है</p>
@@ -465,6 +559,62 @@ const UserManagement: React.FC<UserManagementProps> = ({ users,
 
 
 
+      {/* Permissions Dialog */}
+      <Dialog open={!!editUser} onOpenChange={(open) => !open && setEditUser(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-orange-700">
+              <Settings2 className="w-5 h-5 inline mr-2" />
+              {editUser?.fullName} — अनुमतियां
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            {/* Role Select */}
+            <div>
+              <label className="text-sm font-medium text-gray-700 mb-1 block">भूमिका</label>
+              <Select value={editRole} onValueChange={setEditRole}>
+                <SelectTrigger className="border-orange-300">
+                  <SelectValue placeholder="भूमिका चुनें" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ROLE_OPTIONS.map((r) => (
+                    <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Module Checkboxes */}
+            <div>
+              <label className="text-sm font-medium text-gray-700 mb-2 block">मॉड्यूल अनुमतियां</label>
+              <div className="space-y-3">
+                {MODULE_LABELS.map((m) => (
+                  <div key={m.key} className="flex items-center gap-3">
+                    <Checkbox
+                      id={`perm-${m.key}`}
+                      checked={!!editPerms[m.key]}
+                      onCheckedChange={() => togglePerm(m.key)}
+                      className="border-orange-400 data-[state=checked]:bg-orange-600 data-[state=checked]:border-orange-600"
+                    />
+                    <label htmlFor={`perm-${m.key}`} className="text-sm cursor-pointer">{m.label}</label>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Save Button */}
+            <Button
+              onClick={savePermissions}
+              disabled={saving}
+              className="w-full bg-orange-600 hover:bg-orange-700 text-white"
+            >
+              {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Settings2 className="w-4 h-4 mr-2" />}
+              {saving ? "सेव हो रहा है..." : "अनुमतियां सेव करें"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div >
   )
 }
