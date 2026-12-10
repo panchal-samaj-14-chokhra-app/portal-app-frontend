@@ -23,7 +23,7 @@ const PURPOSE_MAP: Record<string, string> = {
   bhog: "भोग/प्रसाद सेवा", anna_kshetra: "अन्न क्षेत्र", gau_seva: "गौ सेवा", other: "अन्य",
 }
 
-const PAYMENT_LABEL: Record<string, string> = { CASH: "नकद", UPI: "UPI", POS: "POS/कार्ड" }
+const PAYMENT_LABEL: Record<string, string> = { CASH: "नकद", UPI: "UPI", POS: "POS/कार्ड", CHEQUE: "चेक", DD: "डिमांड ड्राफ्ट" }
 
 const NOTE_DENOMS = [500, 200, 100, 50, 20, 10]
 const COIN_DENOMS = [20, 10, 5, 2, 1]

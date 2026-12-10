@@ -51,6 +51,8 @@ const PAYMENT_LABELS: Record<string, string> = {
   UPI: "UPI",
   POS_CARD: "कार्ड",
   POS: "POS/कार्ड",
+  CHEQUE: "चेक",
+  DD: "डिमांड ड्राफ्ट",
   OTHER: "अन्य",
 }
 

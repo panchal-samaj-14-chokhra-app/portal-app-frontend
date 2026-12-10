@@ -21,6 +21,8 @@ import {
   Sunset,
   ChevronLeft,
   ChevronRight,
+  FileText,
+  BookCheck,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -62,8 +64,12 @@ const PAYMENT_METHODS = [
   { key: "CASH", label: "नकद", icon: Banknote, color: "bg-green-100 border-green-500 text-green-800" },
   { key: "UPI", label: "UPI", icon: Smartphone, color: "bg-blue-100 border-blue-500 text-blue-800" },
   { key: "POS_CARD", label: "POS कार्ड", icon: CreditCard, color: "bg-purple-100 border-purple-500 text-purple-800" },
+  { key: "CHEQUE", label: "चेक", icon: BookCheck, color: "bg-teal-100 border-teal-500 text-teal-800" },
+  { key: "DD", label: "डिमांड ड्राफ्ट", icon: FileText, color: "bg-indigo-100 border-indigo-500 text-indigo-800" },
   { key: "OTHER", label: "अन्य", icon: MoreHorizontal, color: "bg-gray-200 border-gray-500 text-gray-800" },
 ] as const
+
+const SHRINGAR_INSTRUMENT_METHODS = ["CHEQUE", "DD"]
 
 export default function ShringarBooking() {
   const { data: info, isLoading } = useShringarAvailability()
@@ -79,6 +85,9 @@ export default function ShringarBooking() {
   const [paymentMethod, setPaymentMethod] = useState("")
   const [paymentStatus, setPaymentStatus] = useState("")
   const [transactionRef, setTransactionRef] = useState("")
+  const [bankName, setBankName] = useState("")
+  const [instrumentNumber, setInstrumentNumber] = useState("")
+  const [instrumentDate, setInstrumentDate] = useState("")
   const [confirmedBooking, setConfirmedBooking] = useState<ShringarCounterResponse | null>(null)
   const receiptRef = useRef<HTMLDivElement>(null)
 
@@ -128,9 +137,23 @@ export default function ShringarBooking() {
     setStep("PAYMENT")
   }
 
+  const isInstrument = SHRINGAR_INSTRUMENT_METHODS.includes(paymentMethod)
+
+  const buildRef = () => {
+    if (isInstrument) {
+      const type = paymentMethod === "DD" ? "DD" : "चेक"
+      return `${type} | बैंक: ${bankName.trim()} | नं: ${instrumentNumber.trim()} | दिनांक: ${instrumentDate}`
+    }
+    return transactionRef || undefined
+  }
+
   const handlePaymentSubmit = async () => {
     if (!paymentMethod) {
       toast.error("भुगतान का तरीका चुनें")
+      return
+    }
+    if (isInstrument && (!bankName.trim() || !instrumentNumber.trim() || !instrumentDate)) {
+      toast.error("बैंक का नाम, नंबर और दिनांक भरें")
       return
     }
     try {
@@ -142,7 +165,7 @@ export default function ShringarBooking() {
         email: email.trim() || undefined,
         paymentMethod,
         paymentStatus: paymentStatus || "PENDING",
-        transactionRef: transactionRef || undefined,
+        transactionRef: buildRef(),
       })
       setConfirmedBooking(booking)
       setStep("CONFIRMATION")
@@ -515,7 +538,7 @@ export default function ShringarBooking() {
 
             <div className="space-y-3">
               <Label className="text-base">भुगतान का तरीका</Label>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {PAYMENT_METHODS.map((pm) => {
                   const Icon = pm.icon
                   const selected = paymentMethod === pm.key
@@ -529,6 +552,11 @@ export default function ShringarBooking() {
                       onClick={() => {
                         setPaymentMethod(pm.key)
                         setPaymentStatus(pm.key === "CASH" ? "PAID" : "PENDING")
+                        if (!SHRINGAR_INSTRUMENT_METHODS.includes(pm.key)) {
+                          setBankName("")
+                          setInstrumentNumber("")
+                          setInstrumentDate("")
+                        }
                       }}
                     >
                       <Icon className="w-6 h-6" />
@@ -539,7 +567,7 @@ export default function ShringarBooking() {
               </div>
             </div>
 
-            {paymentMethod && paymentMethod !== "CASH" && (
+            {paymentMethod && paymentMethod !== "CASH" && !isInstrument && (
               <div className="space-y-2">
                 <Label>लेनदेन संदर्भ संख्या</Label>
                 <Input
@@ -548,6 +576,26 @@ export default function ShringarBooking() {
                   placeholder="संदर्भ संख्या दें"
                   className="min-h-[44px]"
                 />
+              </div>
+            )}
+
+            {isInstrument && (
+              <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <p className="text-sm font-semibold text-gray-700">
+                  {paymentMethod === "DD" ? "डिमांड ड्राफ्ट" : "चेक"} विवरण
+                </p>
+                <div className="space-y-2">
+                  <Label>बैंक का नाम <span className="text-destructive">*</span></Label>
+                  <Input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="जैसे: State Bank of India" className="min-h-[44px]" />
+                </div>
+                <div className="space-y-2">
+                  <Label>{paymentMethod === "DD" ? "DD" : "चेक"} नंबर <span className="text-destructive">*</span></Label>
+                  <Input value={instrumentNumber} onChange={(e) => setInstrumentNumber(e.target.value)} placeholder={paymentMethod === "DD" ? "DD नंबर दें" : "चेक नंबर दें"} className="min-h-[44px]" />
+                </div>
+                <div className="space-y-2">
+                  <Label>{paymentMethod === "DD" ? "DD" : "चेक"} दिनांक <span className="text-destructive">*</span></Label>
+                  <Input type="date" value={instrumentDate} onChange={(e) => setInstrumentDate(e.target.value)} className="min-h-[44px]" />
+                </div>
               </div>
             )}
 

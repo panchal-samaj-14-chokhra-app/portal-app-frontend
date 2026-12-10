@@ -9,6 +9,8 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  FileText,
+  BookCheck,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -37,12 +39,26 @@ const PAYMENT_METHODS = [
     selectedBg: "bg-purple-100 border-purple-500 text-purple-800",
   },
   {
+    key: "CHEQUE",
+    label: "चेक",
+    icon: BookCheck,
+    selectedBg: "bg-teal-100 border-teal-500 text-teal-800",
+  },
+  {
+    key: "DD",
+    label: "डिमांड ड्राफ्ट",
+    icon: FileText,
+    selectedBg: "bg-indigo-100 border-indigo-500 text-indigo-800",
+  },
+  {
     key: "OTHER",
     label: "अन्य",
     icon: MoreHorizontal,
     selectedBg: "bg-gray-200 border-gray-500 text-gray-800",
   },
 ] as const
+
+const INSTRUMENT_METHODS = ["CHEQUE", "DD"]
 
 const REF_PLACEHOLDERS: Record<string, string> = {
   UPI: "UPI संदर्भ संख्या दें",
@@ -70,20 +86,37 @@ export default function PaymentForm({
   const [method, setMethod] = useState("")
   const [status, setStatus] = useState("")
   const [transactionRef, setTransactionRef] = useState("")
+  const [bankName, setBankName] = useState("")
+  const [instrumentNumber, setInstrumentNumber] = useState("")
+  const [instrumentDate, setInstrumentDate] = useState("")
 
   const handleMethodSelect = (key: string) => {
     setMethod(key)
     setStatus(key === "CASH" ? "PAID" : "PENDING")
+    if (!INSTRUMENT_METHODS.includes(key)) {
+      setBankName("")
+      setInstrumentNumber("")
+      setInstrumentDate("")
+    }
   }
 
-  const needsRef = method && method !== "CASH"
+  const isInstrument = INSTRUMENT_METHODS.includes(method)
+  const needsRef = method && method !== "CASH" && !isInstrument
+
+  const buildTransactionRef = () => {
+    if (isInstrument) {
+      const type = method === "DD" ? "DD" : "चेक"
+      return `${type} | बैंक: ${bankName.trim()} | नं: ${instrumentNumber.trim()} | दिनांक: ${instrumentDate}`
+    }
+    return transactionRef
+  }
 
   const handleConfirm = () => {
     if (!method) return
     onSubmit({
       paymentMethod: method,
       paymentStatus: status || "PENDING",
-      transactionRef,
+      transactionRef: buildTransactionRef(),
     })
   }
 
@@ -105,7 +138,7 @@ export default function PaymentForm({
           {/* Payment Method */}
           <div className="space-y-3">
             <Label className="text-base">भुगतान का तरीका</Label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {PAYMENT_METHODS.map((pm) => {
                 const Icon = pm.icon
                 const selected = method === pm.key
@@ -128,7 +161,7 @@ export default function PaymentForm({
             </div>
           </div>
 
-          {/* Transaction Reference */}
+          {/* Transaction Reference (UPI / POS / OTHER) */}
           {needsRef && (
             <div className="space-y-2">
               <Label htmlFor="transactionRef">लेनदेन संदर्भ संख्या</Label>
@@ -139,6 +172,42 @@ export default function PaymentForm({
                 placeholder={REF_PLACEHOLDERS[method] || ""}
                 className="min-h-[44px]"
               />
+            </div>
+          )}
+
+          {/* Instrument Details (Cheque / DD) */}
+          {isInstrument && (
+            <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+              <p className="text-sm font-semibold text-gray-700">
+                {method === "DD" ? "डिमांड ड्राफ्ट" : "चेक"} विवरण
+              </p>
+              <div className="space-y-2">
+                <Label>बैंक का नाम <span className="text-destructive">*</span></Label>
+                <Input
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  placeholder="जैसे: State Bank of India"
+                  className="min-h-[44px]"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>{method === "DD" ? "DD" : "चेक"} नंबर <span className="text-destructive">*</span></Label>
+                <Input
+                  value={instrumentNumber}
+                  onChange={(e) => setInstrumentNumber(e.target.value)}
+                  placeholder={method === "DD" ? "DD नंबर दें" : "चेक नंबर दें"}
+                  className="min-h-[44px]"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>{method === "DD" ? "DD" : "चेक"} दिनांक <span className="text-destructive">*</span></Label>
+                <Input
+                  type="date"
+                  value={instrumentDate}
+                  onChange={(e) => setInstrumentDate(e.target.value)}
+                  className="min-h-[44px]"
+                />
+              </div>
             </div>
           )}
 
@@ -188,7 +257,7 @@ export default function PaymentForm({
             </Button>
             <Button
               type="button"
-              disabled={!method || isSubmitting}
+              disabled={!method || isSubmitting || (isInstrument && (!bankName.trim() || !instrumentNumber.trim() || !instrumentDate))}
               className="min-h-[48px] flex-1 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-semibold"
               onClick={handleConfirm}
             >

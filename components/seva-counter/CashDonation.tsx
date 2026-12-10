@@ -16,6 +16,8 @@ import {
   Coins,
   Smartphone,
   CreditCard,
+  FileText,
+  BookCheck,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -47,9 +49,13 @@ const PAYMENT_OPTIONS: { key: PaymentMethod; label: string; sublabel: string; ic
   { key: "CASH", label: "नकद", sublabel: "नोट एवं सिक्के गिनें", icon: Banknote, color: "border-orange-300 text-orange-700 hover:bg-orange-50", activeColor: "bg-orange-500 hover:bg-orange-600 text-white border-orange-500" },
   { key: "UPI", label: "UPI", sublabel: "GPay, PhonePe, Paytm आदि", icon: Smartphone, color: "border-purple-300 text-purple-700 hover:bg-purple-50", activeColor: "bg-purple-600 hover:bg-purple-700 text-white border-purple-600" },
   { key: "POS", label: "POS / कार्ड", sublabel: "कार्ड स्वाइप / POS मशीन", icon: CreditCard, color: "border-blue-300 text-blue-700 hover:bg-blue-50", activeColor: "bg-blue-600 hover:bg-blue-700 text-white border-blue-600" },
+  { key: "CHEQUE" as PaymentMethod, label: "चेक", sublabel: "बैंक चेक से दान", icon: BookCheck, color: "border-teal-300 text-teal-700 hover:bg-teal-50", activeColor: "bg-teal-600 hover:bg-teal-700 text-white border-teal-600" },
+  { key: "DD" as PaymentMethod, label: "डिमांड ड्राफ्ट", sublabel: "बैंक DD से दान", icon: FileText, color: "border-indigo-300 text-indigo-700 hover:bg-indigo-50", activeColor: "bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600" },
 ]
 
-const PAYMENT_LABEL: Record<string, string> = { CASH: "नकद", UPI: "UPI", POS: "POS/कार्ड" }
+const CASH_INSTRUMENT_METHODS = ["CHEQUE", "DD"]
+
+const PAYMENT_LABEL: Record<string, string> = { CASH: "नकद", UPI: "UPI", POS: "POS/कार्ड", CHEQUE: "चेक", DD: "डिमांड ड्राफ्ट" }
 
 const NOTE_DENOMS = [500, 200, 100, 50, 20, 10]
 const COIN_DENOMS = [20, 10, 5, 2, 1]
@@ -65,6 +71,9 @@ export default function CashDonation() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH")
   const [directAmount, setDirectAmount] = useState("")
   const [transactionRef, setTransactionRef] = useState("")
+  const [bankName, setBankName] = useState("")
+  const [instrumentNumber, setInstrumentNumber] = useState("")
+  const [instrumentDate, setInstrumentDate] = useState("")
   const [notes, setNotes] = useState<Record<number, number>>({})
   const [coins, setCoins] = useState<Record<number, number>>({})
   const [generalNote, setGeneralNote] = useState("")
@@ -79,6 +88,7 @@ export default function CashDonation() {
   const noteCount = NOTE_DENOMS.reduce((sum, d) => sum + (notes[d] || 0), 0)
   const coinCount = COIN_DENOMS.reduce((sum, d) => sum + (coins[d] || 0), 0)
 
+  const isInstrument = CASH_INSTRUMENT_METHODS.includes(paymentMethod)
   const grandTotal = paymentMethod === "CASH" ? cashTotal : (parseInt(directAmount, 10) || 0)
 
   const handleSubmit = async () => {
@@ -99,6 +109,10 @@ export default function CashDonation() {
           notes: Object.fromEntries(NOTE_DENOMS.filter((d) => notes[d]).map((d) => [String(d), notes[d]])),
           coins: Object.fromEntries(COIN_DENOMS.filter((d) => coins[d]).map((d) => [String(d), coins[d]])),
         }
+      } else if (isInstrument) {
+        payload.amount = parseInt(directAmount, 10)
+        const type = paymentMethod === "DD" ? "DD" : "चेक"
+        payload.transactionRef = `${type} | बैंक: ${bankName.trim()} | नं: ${instrumentNumber.trim()} | दिनांक: ${instrumentDate}`
       } else {
         payload.amount = parseInt(directAmount, 10)
         payload.transactionRef = transactionRef.trim()
@@ -123,6 +137,9 @@ export default function CashDonation() {
     setPaymentMethod("CASH")
     setDirectAmount("")
     setTransactionRef("")
+    setBankName("")
+    setInstrumentNumber("")
+    setInstrumentDate("")
     setNotes({})
     setCoins({})
     setGeneralNote("")
@@ -271,7 +288,14 @@ export default function CashDonation() {
               </Button>
               <Button
                 className="min-h-[48px] flex-1 bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold"
-                onClick={() => setStep(paymentMethod === "CASH" ? "COUNTING" : "AMOUNT")}
+                onClick={() => {
+                  if (!CASH_INSTRUMENT_METHODS.includes(paymentMethod)) {
+                    setBankName("")
+                    setInstrumentNumber("")
+                    setInstrumentDate("")
+                  }
+                  setStep(paymentMethod === "CASH" ? "COUNTING" : "AMOUNT")
+                }}
               >
                 आगे बढ़ें <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
@@ -393,15 +417,25 @@ export default function CashDonation() {
     )
   }
 
-  // ── Step 3b: Amount + Reference (for UPI / POS) ──
+  // ── Step 3b: Amount + Reference (for UPI / POS / Cheque / DD) ──
   if (step === "AMOUNT") {
     const isUPI = paymentMethod === "UPI"
-    const MethodIcon = isUPI ? Smartphone : CreditCard
+    const isCheque = paymentMethod === "CHEQUE"
+    const isDD = paymentMethod === "DD"
+    const isInstr = isCheque || isDD
+    const colorMap: Record<string, { border: string; title: string; summaryBg: string; summaryBorder: string; summaryText: string; btn: string }> = {
+      UPI: { border: "border-purple-200", title: "text-purple-700", summaryBg: "bg-purple-50", summaryBorder: "border-purple-300", summaryText: "text-purple-800", btn: "bg-gradient-to-r from-purple-500 to-purple-600" },
+      POS: { border: "border-blue-200", title: "text-blue-700", summaryBg: "bg-blue-50", summaryBorder: "border-blue-300", summaryText: "text-blue-800", btn: "bg-gradient-to-r from-blue-500 to-blue-600" },
+      CHEQUE: { border: "border-teal-200", title: "text-teal-700", summaryBg: "bg-teal-50", summaryBorder: "border-teal-300", summaryText: "text-teal-800", btn: "bg-gradient-to-r from-teal-500 to-teal-600" },
+      DD: { border: "border-indigo-200", title: "text-indigo-700", summaryBg: "bg-indigo-50", summaryBorder: "border-indigo-300", summaryText: "text-indigo-800", btn: "bg-gradient-to-r from-indigo-500 to-indigo-600" },
+    }
+    const c = colorMap[paymentMethod] || colorMap.POS
+    const MethodIcon = isUPI ? Smartphone : isInstr ? (isDD ? FileText : BookCheck) : CreditCard
     return (
       <div className="flex justify-center py-6 px-4">
-        <Card className={`w-full max-w-lg ${isUPI ? "border-purple-200" : "border-blue-200"}`}>
+        <Card className={`w-full max-w-lg ${c.border}`}>
           <CardHeader>
-            <CardTitle className={`text-xl flex items-center gap-2 ${isUPI ? "text-purple-700" : "text-blue-700"}`}>
+            <CardTitle className={`text-xl flex items-center gap-2 ${c.title}`}>
               <MethodIcon className="h-5 w-5" /> {PAYMENT_LABEL[paymentMethod]} से दान
             </CardTitle>
             <p className="text-sm text-muted-foreground">{donorName} — {PURPOSE_MAP[purpose] || customPurpose}</p>
@@ -423,22 +457,44 @@ export default function CashDonation() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label>
-                {isUPI ? "UPI Transaction ID / Reference No." : "POS Receipt No. / Transaction Ref."} <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                placeholder={isUPI ? "जैसे: 435267891234" : "जैसे: TXN-78901234"}
-                className="min-h-[44px]"
-                value={transactionRef}
-                onChange={(e) => setTransactionRef(e.target.value)}
-              />
-            </div>
+            {!isInstr && (
+              <div className="space-y-1.5">
+                <Label>
+                  {isUPI ? "UPI Transaction ID / Reference No." : "POS Receipt No. / Transaction Ref."} <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  placeholder={isUPI ? "जैसे: 435267891234" : "जैसे: TXN-78901234"}
+                  className="min-h-[44px]"
+                  value={transactionRef}
+                  onChange={(e) => setTransactionRef(e.target.value)}
+                />
+              </div>
+            )}
+
+            {isInstr && (
+              <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <p className="text-sm font-semibold text-gray-700">
+                  {isDD ? "डिमांड ड्राफ्ट" : "चेक"} विवरण
+                </p>
+                <div className="space-y-2">
+                  <Label>बैंक का नाम <span className="text-destructive">*</span></Label>
+                  <Input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="जैसे: State Bank of India" className="min-h-[44px]" />
+                </div>
+                <div className="space-y-2">
+                  <Label>{isDD ? "DD" : "चेक"} नंबर <span className="text-destructive">*</span></Label>
+                  <Input value={instrumentNumber} onChange={(e) => setInstrumentNumber(e.target.value)} placeholder={isDD ? "DD नंबर दें" : "चेक नंबर दें"} className="min-h-[44px]" />
+                </div>
+                <div className="space-y-2">
+                  <Label>{isDD ? "DD" : "चेक"} दिनांक <span className="text-destructive">*</span></Label>
+                  <Input type="date" value={instrumentDate} onChange={(e) => setInstrumentDate(e.target.value)} className="min-h-[44px]" />
+                </div>
+              </div>
+            )}
 
             {(parseInt(directAmount, 10) || 0) > 0 && (
-              <div className={`rounded-lg p-4 text-center border-2 ${isUPI ? "bg-purple-50 border-purple-300" : "bg-blue-50 border-blue-300"}`}>
-                <p className={`text-sm mb-1 ${isUPI ? "text-purple-700" : "text-blue-700"}`}>दान राशि ({PAYMENT_LABEL[paymentMethod]})</p>
-                <p className={`text-3xl font-bold ${isUPI ? "text-purple-800" : "text-blue-800"}`}>{formatCurrency(parseInt(directAmount, 10))}</p>
+              <div className={`rounded-lg p-4 text-center border-2 ${c.summaryBg} ${c.summaryBorder}`}>
+                <p className={`text-sm mb-1 ${c.title}`}>दान राशि ({PAYMENT_LABEL[paymentMethod]})</p>
+                <p className={`text-3xl font-bold ${c.summaryText}`}>{formatCurrency(parseInt(directAmount, 10))}</p>
               </div>
             )}
 
@@ -447,11 +503,12 @@ export default function CashDonation() {
                 <ArrowLeft className="w-4 h-4 mr-2" /> पीछे
               </Button>
               <Button
-                className={`min-h-[48px] flex-1 text-white font-semibold ${isUPI ? "bg-gradient-to-r from-purple-500 to-purple-600" : "bg-gradient-to-r from-blue-500 to-blue-600"}`}
+                className={`min-h-[48px] flex-1 text-white font-semibold ${c.btn}`}
                 onClick={() => {
                   const amt = parseInt(directAmount, 10) || 0
                   if (amt <= 0) return toast.error("दान राशि दर्ज करें")
-                  if (!transactionRef.trim()) return toast.error("ट्रांजेक्शन/रेफरेंस नंबर दें")
+                  if (!isInstr && !transactionRef.trim()) return toast.error("ट्रांजेक्शन/रेफरेंस नंबर दें")
+                  if (isInstr && (!bankName.trim() || !instrumentNumber.trim() || !instrumentDate)) return toast.error("बैंक का नाम, नंबर और दिनांक भरें")
                   setStep("VERIFY")
                 }}
               >
@@ -512,6 +569,13 @@ export default function CashDonation() {
                       <span>{formatCurrency(totalCoins)}</span>
                     </div>
                   )}
+                </>
+              ) : isInstrument ? (
+                <>
+                  <p className="font-semibold">{PAYMENT_LABEL[paymentMethod]} विवरण:</p>
+                  <p><span className="font-medium">बैंक:</span> {bankName}</p>
+                  <p><span className="font-medium">{paymentMethod === "DD" ? "DD" : "चेक"} नं:</span> {instrumentNumber}</p>
+                  <p><span className="font-medium">दिनांक:</span> {instrumentDate}</p>
                 </>
               ) : (
                 <>

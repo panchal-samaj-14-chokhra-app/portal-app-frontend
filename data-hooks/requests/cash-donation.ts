@@ -7,7 +7,7 @@ export type Denominations = {
   coins: Record<string, number>
 }
 
-export type PaymentMethod = "CASH" | "UPI" | "POS"
+export type PaymentMethod = "CASH" | "UPI" | "POS" | "CHEQUE" | "DD"
 
 export type CashDonation = {
   id: string
