@@ -76,11 +76,13 @@ const SOURCE_LABELS: Record<string, { label: string; className: string }> = {
 const PAYMENT_LABELS: Record<string, string> = {
   CASH: "नकद",
   UPI: "UPI",
-  POS_CARD: "कार्ड",
+  POS: "POS (कार्ड)",
+  POS_CARD: "POS (कार्ड)",
   CHEQUE: "चेक",
   DD: "डिमांड ड्राफ्ट",
   OTHER: "अन्य",
 }
+const fmtPayment = (m?: string | null) => (m ? PAYMENT_LABELS[m] || m : "—")
 
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString("hi-IN", {
@@ -177,7 +179,7 @@ function OrderDetailView({ order, onClose }: { order: EstoreOrder; onClose: () =
           {order.paymentMethod && (
             <div className="flex justify-between py-2">
               <span className="text-gray-500">भुगतान माध्यम</span>
-              <span className="font-semibold">{order.paymentMethod}</span>
+              <span className="font-semibold">{fmtPayment(order.paymentMethod)}</span>
             </div>
           )}
           <div className="flex justify-between py-2">
@@ -295,7 +297,7 @@ export default function EstoreOrderManagement() {
         "सेवाएँ": o.items?.map((it) => `${it.name} ×${it.quantity}`).join(", ") || "",
         "राशि (₹)": o.amount,
         "सेवा तिथि": o.serviceDate ? formatServiceDate(o.serviceDate) : "",
-        "भुगतान माध्यम": o.paymentMethod || "",
+        "भुगतान माध्यम": fmtPayment(o.paymentMethod),
         "स्टेटस": STATUS_CONFIG[o.status]?.label || o.status,
         "दिनांक": formatDate(o.createdAt),
         "भुगतान तिथि": o.paidAt ? formatDate(o.paidAt) : "",
@@ -477,7 +479,7 @@ export default function EstoreOrderManagement() {
                           </button>
                         </td>
                         <td className="px-3 py-2.5 font-semibold text-gray-900">{formatAmount(o.amount)}</td>
-                        <td className="px-3 py-2.5 text-gray-600">{o.paymentMethod ? (PAYMENT_LABELS[o.paymentMethod] || o.paymentMethod) : "—"}</td>
+                        <td className="px-3 py-2.5 text-gray-600">{fmtPayment(o.paymentMethod)}</td>
                         <td className="px-3 py-2.5">
                           <Badge variant="outline" className={st.className}>{st.label}</Badge>
                         </td>
@@ -561,7 +563,7 @@ export default function EstoreOrderManagement() {
                       </>}
                       {o.paymentMethod && <>
                         <div className="text-gray-500">माध्यम</div>
-                        <div className="text-right font-medium">{o.paymentMethod}</div>
+                        <div className="text-right font-medium">{fmtPayment(o.paymentMethod)}</div>
                       </>}
                       <div className="text-gray-500">दिनांक</div>
                       <div className="text-right font-medium text-xs">{formatDate(o.createdAt)}</div>

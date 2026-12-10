@@ -16,6 +16,12 @@ import * as XLSX from "xlsx"
 
 const API_URL = process.env.NEXT_PUBLIC_REQUEST_URL || process.env.NEXT_PUBLIC_API_URL
 
+const PAYMENT_LABELS: Record<string, string> = {
+  CASH: "नकद", UPI: "UPI", POS_CARD: "कार्ड", POS: "POS/कार्ड",
+  CHEQUE: "चेक", DD: "डिमांड ड्राफ्ट", OTHER: "अन्य",
+}
+const fmtPayment = (m: string | null) => m ? (PAYMENT_LABELS[m] || m) : "—"
+
 interface Donation {
   id: string
   orderId: string
@@ -120,7 +126,7 @@ function ReceiptView({ donation, onClose }: { donation: Donation; onClose: () =>
           {donation.paymentMethod && (
             <div className="flex justify-between py-2">
               <span className="text-gray-500">भुगतान माध्यम</span>
-              <span className="font-semibold">{donation.paymentMethod}</span>
+              <span className="font-semibold">{fmtPayment(donation.paymentMethod)}</span>
             </div>
           )}
           <div className="flex justify-between py-2">
@@ -212,7 +218,7 @@ export default function DonationManagement() {
         "ईमेल": d.customerEmail,
         "प्रकार": d.note || "सामान्य दान",
         "राशि (₹)": d.amount,
-        "भुगतान माध्यम": d.paymentMethod || "",
+        "भुगतान माध्यम": fmtPayment(d.paymentMethod),
         "स्टेटस": STATUS_CONFIG[d.status]?.label || d.status,
         "दिनांक": formatDate(d.createdAt),
         "भुगतान तिथि": d.paidAt ? formatDate(d.paidAt) : "",
@@ -283,7 +289,7 @@ export default function DonationManagement() {
           </div>
           <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #eee;">
             <span style="font-size:12px;color:#888;">भुगतान माध्यम</span>
-            <span style="font-size:13px;font-weight:600;color:#222;">${d.paymentMethod || "Online"}</span>
+            <span style="font-size:13px;font-weight:600;color:#222;">${fmtPayment(d.paymentMethod) || "Online"}</span>
           </div>
           <div style="display:flex;justify-content:space-between;padding:12px 0;">
             <span style="font-size:12px;color:#888;">Order ID</span>
@@ -464,7 +470,7 @@ export default function DonationManagement() {
                         </Badge>
                       </td>
                       <td className="px-3 py-2.5 font-semibold text-gray-900">{formatAmount(d.amount)}</td>
-                      <td className="px-3 py-2.5 text-gray-600">{d.paymentMethod || "—"}</td>
+                      <td className="px-3 py-2.5 text-gray-600">{fmtPayment(d.paymentMethod)}</td>
                       <td className="px-3 py-2.5">
                         <Badge variant="outline" className={st.className}>{st.label}</Badge>
                       </td>
@@ -528,7 +534,7 @@ export default function DonationManagement() {
                       </>}
                       {d.paymentMethod && <>
                         <div className="text-gray-500">माध्यम</div>
-                        <div className="text-right font-medium">{d.paymentMethod}</div>
+                        <div className="text-right font-medium">{fmtPayment(d.paymentMethod)}</div>
                       </>}
                       <div className="text-gray-500">दिनांक</div>
                       <div className="text-right font-medium text-xs">{formatDate(d.createdAt)}</div>

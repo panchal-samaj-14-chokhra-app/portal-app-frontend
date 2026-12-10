@@ -27,6 +27,17 @@ const PAYMENT_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
   DROPPED: { label: "भुगतान छोड़ा", cls: "bg-gray-100 text-gray-600" },
 }
 
+const PAYMENT_LABELS: Record<string, string> = {
+  CASH: "नक़द",
+  UPI: "UPI",
+  POS: "POS (कार्ड)",
+  POS_CARD: "POS (कार्ड)",
+  CHEQUE: "चेक",
+  DD: "डिमांड ड्राफ्ट",
+  OTHER: "अन्य",
+}
+const fmtPayment = (m?: string | null) => (m ? PAYMENT_LABELS[m] || m : "—")
+
 function receiptNo(orderId: string | null) {
   if (!orderId) return ""
   return orderId.replace("shringar_", "SHR-").split("_")[0] + orderId.slice(-6).toUpperCase()
@@ -125,7 +136,7 @@ export default function ShringarBookings() {
     const lines = [
       ["तिथि", "स्लॉट", "नाम", "मोबाइल", "ईमेल", "स्थिति", "भुगतान", "राशि", "भुगतान माध्यम", "रसीद", "स्रोत", "टिप्पणी", "अनुरोध की तिथि"].map(esc).join(","),
       ...rows.map((b) =>
-        [b.date, b.slot ? SLOT_LABELS[b.slot] || b.slot : "", b.name, b.phone, b.email, STATUS[b.status]?.label, b.paymentStatus ? PAYMENT_STATUS_LABELS[b.paymentStatus]?.label || b.paymentStatus : "", b.amount || "", b.paymentMethod || "", receiptNo(b.orderId), b.source === "website" ? "वेबसाइट" : "एडमिन", b.note, b.createdAt?.slice(0, 10)]
+        [b.date, b.slot ? SLOT_LABELS[b.slot] || b.slot : "", b.name, b.phone, b.email, STATUS[b.status]?.label, b.paymentStatus ? PAYMENT_STATUS_LABELS[b.paymentStatus]?.label || b.paymentStatus : "", b.amount || "", fmtPayment(b.paymentMethod), receiptNo(b.orderId), b.source === "website" ? "वेबसाइट" : "एडमिन", b.note, b.createdAt?.slice(0, 10)]
           .map(esc)
           .join(","),
       ),
@@ -585,7 +596,7 @@ function DialogForm({ state, today, maxDate, saving, onClose, onCreate, onUpdate
                   {PAYMENT_STATUS_LABELS[editing.paymentStatus]?.label || editing.paymentStatus}
                 </Badge>
                 {editing.amount && <><span className="text-gray-500">राशि:</span><span className="font-semibold">₹{Number(editing.amount).toLocaleString("en-IN")}</span></>}
-                {editing.paymentMethod && <><span className="text-gray-500">माध्यम:</span><span>{editing.paymentMethod}</span></>}
+                {editing.paymentMethod && <><span className="text-gray-500">माध्यम:</span><span>{fmtPayment(editing.paymentMethod)}</span></>}
                 {editing.orderId && <><span className="text-gray-500">रसीद:</span><span className="font-mono text-[11px]">{receiptNo(editing.orderId)}</span></>}
                 {editing.paidAt && <><span className="text-gray-500">भुगतान तिथि:</span><span>{new Date(editing.paidAt).toLocaleString("hi-IN")}</span></>}
               </div>
