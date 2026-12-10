@@ -40,6 +40,8 @@ export type Booking = {
   paymentStatus: string | null
   paymentMethod: string | null
   paidAt: string | null
+  staffId: string | null
+  staffName: string | null
   createdAt: string
 }
 

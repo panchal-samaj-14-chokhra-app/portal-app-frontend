@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { signOut } from "next-auth/react"
-import { Ban, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, CreditCard, Download, List, Loader2, Pencil, Search, Trash2 } from "lucide-react"
+import { Ban, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, CreditCard, Download, Eye, List, Loader2, Pencil, Search, Trash2, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -38,6 +38,12 @@ const PAYMENT_LABELS: Record<string, string> = {
 }
 const fmtPayment = (m?: string | null) => (m ? PAYMENT_LABELS[m] || m : "—")
 
+const SOURCE_LABELS: Record<string, string> = {
+  website: "वेबसाइट",
+  admin: "एडमिन",
+  counter: "सेवा काउंटर",
+}
+
 function receiptNo(orderId: string | null) {
   if (!orderId) return ""
   return orderId.replace("shringar_", "SHR-").split("_")[0] + orderId.slice(-6).toUpperCase()
@@ -48,8 +54,8 @@ const WEEKDAYS = ["रवि", "सोम", "मंगल", "बुध", "गु
 const MONTHS_AHEAD = 24 // 2 years
 
 const STATUS: Record<string, { label: string; badge: string; cell: string }> = {
-  pending: { label: "प्रतीक्षा में", badge: "bg-amber-100 text-amber-800", cell: "bg-amber-50 border-amber-300 text-amber-900" },
-  confirmed: { label: "पुष्ट", badge: "bg-green-100 text-green-700", cell: "bg-green-50 border-green-300 text-green-900" },
+  pending: { label: "प्रतीक्षा", badge: "bg-amber-100 text-amber-800", cell: "bg-amber-50 border-amber-300 text-amber-900" },
+  confirmed: { label: "सफल", badge: "bg-green-100 text-green-700", cell: "bg-green-50 border-green-300 text-green-900" },
   blocked: { label: "बंद", badge: "bg-gray-200 text-gray-700", cell: "bg-gray-100 border-gray-300 text-gray-600" },
   cancelled: { label: "रद्द", badge: "bg-red-100 text-red-700", cell: "" },
 }
@@ -72,6 +78,7 @@ type DialogState =
   | { mode: "add"; date: string }
   | { mode: "edit"; booking: Booking }
   | { mode: "block" }
+  | { mode: "receipt"; booking: Booking }
 
 const fieldClass = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
@@ -96,6 +103,11 @@ export default function ShringarBookings() {
   const [q, setQ] = useState("")
   const [statusFilter, setStatusFilter] = useState("active")
   const [scope, setScope] = useState<"upcoming" | "all">("upcoming")
+  const [paymentFilter, setPaymentFilter] = useState<"all" | "paid" | "unpaid">("all")
+  const [shringarDateFrom, setShringarDateFrom] = useState("")
+  const [shringarDateTo, setShringarDateTo] = useState("")
+  const [bookingDateFrom, setBookingDateFrom] = useState("")
+  const [bookingDateTo, setBookingDateTo] = useState("")
 
   const active = useMemo(() => bookings.filter((b) => b.status !== "cancelled"), [bookings])
   const byDate = useMemo(() => {
@@ -129,14 +141,39 @@ export default function ShringarBookings() {
       .filter((b) => (scope === "upcoming" ? b.date >= today : true))
       .filter((b) => (statusFilter === "active" ? b.status !== "cancelled" : statusFilter === "all" ? true : b.status === statusFilter))
       .filter((b) => !needle || `${b.name} ${b.phone || ""} ${b.email || ""}`.toLowerCase().includes(needle))
-  }, [bookings, q, statusFilter, scope, today])
+      .filter((b) => {
+        if (paymentFilter === "paid") return b.paymentStatus === "PAID"
+        if (paymentFilter === "unpaid") return b.paymentStatus !== "PAID" && b.status !== "blocked"
+        return true
+      })
+      .filter((b) => {
+        if (shringarDateFrom && b.date < shringarDateFrom) return false
+        if (shringarDateTo && b.date > shringarDateTo) return false
+        return true
+      })
+      .filter((b) => {
+        if (!bookingDateFrom && !bookingDateTo) return true
+        const created = b.createdAt?.slice(0, 10) || ""
+        if (bookingDateFrom && created < bookingDateFrom) return false
+        if (bookingDateTo && created > bookingDateTo) return false
+        return true
+      })
+  }, [bookings, q, statusFilter, scope, today, paymentFilter, shringarDateFrom, shringarDateTo, bookingDateFrom, bookingDateTo])
+
+  const hasDateFilters = shringarDateFrom || shringarDateTo || bookingDateFrom || bookingDateTo
+  const clearDateFilters = () => {
+    setShringarDateFrom("")
+    setShringarDateTo("")
+    setBookingDateFrom("")
+    setBookingDateTo("")
+  }
 
   const exportCsv = () => {
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
     const lines = [
-      ["तिथि", "स्लॉट", "नाम", "मोबाइल", "ईमेल", "स्थिति", "भुगतान", "राशि", "भुगतान माध्यम", "रसीद", "स्रोत", "टिप्पणी", "अनुरोध की तिथि"].map(esc).join(","),
+      ["तिथि", "स्लॉट", "नाम", "मोबाइल", "ईमेल", "स्थिति", "भुगतान", "राशि", "भुगतान माध्यम", "रसीद", "स्रोत", "काउंटर स्टाफ", "टिप्पणी", "बुकिंग तिथि"].map(esc).join(","),
       ...rows.map((b) =>
-        [b.date, b.slot ? SLOT_LABELS[b.slot] || b.slot : "", b.name, b.phone, b.email, STATUS[b.status]?.label, b.paymentStatus ? PAYMENT_STATUS_LABELS[b.paymentStatus]?.label || b.paymentStatus : "", b.amount || "", fmtPayment(b.paymentMethod), receiptNo(b.orderId), b.source === "website" ? "वेबसाइट" : "एडमिन", b.note, b.createdAt?.slice(0, 10)]
+        [b.date, b.slot ? SLOT_LABELS[b.slot] || b.slot : "", b.name, b.phone, b.email, STATUS[b.status]?.label, b.paymentStatus ? PAYMENT_STATUS_LABELS[b.paymentStatus]?.label || b.paymentStatus : "", b.amount || "", fmtPayment(b.paymentMethod), receiptNo(b.orderId), SOURCE_LABELS[b.source] || b.source, b.staffName || "", b.note, b.createdAt?.slice(0, 10)]
           .map(esc)
           .join(","),
       ),
@@ -150,7 +187,6 @@ export default function ShringarBookings() {
     URL.revokeObjectURL(url)
   }
 
-  // what the server did about e-mailing the person whose booking changed
   const mailNote = (res: any): string | undefined =>
     ({
       sent: "बुकिंग करने वाले को ईमेल से सूचित कर दिया गया।",
@@ -215,8 +251,8 @@ export default function ShringarBookings() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { k: "paid", n: counts.paid, t: "भुगतान सफल", color: "text-green-700" },
-          { k: "pending", n: counts.pending, t: "प्रतीक्षा में", color: "text-amber-700" },
-          { k: "confirmed", n: counts.confirmed, t: "पुष्ट", color: "text-blue-700" },
+          { k: "pending", n: counts.pending, t: "प्रतीक्षा", color: "text-amber-700" },
+          { k: "confirmed", n: counts.confirmed, t: "सफल", color: "text-blue-700" },
           { k: "blocked", n: counts.blocked, t: "बंद तिथियाँ", color: "text-gray-600" },
         ].map((c) => (
           <Card key={c.k} className="border-orange-200/60 bg-white/90">
@@ -335,6 +371,7 @@ export default function ShringarBookings() {
             </div>
           ) : (
             <div className="space-y-3">
+              {/* Search & main filters */}
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-gray-400" />
@@ -342,17 +379,45 @@ export default function ShringarBookings() {
                 </div>
                 <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="स्थिति">
                   <option value="active">सक्रिय (रद्द को छोड़कर)</option>
-                  <option value="pending">प्रतीक्षा में</option>
-                  <option value="confirmed">पुष्ट</option>
+                  <option value="pending">प्रतीक्षा</option>
+                  <option value="confirmed">सफल</option>
                   <option value="blocked">बंद</option>
                   <option value="cancelled">रद्द</option>
                   <option value="all">सभी</option>
+                </select>
+                <select value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value as any)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="भुगतान">
+                  <option value="all">सभी भुगतान</option>
+                  <option value="paid">भुगतान सफल</option>
+                  <option value="unpaid">भुगतान बाकी</option>
                 </select>
                 <select value={scope} onChange={(e) => setScope(e.target.value as "upcoming" | "all")} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="अवधि">
                   <option value="upcoming">आगामी तिथियाँ</option>
                   <option value="all">सभी तिथियाँ</option>
                 </select>
-                <Button type="button" variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
+              </div>
+
+              {/* Date filters */}
+              <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-gray-50/50 p-3 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                  <label className="mb-1 block text-xs font-medium text-gray-600">श्रृंगार तिथि (से — तक)</label>
+                  <div className="flex gap-2">
+                    <input type="date" value={shringarDateFrom} onChange={(e) => setShringarDateFrom(e.target.value)} className="h-9 flex-1 rounded-md border border-input bg-background px-2 text-sm" />
+                    <input type="date" value={shringarDateTo} onChange={(e) => setShringarDateTo(e.target.value)} className="h-9 flex-1 rounded-md border border-input bg-background px-2 text-sm" />
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <label className="mb-1 block text-xs font-medium text-gray-600">बुकिंग तिथि (से — तक)</label>
+                  <div className="flex gap-2">
+                    <input type="date" value={bookingDateFrom} onChange={(e) => setBookingDateFrom(e.target.value)} className="h-9 flex-1 rounded-md border border-input bg-background px-2 text-sm" />
+                    <input type="date" value={bookingDateTo} onChange={(e) => setBookingDateTo(e.target.value)} className="h-9 flex-1 rounded-md border border-input bg-background px-2 text-sm" />
+                  </div>
+                </div>
+                {hasDateFilters && (
+                  <Button size="sm" variant="ghost" onClick={clearDateFilters} className="h-9 text-xs text-red-600 hover:text-red-700">
+                    <X className="mr-1 h-3 w-3" />फ़िल्टर हटाएं
+                  </Button>
+                )}
+                <Button type="button" variant="outline" onClick={exportCsv} disabled={rows.length === 0} className="h-9">
                   <Download className="mr-1.5 h-4 w-4" />CSV ({rows.length})
                 </Button>
               </div>
@@ -361,10 +426,10 @@ export default function ShringarBookings() {
                 <p className="py-10 text-center text-gray-500">कोई बुकिंग नहीं मिली।</p>
               ) : (
                 <div className="overflow-x-auto rounded-md border">
-                  <table className="w-full min-w-[900px] text-sm">
+                  <table className="w-full min-w-[1000px] text-sm">
                     <thead className="bg-orange-50 text-left text-xs uppercase text-gray-600">
                       <tr>
-                        <th className="p-2.5">तिथि</th>
+                        <th className="p-2.5">श्रृंगार तिथि</th>
                         <th className="p-2.5">स्लॉट</th>
                         <th className="p-2.5">नाम</th>
                         <th className="p-2.5">मोबाइल</th>
@@ -372,6 +437,7 @@ export default function ShringarBookings() {
                         <th className="p-2.5">भुगतान</th>
                         <th className="p-2.5">राशि</th>
                         <th className="p-2.5">स्रोत</th>
+                        <th className="p-2.5">बुकिंग तिथि</th>
                         <th className="p-2.5 text-right">कार्य</th>
                       </tr>
                     </thead>
@@ -397,8 +463,17 @@ export default function ShringarBookings() {
                             )}
                           </td>
                           <td className="p-2.5 font-medium">{b.amount ? `₹${Number(b.amount).toLocaleString("en-IN")}` : b.status !== "blocked" && b.source === "website" ? <span className="text-gray-400">भुगतान नहीं</span> : "—"}</td>
-                          <td className="p-2.5 text-xs text-gray-500">{b.source === "website" ? "वेबसाइट" : "एडमिन"}</td>
+                          <td className="p-2.5">
+                            <span className="text-xs text-gray-500">{SOURCE_LABELS[b.source] || b.source}</span>
+                            {b.source === "counter" && b.staffName && (
+                              <span className="mt-0.5 block text-[11px] text-orange-600">{b.staffName}</span>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap p-2.5 text-xs text-gray-500">{b.createdAt?.slice(0, 10) ? prettyDate(b.createdAt.slice(0, 10)) : "—"}</td>
                           <td className="whitespace-nowrap p-2.5 text-right">
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-blue-600" onClick={() => setDlg({ mode: "receipt", booking: b })} aria-label="रसीद देखें" title="रसीद देखें">
+                              <Eye className="h-4 w-4" />
+                            </Button>
                             {b.status === "pending" && !b.paymentStatus && (
                               <Button size="sm" variant="outline" className="mr-1 h-7 border-green-300 px-2 text-green-700" onClick={() => quickStatus(b, "confirmed")}>
                                 पुष्टि
@@ -420,7 +495,7 @@ export default function ShringarBookings() {
         </CardContent>
       </Card>
 
-      {/* Date detail dialog when 2 bookings on same date */}
+      {/* Date detail dialog when 2+ bookings on same date */}
       <Dialog open={!!detailDate} onOpenChange={(o) => !o && setDetailDate("")}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -437,9 +512,14 @@ export default function ShringarBookings() {
                     {ps && <Badge className={`mt-1 border-transparent ${ps.cls}`}>{ps.label}</Badge>}
                     {b.amount && <span className="ml-2 text-xs font-semibold text-green-700">₹{Number(b.amount).toLocaleString("en-IN")}</span>}
                   </div>
-                  <Button size="sm" variant="ghost" onClick={() => { setDetailDate(""); setDlg({ mode: "edit", booking: b }) }}>
-                    <Pencil className="h-4 w-4" />
-                  </Button>
+                  <div className="flex gap-1">
+                    <Button size="sm" variant="ghost" onClick={() => { setDetailDate(""); setDlg({ mode: "receipt", booking: b }) }} title="रसीद देखें">
+                      <Eye className="h-4 w-4 text-blue-600" />
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => { setDetailDate(""); setDlg({ mode: "edit", booking: b }) }}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               )
             })}
@@ -450,61 +530,257 @@ export default function ShringarBookings() {
         </DialogContent>
       </Dialog>
 
-      <BookingDialog
-        state={dlg}
-        today={today}
-        maxDate={maxDate}
-        onClose={() => setDlg({ mode: "closed" })}
-        saving={createM.isPending || updateM.isPending || deleteM.isPending || blockM.isPending}
-        onCreate={(p) =>
-          createM.mutate(p, {
-            onSuccess: (res: any) => {
-              toast({ title: "सहेजा गया", description: mailNote(res), variant: res?.notification === "failed" ? "destructive" : "success" })
-              setDlg({ mode: "closed" })
-            },
-            onError: (e: any) => toast({ title: "त्रुटि", description: e?.message, variant: "destructive" }),
-          })
-        }
-        onUpdate={(id, p) =>
-          updateM.mutate(
-            { id, payload: p },
-            {
+      {/* Receipt View Dialog */}
+      {dlg.mode === "receipt" && (
+        <ReceiptDialog booking={dlg.booking} onClose={() => setDlg({ mode: "closed" })} />
+      )}
+
+      {dlg.mode !== "receipt" && (
+        <BookingDialog
+          state={dlg}
+          today={today}
+          maxDate={maxDate}
+          onClose={() => setDlg({ mode: "closed" })}
+          saving={createM.isPending || updateM.isPending || deleteM.isPending || blockM.isPending}
+          onCreate={(p) =>
+            createM.mutate(p, {
               onSuccess: (res: any) => {
                 toast({ title: "सहेजा गया", description: mailNote(res), variant: res?.notification === "failed" ? "destructive" : "success" })
                 setDlg({ mode: "closed" })
               },
               onError: (e: any) => toast({ title: "त्रुटि", description: e?.message, variant: "destructive" }),
-            },
-          )
-        }
-        onDelete={(id) =>
-          deleteM.mutate(id, {
-            onSuccess: () => {
-              toast({ title: "हटा दिया गया", variant: "success" })
-              setDlg({ mode: "closed" })
-            },
-            onError: (e: any) => toast({ title: "त्रुटि", description: e?.message, variant: "destructive" }),
-          })
-        }
-        onBlock={(dates, note) =>
-          blockM.mutate(
-            { dates, note },
-            {
-              onSuccess: (r) => {
-                const { created, skipped } = r.data
-                toast({
-                  title: `${created.length} तिथियाँ बंद की गईं`,
-                  description: skipped.length ? `${skipped.length} तिथियाँ छोड़ी गईं (पहले से बुक/बंद या सीमा से बाहर)` : undefined,
-                  variant: "success",
-                })
+            })
+          }
+          onUpdate={(id, p) =>
+            updateM.mutate(
+              { id, payload: p },
+              {
+                onSuccess: (res: any) => {
+                  toast({ title: "सहेजा गया", description: mailNote(res), variant: res?.notification === "failed" ? "destructive" : "success" })
+                  setDlg({ mode: "closed" })
+                },
+                onError: (e: any) => toast({ title: "त्रुटि", description: e?.message, variant: "destructive" }),
+              },
+            )
+          }
+          onDelete={(id) =>
+            deleteM.mutate(id, {
+              onSuccess: () => {
+                toast({ title: "हटा दिया गया", variant: "success" })
                 setDlg({ mode: "closed" })
               },
               onError: (e: any) => toast({ title: "त्रुटि", description: e?.message, variant: "destructive" }),
-            },
-          )
-        }
-      />
+            })
+          }
+          onBlock={(dates, note) =>
+            blockM.mutate(
+              { dates, note },
+              {
+                onSuccess: (r) => {
+                  const { created, skipped } = r.data
+                  toast({
+                    title: `${created.length} तिथियाँ बंद की गईं`,
+                    description: skipped.length ? `${skipped.length} तिथियाँ छोड़ी गईं (पहले से बुक/बंद या सीमा से बाहर)` : undefined,
+                    variant: "success",
+                  })
+                  setDlg({ mode: "closed" })
+                },
+                onError: (e: any) => toast({ title: "त्रुटि", description: e?.message, variant: "destructive" }),
+              },
+            )
+          }
+        />
+      )}
     </div>
+  )
+}
+
+function ReceiptDialog({ booking: b, onClose }: { booking: Booking; onClose: () => void }) {
+  const ps = b.paymentStatus ? PAYMENT_STATUS_LABELS[b.paymentStatus] : null
+
+  const handlePrint = () => {
+    const printWindow = window.open("", "_blank", "width=420,height=600")
+    if (!printWindow) return
+    printWindow.document.write(`<!DOCTYPE html><html><head><title>रसीद — ${b.name}</title>
+      <style>
+        body { font-family: sans-serif; margin: 20px; font-size: 14px; color: #333; }
+        .header { text-align: center; margin-bottom: 16px; }
+        .header h2 { margin: 4px 0; font-size: 20px; }
+        .header p { margin: 2px 0; color: #666; font-size: 12px; }
+        .divider { border-top: 1px dashed #999; margin: 12px 0; }
+        .row { display: flex; justify-content: space-between; padding: 4px 0; }
+        .label { color: #666; font-weight: 500; }
+        .value { font-weight: 600; text-align: right; }
+        .amount { font-size: 22px; color: #c2410c; text-align: center; padding: 12px; background: #fff7ed; border-radius: 8px; margin: 12px 0; }
+        .status-paid { color: #15803d; } .status-pending { color: #b45309; } .status-failed { color: #dc2626; }
+        .footer { text-align: center; font-size: 11px; color: #999; margin-top: 16px; }
+        .signatures { display: flex; justify-content: space-between; margin-top: 40px; padding-top: 8px; }
+        .sig { text-align: center; border-top: 1px solid #ccc; padding-top: 4px; font-size: 11px; min-width: 100px; }
+        @media print { body { margin: 10px; } }
+      </style>
+    </head><body>
+      <div class="header">
+        <p style="color:#c2410c;">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
+        <h2>श्री त्रिपुरासुन्दरी मंदिर</h2>
+        <p>व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
+        <div class="divider"></div>
+        <p style="font-weight:600;color:#c2410c;">श्रृंगार बुकिंग रसीद</p>
+      </div>
+      <div class="row"><span class="label">श्रृंगार तिथि:</span><span class="value">${prettyDate(b.date)}</span></div>
+      <div class="row"><span class="label">स्लॉट:</span><span class="value">${b.slot ? SLOT_LABELS[b.slot] || b.slot : "—"}</span></div>
+      <div class="row"><span class="label">भक्त का नाम:</span><span class="value">${b.name}</span></div>
+      <div class="row"><span class="label">मोबाइल:</span><span class="value">${b.phone || "—"}</span></div>
+      ${b.email ? `<div class="row"><span class="label">ईमेल:</span><span class="value">${b.email}</span></div>` : ""}
+      <div class="divider"></div>
+      ${b.amount ? `<div class="amount">₹${Number(b.amount).toLocaleString("en-IN")}</div>` : ""}
+      <div class="row"><span class="label">स्थिति:</span><span class="value">${STATUS[b.status]?.label || b.status}</span></div>
+      ${b.paymentStatus ? `<div class="row"><span class="label">भुगतान:</span><span class="value ${b.paymentStatus === "PAID" ? "status-paid" : b.paymentStatus === "PENDING" ? "status-pending" : "status-failed"}">${PAYMENT_STATUS_LABELS[b.paymentStatus]?.label || b.paymentStatus}</span></div>` : ""}
+      ${b.paymentMethod ? `<div class="row"><span class="label">माध्यम:</span><span class="value">${PAYMENT_LABELS[b.paymentMethod] || b.paymentMethod}</span></div>` : ""}
+      ${b.orderId ? `<div class="row"><span class="label">रसीद नं:</span><span class="value">${receiptNo(b.orderId)}</span></div>` : ""}
+      ${b.paidAt ? `<div class="row"><span class="label">भुगतान तिथि:</span><span class="value">${new Date(b.paidAt).toLocaleString("hi-IN")}</span></div>` : ""}
+      <div class="divider"></div>
+      <div class="row"><span class="label">स्रोत:</span><span class="value">${SOURCE_LABELS[b.source] || b.source}</span></div>
+      ${b.source === "counter" && b.staffName ? `<div class="row"><span class="label">काउंटर स्टाफ:</span><span class="value">${b.staffName}${b.staffId ? ` (${b.staffId.slice(-6)})` : ""}</span></div>` : ""}
+      <div class="row"><span class="label">बुकिंग तिथि:</span><span class="value">${b.createdAt ? new Date(b.createdAt).toLocaleString("hi-IN") : "—"}</span></div>
+      ${b.note ? `<div class="row"><span class="label">टिप्पणी:</span><span class="value">${b.note}</span></div>` : ""}
+      <div class="signatures">
+        <div class="sig">बनाया</div>
+        <div class="sig">सत्यापनकर्ता</div>
+        <div class="sig">स्वीकृतकर्ता</div>
+      </div>
+      <div class="footer">
+        <p>यह कंप्यूटर जनित रसीद है</p>
+      </div>
+    </body></html>`)
+    printWindow.document.close()
+    printWindow.focus()
+    setTimeout(() => printWindow.print(), 300)
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="text-orange-700">बुकिंग रसीद</DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {/* Header */}
+          <div className="rounded-lg border border-orange-200 bg-orange-50/50 p-4 text-center">
+            <p className="text-xs text-orange-600">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
+            <p className="text-lg font-bold">श्री त्रिपुरासुन्दरी मंदिर</p>
+            <p className="text-xs text-gray-500">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
+          </div>
+
+          {/* Amount */}
+          {b.amount && (
+            <div className="rounded-lg bg-orange-100 p-4 text-center">
+              <p className="text-3xl font-bold text-orange-700">₹{Number(b.amount).toLocaleString("en-IN")}</p>
+            </div>
+          )}
+
+          {/* Details grid */}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
+            <div>
+              <p className="text-xs text-gray-500">श्रृंगार तिथि</p>
+              <p className="font-semibold">{prettyDate(b.date)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500">स्लॉट</p>
+              <p className="font-semibold">{b.slot ? SLOT_LABELS[b.slot] || b.slot : "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500">भक्त का नाम</p>
+              <p className="font-semibold">{b.name}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500">मोबाइल</p>
+              <p className="font-semibold">{b.phone || "—"}</p>
+            </div>
+            {b.email && (
+              <div className="col-span-2">
+                <p className="text-xs text-gray-500">ईमेल</p>
+                <p className="font-semibold">{b.email}</p>
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-dashed" />
+
+          {/* Status & Payment */}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
+            <div>
+              <p className="text-xs text-gray-500">स्थिति</p>
+              <Badge className={`mt-0.5 border-transparent ${STATUS[b.status]?.badge}`}>{STATUS[b.status]?.label || b.status}</Badge>
+            </div>
+            {ps && (
+              <div>
+                <p className="text-xs text-gray-500">भुगतान स्थिति</p>
+                <Badge className={`mt-0.5 border-transparent ${ps.cls}`}>{ps.label}</Badge>
+              </div>
+            )}
+            {b.paymentMethod && (
+              <div>
+                <p className="text-xs text-gray-500">भुगतान माध्यम</p>
+                <p className="font-semibold">{fmtPayment(b.paymentMethod)}</p>
+              </div>
+            )}
+            {b.orderId && (
+              <div>
+                <p className="text-xs text-gray-500">रसीद नं</p>
+                <p className="font-mono text-xs font-semibold">{receiptNo(b.orderId)}</p>
+              </div>
+            )}
+            {b.paidAt && (
+              <div>
+                <p className="text-xs text-gray-500">भुगतान तिथि</p>
+                <p className="font-semibold">{new Date(b.paidAt).toLocaleString("hi-IN")}</p>
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-dashed" />
+
+          {/* Source & Staff */}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
+            <div>
+              <p className="text-xs text-gray-500">स्रोत</p>
+              <p className="font-semibold">{SOURCE_LABELS[b.source] || b.source}</p>
+            </div>
+            {b.source === "counter" && b.staffName && (
+              <div>
+                <p className="text-xs text-gray-500">काउंटर स्टाफ</p>
+                <p className="font-semibold">{b.staffName}</p>
+                {b.staffId && <p className="text-[11px] text-gray-400">ID: {b.staffId.slice(-8)}</p>}
+              </div>
+            )}
+            <div>
+              <p className="text-xs text-gray-500">बुकिंग तिथि</p>
+              <p className="font-semibold">{b.createdAt ? new Date(b.createdAt).toLocaleString("hi-IN") : "—"}</p>
+            </div>
+          </div>
+
+          {b.note && (
+            <>
+              <div className="border-t border-dashed" />
+              <div className="text-sm">
+                <p className="text-xs text-gray-500">टिप्पणी</p>
+                <p className="mt-0.5">{b.note}</p>
+              </div>
+            </>
+          )}
+        </div>
+
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={handlePrint}>
+            प्रिंट करें
+          </Button>
+          <Button onClick={onClose} className="bg-orange-600 hover:bg-orange-700">
+            बंद करें
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -529,8 +805,7 @@ function BookingDialog({
   onDelete: (id: string) => void
   onBlock: (dates: string[], note: string) => void
 }) {
-  const open = state.mode !== "closed"
-  // key remounts the form whenever a different booking/date is opened, so fields always start fresh
+  const open = state.mode !== "closed" && state.mode !== "receipt"
   const key = state.mode === "edit" ? state.booking.id : state.mode === "add" ? `add-${state.date}` : state.mode
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !saving && onClose()}>
@@ -582,7 +857,7 @@ function DialogForm({ state, today, maxDate, saving, onClose, onCreate, onUpdate
       {editing && (
         <div className="space-y-2">
           <p className="text-xs text-gray-500">
-            {editing.source === "website" ? "वेबसाइट से प्राप्त अनुरोध" : "एडमिन द्वारा जोड़ा गया"} · {new Date(editing.createdAt).toLocaleString("hi-IN")}
+            {SOURCE_LABELS[editing.source] || editing.source}{editing.source === "counter" && editing.staffName ? ` (${editing.staffName})` : ""} · {new Date(editing.createdAt).toLocaleString("hi-IN")}
             {editing.slot && <> · <span className="font-medium">{SLOT_LABELS[editing.slot] || editing.slot}</span></>}
           </p>
           {editing.paymentStatus && (
@@ -638,8 +913,8 @@ function DialogForm({ state, today, maxDate, saving, onClose, onCreate, onUpdate
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">स्थिति</label>
               <select value={status} onChange={(e) => setStatus(e.target.value)} className={fieldClass}>
-                <option value="pending">प्रतीक्षा में</option>
-                <option value="confirmed">पुष्ट</option>
+                <option value="pending">प्रतीक्षा</option>
+                <option value="confirmed">सफल</option>
                 <option value="blocked">बंद (उपलब्ध नहीं)</option>
                 {editing && <option value="cancelled">रद्द (स्लॉट खाली होगा)</option>}
               </select>
