@@ -11,6 +11,7 @@ import {
   History,
   LayoutDashboard,
   UserCircle,
+  Wallet,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -33,6 +34,11 @@ const NAV_LINKS = [
     href: "/seva-counter/dashboard",
     label: "डैशबोर्ड",
     icon: LayoutDashboard,
+  },
+  {
+    href: "/seva-counter/expense",
+    label: "खर्च प्रबंधन",
+    icon: Wallet,
   },
 ]
 
