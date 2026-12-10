@@ -27,7 +27,7 @@ const SIDEBAR: SidebarEntry[] = [
   { href: "/mandir-admin/mandir", label: "मंदिर प्रबंधन", icon: Landmark },
   { href: "/mandir-admin/duty-register", label: "ड्यूटी रजिस्टर", icon: ClipboardList },
   {
-    group: "Mandir ERP",
+    group: "ई-स्टोर व दान",
     icon: Building2,
     items: [
       { href: "/mandir-admin/nakad-daan", label: "नकद दान", icon: Banknote },
