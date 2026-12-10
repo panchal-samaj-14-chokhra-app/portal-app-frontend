@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   Clock,
   FileText,
-  BookCheck,
+  Landmark,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -41,13 +41,13 @@ const PAYMENT_METHODS = [
   {
     key: "CHEQUE",
     label: "चेक",
-    icon: BookCheck,
+    icon: FileText,
     selectedBg: "bg-teal-100 border-teal-500 text-teal-800",
   },
   {
     key: "DD",
     label: "डिमांड ड्राफ्ट",
-    icon: FileText,
+    icon: Landmark,
     selectedBg: "bg-indigo-100 border-indigo-500 text-indigo-800",
   },
   {

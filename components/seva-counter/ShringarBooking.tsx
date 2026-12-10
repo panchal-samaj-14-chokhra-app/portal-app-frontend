@@ -22,7 +22,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
-  BookCheck,
+  Landmark,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -64,8 +64,8 @@ const PAYMENT_METHODS = [
   { key: "CASH", label: "नकद", icon: Banknote, color: "bg-green-100 border-green-500 text-green-800" },
   { key: "UPI", label: "UPI", icon: Smartphone, color: "bg-blue-100 border-blue-500 text-blue-800" },
   { key: "POS_CARD", label: "POS कार्ड", icon: CreditCard, color: "bg-purple-100 border-purple-500 text-purple-800" },
-  { key: "CHEQUE", label: "चेक", icon: BookCheck, color: "bg-teal-100 border-teal-500 text-teal-800" },
-  { key: "DD", label: "डिमांड ड्राफ्ट", icon: FileText, color: "bg-indigo-100 border-indigo-500 text-indigo-800" },
+  { key: "CHEQUE", label: "चेक", icon: FileText, color: "bg-teal-100 border-teal-500 text-teal-800" },
+  { key: "DD", label: "डिमांड ड्राफ्ट", icon: Landmark, color: "bg-indigo-100 border-indigo-500 text-indigo-800" },
   { key: "OTHER", label: "अन्य", icon: MoreHorizontal, color: "bg-gray-200 border-gray-500 text-gray-800" },
 ] as const
 

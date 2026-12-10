@@ -17,7 +17,7 @@ import {
   Smartphone,
   CreditCard,
   FileText,
-  BookCheck,
+  Landmark,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -49,8 +49,8 @@ const PAYMENT_OPTIONS: { key: PaymentMethod; label: string; sublabel: string; ic
   { key: "CASH", label: "नकद", sublabel: "नोट एवं सिक्के गिनें", icon: Banknote, color: "border-orange-300 text-orange-700 hover:bg-orange-50", activeColor: "bg-orange-500 hover:bg-orange-600 text-white border-orange-500" },
   { key: "UPI", label: "UPI", sublabel: "GPay, PhonePe, Paytm आदि", icon: Smartphone, color: "border-purple-300 text-purple-700 hover:bg-purple-50", activeColor: "bg-purple-600 hover:bg-purple-700 text-white border-purple-600" },
   { key: "POS", label: "POS / कार्ड", sublabel: "कार्ड स्वाइप / POS मशीन", icon: CreditCard, color: "border-blue-300 text-blue-700 hover:bg-blue-50", activeColor: "bg-blue-600 hover:bg-blue-700 text-white border-blue-600" },
-  { key: "CHEQUE" as PaymentMethod, label: "चेक", sublabel: "बैंक चेक से दान", icon: BookCheck, color: "border-teal-300 text-teal-700 hover:bg-teal-50", activeColor: "bg-teal-600 hover:bg-teal-700 text-white border-teal-600" },
-  { key: "DD" as PaymentMethod, label: "डिमांड ड्राफ्ट", sublabel: "बैंक DD से दान", icon: FileText, color: "border-indigo-300 text-indigo-700 hover:bg-indigo-50", activeColor: "bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600" },
+  { key: "CHEQUE" as PaymentMethod, label: "चेक", sublabel: "बैंक चेक से दान", icon: FileText, color: "border-teal-300 text-teal-700 hover:bg-teal-50", activeColor: "bg-teal-600 hover:bg-teal-700 text-white border-teal-600" },
+  { key: "DD" as PaymentMethod, label: "डिमांड ड्राफ्ट", sublabel: "बैंक DD से दान", icon: Landmark, color: "border-indigo-300 text-indigo-700 hover:bg-indigo-50", activeColor: "bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600" },
 ]
 
 const CASH_INSTRUMENT_METHODS = ["CHEQUE", "DD"]
@@ -430,7 +430,7 @@ export default function CashDonation() {
       DD: { border: "border-indigo-200", title: "text-indigo-700", summaryBg: "bg-indigo-50", summaryBorder: "border-indigo-300", summaryText: "text-indigo-800", btn: "bg-gradient-to-r from-indigo-500 to-indigo-600" },
     }
     const c = colorMap[paymentMethod] || colorMap.POS
-    const MethodIcon = isUPI ? Smartphone : isInstr ? (isDD ? FileText : BookCheck) : CreditCard
+    const MethodIcon = isUPI ? Smartphone : isInstr ? (isDD ? Landmark : FileText) : CreditCard
     return (
       <div className="flex justify-center py-6 px-4">
         <Card className={`w-full max-w-lg ${c.border}`}>
