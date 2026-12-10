@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
+import { classifyErrorTitle } from "./ApiErrorCard"
 import {
   User,
   Lock,
@@ -138,8 +139,8 @@ function ProfileTab() {
       })
       toast.success("प्रोफ़ाइल अपडेट हो गई")
       setEditing(false)
-    } catch (err: any) {
-      toast.error(err.message || "अपडेट में त्रुटि")
+    } catch (err: unknown) {
+      toast.error(classifyErrorTitle(err), { description: (err as any)?.message || "अपडेट में त्रुटि" })
     }
   }
 
@@ -274,8 +275,8 @@ function PasswordTab() {
       setCurrentPw("")
       setNewPw("")
       setConfirmPw("")
-    } catch (err: any) {
-      toast.error(err.message || "पासवर्ड बदलने में त्रुटि")
+    } catch (err: unknown) {
+      toast.error(classifyErrorTitle(err), { description: (err as any)?.message || "पासवर्ड बदलने में त्रुटि" })
     }
   }
 

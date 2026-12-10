@@ -3,6 +3,7 @@
 import { useState, useRef } from "react"
 import { format } from "date-fns"
 import { toast } from "sonner"
+import { classifyErrorTitle } from "./ApiErrorCard"
 import { useSession } from "next-auth/react"
 import {
   ArrowLeft,
@@ -122,8 +123,8 @@ export default function CashDonation() {
       setConfirmedDonation(donation)
       setStep("RECEIPT")
       toast.success("दान सफलतापूर्वक दर्ज!")
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err.message || "दान दर्ज करने में त्रुटि")
+    } catch (err: unknown) {
+      toast.error(classifyErrorTitle(err), { description: (err as any)?.message || "दान दर्ज करने में त्रुटि" })
     }
   }
 

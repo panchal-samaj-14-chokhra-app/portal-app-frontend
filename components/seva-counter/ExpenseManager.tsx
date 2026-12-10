@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { format } from "date-fns"
 import { toast } from "sonner"
+import { classifyErrorTitle } from "./ApiErrorCard"
 import { useSession } from "next-auth/react"
 import {
   ArrowLeft,
@@ -338,8 +339,8 @@ function AddExpenseView({
       })
       toast.success(`खर्च दर्ज हो गया — ${expense.voucherNumber}`)
       onCreated(expense)
-    } catch (err: any) {
-      toast.error(err.message || "खर्च दर्ज करने में त्रुटि")
+    } catch (err: unknown) {
+      toast.error(classifyErrorTitle(err), { description: (err as any)?.message || "खर्च दर्ज करने में त्रुटि" })
     }
   }
 
@@ -623,8 +624,8 @@ function ExpenseHistoryView({
     try {
       await statusMutation.mutateAsync({ id, status })
       toast.success(status === "APPROVED" ? "खर्च स्वीकृत" : status === "REJECTED" ? "खर्च अस्वीकृत" : "स्थिति बदली")
-    } catch (err: any) {
-      toast.error(err.message || "स्थिति बदलने में त्रुटि")
+    } catch (err: unknown) {
+      toast.error(classifyErrorTitle(err), { description: (err as any)?.message || "स्थिति बदलने में त्रुटि" })
     }
   }
 

@@ -1,6 +1,7 @@
 "use client"
 import { useReducer, useEffect, useCallback } from "react"
 import { toast } from "sonner"
+import { classifyErrorTitle } from "./ApiErrorCard"
 import { useCreateBooking } from "@/data-hooks/mutation-query/useSevaCounter"
 import type { SevaService, DevoteeInfo, SevaBooking } from "@/data-hooks/requests/seva-counter"
 import ServiceGrid from "./ServiceGrid"
@@ -207,8 +208,8 @@ export default function NewBookingFlow() {
       dispatch({ type: "SET_CONFIRMED_BOOKING", booking })
       sessionStorage.removeItem(CART_STORAGE_KEY)
       toast.success("बुकिंग सफलतापूर्वक बनाई गई!")
-    } catch (err: any) {
-      toast.error(err.message || "बुकिंग बनाने में त्रुटि हुई")
+    } catch (err: unknown) {
+      toast.error(classifyErrorTitle(err), { description: (err as any)?.message || "बुकिंग बनाने में त्रुटि हुई" })
     }
   }
 

@@ -29,12 +29,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   useShringarAvailability,
   useCreateShringarBooking,
 } from "@/data-hooks/mutation-query/useShringarCounter"
 import type { ShringarCounterResponse } from "@/data-hooks/requests/shringar-counter"
+import LogoLoader from "./LogoLoader"
+import ApiErrorCard, { classifyErrorTitle } from "./ApiErrorCard"
 
 const fmtCurrency = (n: number) => new Intl.NumberFormat("hi-IN").format(n)
 
@@ -72,7 +73,7 @@ const PAYMENT_METHODS = [
 const SHRINGAR_INSTRUMENT_METHODS = ["CHEQUE", "DD"]
 
 export default function ShringarBooking() {
-  const { data: info, isLoading } = useShringarAvailability()
+  const { data: info, isLoading, isError, error: loadError, refetch } = useShringarAvailability()
   const createBooking = useCreateShringarBooking()
 
   const [step, setStep] = useState<Step>("SELECT_DATE")
@@ -170,8 +171,8 @@ export default function ShringarBooking() {
       setConfirmedBooking(booking)
       setStep("CONFIRMATION")
       toast.success("श्रृंगार बुकिंग सफल!")
-    } catch (err: any) {
-      toast.error(err.message || "बुकिंग में त्रुटि हुई")
+    } catch (err: unknown) {
+      toast.error(classifyErrorTitle(err), { description: (err as any)?.message || "बुकिंग में त्रुटि हुई" })
     }
   }
 
@@ -207,15 +208,13 @@ export default function ShringarBooking() {
   }
 
   if (isLoading) {
+    return <LogoLoader text="श्रृंगार कैलेंडर लोड हो रहा है…" />
+  }
+
+  if (isError) {
     return (
-      <div className="p-6 space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-12 w-full rounded-lg" />
-        <div className="grid grid-cols-7 gap-2">
-          {Array.from({ length: 35 }).map((_, i) => (
-            <Skeleton key={i} className="aspect-square rounded-lg" />
-          ))}
-        </div>
+      <div className="p-6">
+        <ApiErrorCard error={loadError} onRetry={() => refetch()} />
       </div>
     )
   }

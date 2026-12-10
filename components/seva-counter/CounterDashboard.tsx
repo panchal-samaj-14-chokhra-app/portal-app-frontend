@@ -36,6 +36,7 @@ import { useSevaDashboard } from "@/data-hooks/mutation-query/useSevaCounter"
 import { useCashDashboard } from "@/data-hooks/mutation-query/useCashDonation"
 import { usePhysicalDashboard } from "@/data-hooks/mutation-query/usePhysicalDonation"
 import type { LucideIcon } from "lucide-react"
+import ApiErrorCard from "./ApiErrorCard"
 
 const APP_VERSION = "1.0.0"
 
@@ -232,10 +233,18 @@ export default function CounterDashboard() {
   }, [])
 
   const dateFilters = { from: fromDate || undefined, to: toDate || undefined }
-  const { data, isLoading } = useSevaDashboard(dateFilters)
+  const { data, isLoading, isError, error: dashError, refetch } = useSevaDashboard(dateFilters)
   const { data: cashStats, isLoading: cashLoading } = useCashDashboard(dateFilters)
   const { data: vastuStats, isLoading: vastuLoading } = usePhysicalDashboard(dateFilters)
   const grandTotal = (data?.totalCollection || 0) + (cashStats?.totalAmount || 0)
+
+  if (isError) {
+    return (
+      <div className="p-6">
+        <ApiErrorCard error={dashError} onRetry={() => refetch()} />
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-full bg-gradient-to-b from-orange-50/60 via-white to-amber-50/40">
