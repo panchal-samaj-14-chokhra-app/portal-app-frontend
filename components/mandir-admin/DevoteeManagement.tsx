@@ -124,7 +124,6 @@ function DevoteeRow({ devotee: d, index, isExpanded, onToggle }: {
   devotee: Devotee; index: number; isExpanded: boolean; onToggle: () => void
 }) {
   const totalDonations = d.cashDonations.length + d.physicalDonations.length
-  const grandTotal = d.totalCash + d.totalPhysicalValue
 
   return (
     <>
@@ -156,7 +155,7 @@ function DevoteeRow({ devotee: d, index, isExpanded, onToggle }: {
           ) : "—"}
         </td>
         <td className="px-3 py-2 text-right font-semibold text-orange-700">
-          ₹{grandTotal.toLocaleString("en-IN")}
+          ₹{d.totalCash.toLocaleString("en-IN")}
         </td>
         <td className="px-3 py-2 text-center">
           <Button size="sm" variant="ghost" className="h-7 w-7 p-0">
@@ -199,12 +198,12 @@ function DevoteeRow({ devotee: d, index, isExpanded, onToggle }: {
                         <span className="text-gray-600 truncate max-w-[200px]">
                           {format(new Date(p.date), "dd/MM/yyyy")} — {p.items}
                         </span>
-                        <span className="font-medium text-blue-700">₹{p.value.toLocaleString("en-IN")}</span>
+                        <span className="font-medium text-blue-700">{p.quantity} वस्तु</span>
                       </div>
                     ))}
                   </div>
                   <div className="text-xs text-right mt-1 font-semibold text-blue-700">
-                    कुल: ₹{d.totalPhysicalValue.toLocaleString("en-IN")}
+                    कुल: {d.totalPhysicalItems} वस्तुएं
                   </div>
                 </div>
               )}

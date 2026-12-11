@@ -9,7 +9,7 @@ export type CashDonationEntry = {
 
 export type PhysicalDonationEntry = {
   items: string
-  value: number
+  quantity: number
   date: string
   receipt: string
 }
@@ -21,7 +21,7 @@ export type Devotee = {
   cashDonations: CashDonationEntry[]
   physicalDonations: PhysicalDonationEntry[]
   totalCash: number
-  totalPhysicalValue: number
+  totalPhysicalItems: number
 }
 
 export const listDevotees = async (filters?: { search?: string; page?: number; limit?: number }) => {
