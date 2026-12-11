@@ -4,9 +4,10 @@ import { useSession, signOut } from "next-auth/react"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LogOut, Landmark, Menu, ClipboardList, Banknote, Gift, Wallet, Building2, QrCode, HandCoins, ChevronDown, ArrowRightLeft } from "lucide-react"
+import { LogOut, Landmark, Menu, ClipboardList, Banknote, Gift, Wallet, Building2, QrCode, HandCoins, ChevronDown, ArrowRightLeft, UserCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import ProfileDialog from "@/components/seva-counter/ProfileDialog"
 
 import {
   AlertDialog,
@@ -142,6 +143,7 @@ export default function MandirAdminLayout({ children }: { children: React.ReactN
   const pathname = usePathname()
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [showProfile, setShowProfile] = useState(false)
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
 
@@ -197,6 +199,14 @@ export default function MandirAdminLayout({ children }: { children: React.ReactN
                       />
                     </nav>
                     <div className="p-4 border-t space-y-2">
+                      <Button
+                        onClick={() => { setMobileMenuOpen(false); setShowProfile(true) }}
+                        variant="outline"
+                        className="w-full justify-start text-orange-700 border-orange-200 hover:bg-orange-50 bg-transparent"
+                      >
+                        <UserCircle className="w-4 h-4 mr-3" />
+                        मेरी प्रोफ़ाइल
+                      </Button>
                       <Link href="/seva-counter" onClick={() => setMobileMenuOpen(false)}>
                         <Button
                           variant="outline"
@@ -243,13 +253,22 @@ export default function MandirAdminLayout({ children }: { children: React.ReactN
                   <span className="hidden sm:inline">सेवा काउंटर</span>
                 </Button>
               </Link>
+              <button
+                onClick={() => setShowProfile(true)}
+                className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-white hover:bg-white/20 transition"
+              >
+                <UserCircle className="w-4 h-4" />
+                <span className="hidden sm:inline text-sm truncate max-w-[120px]">
+                  {userData?.user?.name}
+                </span>
+              </button>
               <Button
                 onClick={handleLogoutClick}
-                variant="outline"
-                className="bg-white/10 border-white/20 text-white hover:bg-white/20 flex text-sm"
+                variant="ghost"
+                size="icon"
+                className="bg-white/10 text-white hover:bg-white/20"
               >
-                <LogOut className="w-4 h-4 sm:mr-2" />
-                <span className="hidden sm:inline">लॉगआउट</span>
+                <LogOut className="w-4 h-4" />
               </Button>
             </div>
           </div>
@@ -292,6 +311,8 @@ export default function MandirAdminLayout({ children }: { children: React.ReactN
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ProfileDialog open={showProfile} onOpenChange={setShowProfile} />
     </div>
   )
 }
