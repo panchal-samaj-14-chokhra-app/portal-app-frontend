@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   UserCircle,
   Wallet,
+  ArrowRightLeft,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -120,6 +121,15 @@ export default function SevaCounterLayout({
                     })}
                   </nav>
                   <div className="p-4 border-t space-y-2">
+                    <Link href="/mandir-admin/mandir" onClick={() => setMobileMenuOpen(false)}>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start text-orange-700 border-orange-200 hover:bg-orange-50 bg-transparent min-h-[44px]"
+                      >
+                        <ArrowRightLeft className="h-4 w-4 mr-3" />
+                        मंदिर एडमिन पर जाएं
+                      </Button>
+                    </Link>
                     <Button
                       onClick={() => { setMobileMenuOpen(false); setShowProfile(true) }}
                       variant="outline"
@@ -177,8 +187,18 @@ export default function SevaCounterLayout({
             })}
           </nav>
 
-          {/* Right: Staff name + Profile + Logout */}
+          {/* Right: Switch + Profile + Logout */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
+            <Link href="/mandir-admin/mandir">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="bg-white/10 text-white hover:bg-white/20 text-sm"
+              >
+                <ArrowRightLeft className="h-4 w-4 sm:mr-1.5" />
+                <span className="hidden sm:inline">मंदिर एडमिन</span>
+              </Button>
+            </Link>
             <button
               onClick={() => setShowProfile(true)}
               className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-white hover:bg-white/20 transition"

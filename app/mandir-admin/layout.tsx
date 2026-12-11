@@ -4,7 +4,7 @@ import { useSession, signOut } from "next-auth/react"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LogOut, Landmark, Menu, ClipboardList, Banknote, Gift, Wallet, Building2, QrCode, HandCoins, ChevronDown } from "lucide-react"
+import { LogOut, Landmark, Menu, ClipboardList, Banknote, Gift, Wallet, Building2, QrCode, HandCoins, ChevronDown, ArrowRightLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 
@@ -196,7 +196,16 @@ export default function MandirAdminLayout({ children }: { children: React.ReactN
                         onLinkClick={() => setMobileMenuOpen(false)}
                       />
                     </nav>
-                    <div className="p-4 border-t">
+                    <div className="p-4 border-t space-y-2">
+                      <Link href="/seva-counter" onClick={() => setMobileMenuOpen(false)}>
+                        <Button
+                          variant="outline"
+                          className="w-full justify-start text-orange-700 border-orange-200 hover:bg-orange-50 bg-transparent"
+                        >
+                          <ArrowRightLeft className="w-4 h-4 mr-3" />
+                          सेवा काउंटर पर जाएं
+                        </Button>
+                      </Link>
                       <Button
                         onClick={handleLogoutClick}
                         variant="outline"
@@ -225,6 +234,15 @@ export default function MandirAdminLayout({ children }: { children: React.ReactN
               </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
+              <Link href="/seva-counter">
+                <Button
+                  variant="outline"
+                  className="bg-white/10 border-white/20 text-white hover:bg-white/20 flex text-sm"
+                >
+                  <ArrowRightLeft className="w-4 h-4 sm:mr-2" />
+                  <span className="hidden sm:inline">सेवा काउंटर</span>
+                </Button>
+              </Link>
               <Button
                 onClick={handleLogoutClick}
                 variant="outline"
