@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { format } from "date-fns"
 import {
   Plus, Search, Package, MapPin, ArrowDownToLine, ArrowUpFromLine,
-  Loader2, Trash2, Pencil, X, ChevronLeft, ChevronRight,
+  Loader2, Trash2, Pencil, X, ChevronLeft, ChevronRight, Camera, ImageIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -23,7 +23,7 @@ import {
   getInventoryConfig, listItems, createItem, deleteItem,
   listLocations, createLocation, deleteLocation,
   listLocationsWithSummary, getLocationDetail,
-  listInward, createInward, deleteInward,
+  listInward, createInward, deleteInward, uploadInwardPhoto,
   listOutward, createOutward, deleteOutward,
   type ItemMaster, type InventoryConfig, type StorageLocation,
   type LocationWithSummary, type LocationDetail,
@@ -268,6 +268,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
               <thead className="bg-orange-50">
                 <tr>
                   <th className="text-left px-3 py-2 font-medium">इनवर्ड नं.</th>
+                  <th className="text-center px-3 py-2 font-medium w-10">फोटो</th>
                   <th className="text-left px-3 py-2 font-medium">आइटम</th>
                   <th className="text-left px-3 py-2 font-medium">स्रोत</th>
                   <th className="text-right px-3 py-2 font-medium">मात्रा</th>
@@ -281,6 +282,15 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                 {data?.items.map((inv) => (
                   <tr key={inv.id} className="border-t hover:bg-gray-50">
                     <td className="px-3 py-2 font-mono text-xs">{inv.inwardNumber}</td>
+                    <td className="px-3 py-2 text-center">
+                      {inv.photoUrl ? (
+                        <a href={inv.photoUrl} target="_blank" rel="noopener noreferrer" title="फोटो देखें">
+                          <ImageIcon className="w-4 h-4 text-orange-500 mx-auto" />
+                        </a>
+                      ) : (
+                        <span className="text-gray-300">—</span>
+                      )}
+                    </td>
                     <td className="px-3 py-2 font-medium">{inv.item?.name}</td>
                     <td className="px-3 py-2">
                       <span className={`text-xs px-2 py-0.5 rounded-full ${
@@ -324,14 +334,33 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
     itemId: "", sourceType: "OPENING_STOCK" as SourceType, quantity: 1,
     unitPrice: 0, weight: "", weightUnit: "", purity: "", locationId: "", custodian: "", note: "",
   })
+  const [photo, setPhoto] = useState<File | null>(null)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
 
   const { data: items } = useQuery({ queryKey: ["inv-items-all"], queryFn: () => listItems({ limit: 500 }) })
   const { data: locations } = useQuery({ queryKey: ["inv-locations"], queryFn: listLocations })
 
   const mut = useMutation({
     mutationFn: createInward,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-inward"] }); onClose() },
+    onSuccess: async (data) => {
+      if (photo && data?.id) {
+        try { await uploadInwardPhoto(data.id, photo) } catch {}
+      }
+      qc.invalidateQueries({ queryKey: ["inv-inward"] })
+      onClose()
+    },
   })
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] || null
+    setPhoto(file)
+    if (file) {
+      const url = URL.createObjectURL(file)
+      setPhotoPreview(url)
+    } else {
+      setPhotoPreview(null)
+    }
+  }
 
   const totalValue = form.quantity * form.unitPrice
 
@@ -402,6 +431,22 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
           <div>
             <Label>जिम्मेदार व्यक्ति</Label>
             <Input value={form.custodian} onChange={(e) => setForm((p) => ({ ...p, custodian: e.target.value }))} />
+          </div>
+          <div>
+            <Label>आइटम फोटो</Label>
+            <div className="flex items-center gap-3">
+              <label className="flex items-center gap-2 px-3 py-2 border rounded-md cursor-pointer hover:bg-gray-50 text-sm">
+                <Camera className="w-4 h-4" />
+                {photo ? photo.name.slice(0, 20) : "फोटो चुनें"}
+                <input type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
+              </label>
+              {photoPreview && (
+                <div className="relative">
+                  <img src={photoPreview} alt="preview" className="w-12 h-12 object-cover rounded border" />
+                  <button type="button" onClick={() => { setPhoto(null); setPhotoPreview(null) }} className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 flex items-center justify-center text-xs">×</button>
+                </div>
+              )}
+            </div>
           </div>
           <div>
             <Label>नोट</Label>

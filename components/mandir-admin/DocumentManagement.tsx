@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { format, isPast, differenceInDays } from "date-fns"
 import {
   Plus, Search, FileText, AlertTriangle, Clock,
-  Loader2, Trash2, ChevronLeft, ChevronRight,
+  Loader2, Trash2, ChevronLeft, ChevronRight, Upload, Paperclip,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -20,7 +20,7 @@ import {
   Card, CardContent,
 } from "@/components/ui/card"
 import {
-  getDocConfig, listDocuments, createDocument, deleteDocument, getExpiringSoon,
+  getDocConfig, listDocuments, createDocument, deleteDocument, getExpiringSoon, uploadDocumentFile,
   type Document, type DocConfig,
 } from "@/data-hooks/requests/document"
 
@@ -127,6 +127,7 @@ export default function DocumentManagement() {
                   <th className="text-left px-3 py-2 font-medium">जारी तिथि</th>
                   <th className="text-left px-3 py-2 font-medium">समाप्ति तिथि</th>
                   <th className="text-left px-3 py-2 font-medium">जिम्मेदार</th>
+                  <th className="text-center px-3 py-2 font-medium">फाइल</th>
                   <th className="text-right px-3 py-2 font-medium"></th>
                 </tr>
               </thead>
@@ -147,6 +148,15 @@ export default function DocumentManagement() {
                       <ExpiryLabel date={doc.expiryDate} />
                     </td>
                     <td className="px-3 py-2 text-gray-600">{doc.owner || "—"}</td>
+                    <td className="px-3 py-2 text-center">
+                      {doc.fileUrl ? (
+                        <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" title="फाइल देखें">
+                          <Paperclip className="w-4 h-4 text-orange-500 mx-auto" />
+                        </a>
+                      ) : (
+                        <span className="text-gray-300">—</span>
+                      )}
+                    </td>
                     <td className="px-3 py-2 text-right">
                       <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => delMut.mutate(doc.id)}>
                         <Trash2 className="w-3.5 h-3.5" />
@@ -155,7 +165,7 @@ export default function DocumentManagement() {
                   </tr>
                 ))}
                 {!data?.docs.length && (
-                  <tr><td colSpan={9} className="text-center py-8 text-gray-400">कोई दस्तावेज़ नहीं मिला</td></tr>
+                  <tr><td colSpan={10} className="text-center py-8 text-gray-400">कोई दस्तावेज़ नहीं मिला</td></tr>
                 )}
               </tbody>
             </table>
@@ -252,9 +262,14 @@ function AddDocumentDialog({ config, onClose, qc }: { config: DocConfig; onClose
     note: "",
   })
 
+  const [docFile, setDocFile] = useState<File | null>(null)
+
   const mut = useMutation({
     mutationFn: createDocument,
-    onSuccess: () => {
+    onSuccess: async (data) => {
+      if (docFile && data?.id) {
+        try { await uploadDocumentFile(data.id, docFile) } catch {}
+      }
       qc.invalidateQueries({ queryKey: ["doc-list"] })
       qc.invalidateQueries({ queryKey: ["doc-expiring"] })
       onClose()
@@ -334,6 +349,19 @@ function AddDocumentDialog({ config, onClose, qc }: { config: DocConfig; onClose
                 value={form.renewalDate}
                 onChange={(e) => setForm((p) => ({ ...p, renewalDate: e.target.value }))}
               />
+            </div>
+          </div>
+          <div>
+            <Label>दस्तावेज़ फाइल (PDF / फोटो)</Label>
+            <div className="flex items-center gap-3">
+              <label className="flex items-center gap-2 px-3 py-2 border rounded-md cursor-pointer hover:bg-gray-50 text-sm">
+                <Upload className="w-4 h-4" />
+                {docFile ? docFile.name.slice(0, 25) : "फाइल चुनें"}
+                <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => setDocFile(e.target.files?.[0] || null)} />
+              </label>
+              {docFile && (
+                <button type="button" onClick={() => setDocFile(null)} className="text-red-500 text-xs hover:underline">हटाएं</button>
+              )}
             </div>
           </div>
           <div>

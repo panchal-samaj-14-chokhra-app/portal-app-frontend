@@ -51,6 +51,15 @@ export const deleteDocument = async (id: string): Promise<void> => {
   await request.delete(`/documents/${id}`)
 }
 
+export const uploadDocumentFile = async (docId: string, file: File): Promise<Document> => {
+  const form = new FormData()
+  form.append("file", file)
+  const { data } = await request.post(`/documents/${docId}/file`, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  })
+  return data.data
+}
+
 export const getExpiringSoon = async (days?: number) => {
   const params = days ? `?days=${days}` : ""
   const { data } = await request.get(`/documents/expiring${params}`)

@@ -255,6 +255,16 @@ export const deleteOutward = async (id: string): Promise<void> => {
   await request.delete(`/inventory/outward/${id}`)
 }
 
+// Upload photo for inward entry
+export const uploadInwardPhoto = async (inwardId: string, photo: File): Promise<InventoryInward> => {
+  const form = new FormData()
+  form.append("photo", photo)
+  const { data } = await request.post(`/inventory/inward/${inwardId}/photo`, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  })
+  return data.data
+}
+
 // Dashboard
 export const getStockSummary = async () => {
   const { data } = await request.get("/inventory/dashboard")

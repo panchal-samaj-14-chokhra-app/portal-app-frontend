@@ -96,8 +96,20 @@ export const createExpense = async (payload: {
   billNumber?: string
   billPhotoUrl?: string
   note?: string
+  purchaseType?: string
+  inventoryItemId?: string
+  inventoryQty?: number
 }): Promise<Expense> => {
   const { data } = await request.post("/expenses", payload)
+  return data.data
+}
+
+export const uploadExpenseBillPhoto = async (expenseId: string, photo: File): Promise<Expense> => {
+  const form = new FormData()
+  form.append("photo", photo)
+  const { data } = await request.post(`/expenses/${expenseId}/bill-photo`, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  })
   return data.data
 }
 

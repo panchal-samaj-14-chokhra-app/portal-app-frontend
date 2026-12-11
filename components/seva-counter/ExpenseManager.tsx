@@ -42,6 +42,11 @@ import {
   useUpdateExpenseStatus,
 } from "@/data-hooks/mutation-query/useExpense"
 import type { Expense, ExpenseFilters, ExpenseStatus } from "@/data-hooks/requests/expense"
+import { uploadExpenseBillPhoto } from "@/data-hooks/requests/expense"
+import { listItems, type ItemMaster } from "@/data-hooks/requests/inventory"
+import { useQuery } from "@tanstack/react-query"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Camera, Package } from "lucide-react"
 import ExpenseVoucher from "./ExpenseVoucher"
 
 type View = "DASHBOARD" | "ADD" | "HISTORY" | "VOUCHER"
@@ -314,6 +319,27 @@ function AddExpenseView({
   const [billNumber, setBillNumber] = useState("")
   const [note, setNote] = useState("")
   const [step, setStep] = useState<"CATEGORY" | "DETAILS" | "PAYMENT">("CATEGORY")
+  const [isInventoryItem, setIsInventoryItem] = useState(false)
+  const [inventoryItemId, setInventoryItemId] = useState("")
+  const [inventoryQty, setInventoryQty] = useState("1")
+  const [billPhoto, setBillPhoto] = useState<File | null>(null)
+  const [billPhotoPreview, setBillPhotoPreview] = useState<string>("")
+
+  const { data: inventoryItems } = useQuery({
+    queryKey: ["inv-items-for-expense"],
+    queryFn: () => listItems({ limit: 500 }),
+    enabled: isInventoryItem,
+  })
+
+  const selectedItem = inventoryItems?.items.find((i) => i.id === inventoryItemId)
+
+  const handleBillPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      setBillPhoto(file)
+      setBillPhotoPreview(URL.createObjectURL(file))
+    }
+  }
 
   const handleSubmit = async () => {
     if (!category) {
@@ -336,7 +362,19 @@ function AddExpenseView({
         paymentMode,
         billNumber: billNumber || undefined,
         note: note || undefined,
+        purchaseType: isInventoryItem ? "INVENTORY_ITEM" : undefined,
+        inventoryItemId: isInventoryItem && inventoryItemId ? inventoryItemId : undefined,
+        inventoryQty: isInventoryItem && inventoryQty ? Number(inventoryQty) : undefined,
       })
+
+      if (billPhoto) {
+        try {
+          await uploadExpenseBillPhoto(expense.id, billPhoto)
+        } catch {
+          toast.error("बिल फोटो अपलोड नहीं हो पाई, खर्च फिर भी दर्ज हो गया")
+        }
+      }
+
       toast.success(`खर्च दर्ज हो गया — ${expense.voucherNumber}`)
       onCreated(expense)
     } catch (err: unknown) {
@@ -484,6 +522,77 @@ function AddExpenseView({
               />
             </div>
 
+            {/* Bill Photo Upload */}
+            <div>
+              <Label className="text-xs text-gray-600">बिल की फोटो (वैकल्पिक)</Label>
+              <div className="mt-1 flex items-center gap-3">
+                <label className="flex items-center gap-2 px-3 py-2 border border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-orange-400 hover:bg-orange-50/50 transition-colors">
+                  <Camera className="h-4 w-4 text-gray-500" />
+                  <span className="text-sm text-gray-600">{billPhoto ? billPhoto.name : "फोटो चुनें"}</span>
+                  <input type="file" accept="image/*" onChange={handleBillPhoto} className="hidden" />
+                </label>
+                {billPhotoPreview && (
+                  <div className="relative">
+                    <img src={billPhotoPreview} alt="बिल" className="h-14 w-14 object-cover rounded-lg border" />
+                    <button
+                      type="button"
+                      onClick={() => { setBillPhoto(null); setBillPhotoPreview("") }}
+                      className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 flex items-center justify-center text-xs"
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Inventory Item Linking */}
+            <div className="border border-dashed border-orange-200 rounded-lg p-3 bg-orange-50/30">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isInventoryItem}
+                  onChange={(e) => {
+                    setIsInventoryItem(e.target.checked)
+                    if (!e.target.checked) { setInventoryItemId(""); setInventoryQty("1") }
+                  }}
+                  className="rounded border-orange-300 text-orange-500 focus:ring-orange-500"
+                />
+                <Package className="h-4 w-4 text-orange-500" />
+                <span className="text-sm font-medium text-gray-700">यह खर्च इन्वेंटरी आइटम की खरीद है</span>
+              </label>
+              {isInventoryItem && (
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-xs text-gray-600">आइटम चुनें *</Label>
+                    <Select value={inventoryItemId} onValueChange={setInventoryItemId}>
+                      <SelectTrigger><SelectValue placeholder="आइटम खोजें..." /></SelectTrigger>
+                      <SelectContent>
+                        {inventoryItems?.items.map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.name} ({item.category})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-xs text-gray-600">मात्रा *</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={inventoryQty}
+                      onChange={(e) => setInventoryQty(e.target.value)}
+                      placeholder="1"
+                    />
+                  </div>
+                  <p className="text-xs text-orange-600 col-span-full">
+                    स्वीकृत होने पर यह आइटम अपने आप इन्वेंटरी स्टॉक में जुड़ जाएगा
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div>
               <Label className="text-xs text-gray-600">अतिरिक्त नोट</Label>
               <Textarea
@@ -563,6 +672,24 @@ function AddExpenseView({
                   <div className="flex justify-between">
                     <span className="text-gray-600">विक्रेता:</span>
                     <span className="font-medium">{vendorName}</span>
+                  </div>
+                )}
+                {isInventoryItem && selectedItem && (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">इन्वेंटरी आइटम:</span>
+                      <span className="font-medium text-orange-700">{selectedItem.name}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">मात्रा:</span>
+                      <span className="font-medium">{inventoryQty}</span>
+                    </div>
+                  </>
+                )}
+                {billPhoto && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">बिल फोटो:</span>
+                    <span className="font-medium text-green-600">अपलोड होगी</span>
                   </div>
                 )}
                 <div className="flex justify-between">
