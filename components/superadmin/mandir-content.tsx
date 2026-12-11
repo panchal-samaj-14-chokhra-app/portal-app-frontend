@@ -193,16 +193,12 @@ type SpecialKey = "blogs" | "subscribers" | "shringar" | "grievances" | "testimo
 const ESTORE_SPECIAL: { key: SpecialKey; title: string; note: string }[] = [
   { key: "donations", title: "ऑनलाइन दान", note: "दान भुगतान सूची व रसीद" },
   { key: "estore-orders", title: "ई-सेवा ऑर्डर", note: "ई-सेवा बुकिंग व भुगतान सूची" },
-  { key: "physical-donations", title: "वस्तु दान", note: "भौतिक दान रिकॉर्ड" },
-  { key: "cash-donations", title: "नकद दान", note: "नकद दान रसीद व रिकॉर्ड" },
-  { key: "barcode-library", title: "बारकोड लाइब्रेरी", note: "इन्वेंटरी बारकोड" },
 ]
 
 const SPECIAL_SECTIONS: { key: SpecialKey; title: string; note: string }[] = [
   { key: "order-book", title: "आदेश पुस्तिका", note: "आधिकारिक आदेश एवं पत्र लेखक" },
   { key: "blogs", title: "ब्लॉग", note: "सूची" },
   { key: "subscribers", title: "सदस्य एवं ईमेल", note: "सूची" },
-  { key: "shringar", title: "श्रृंगार बुकिंग", note: "कैलेंडर व सूची" },
   { key: "grievances", title: "शिकायत निवारण", note: "वेबसाइट से आई शिकायतें" },
   { key: "testimonials", title: "भक्तों के अनुभव", note: "वेबसाइट से आए प्रशंसा-पत्र / फ़ोटो" },
 ]
