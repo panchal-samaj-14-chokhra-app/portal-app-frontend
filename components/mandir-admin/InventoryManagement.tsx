@@ -22,9 +22,11 @@ import {
 import {
   getInventoryConfig, listItems, createItem, deleteItem,
   listLocations, createLocation, deleteLocation,
+  listLocationsWithSummary, getLocationDetail,
   listInward, createInward, deleteInward,
   listOutward, createOutward, deleteOutward,
   type ItemMaster, type InventoryConfig, type StorageLocation,
+  type LocationWithSummary, type LocationDetail,
   type ItemCategory, type SourceType,
 } from "@/data-hooks/requests/inventory"
 
@@ -565,16 +567,19 @@ function AddOutwardDialog({ config, onClose, qc }: { config: InventoryConfig; on
 
 function LocationsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
   const [showAdd, setShowAdd] = useState(false)
-  const { data: locations, isLoading } = useQuery({ queryKey: ["inv-locations"], queryFn: listLocations })
+  const [selectedLocId, setSelectedLocId] = useState<string | null>(null)
+  const { data: locations, isLoading } = useQuery({ queryKey: ["inv-locations-summary"], queryFn: listLocationsWithSummary })
+  const { data: config } = useQuery({ queryKey: ["inv-config"], queryFn: getInventoryConfig })
 
   const delMut = useMutation({
     mutationFn: deleteLocation,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["inv-locations"] }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-locations-summary"] }); qc.invalidateQueries({ queryKey: ["inv-locations"] }) },
   })
 
   return (
     <>
-      <div className="flex justify-end">
+      <div className="flex justify-between items-center">
+        <p className="text-sm text-gray-500">कुल {locations?.length || 0} स्टोरेज स्थान</p>
         <Button onClick={() => setShowAdd(true)} className="bg-orange-500 hover:bg-orange-600">
           <Plus className="w-4 h-4 mr-1" /> नया स्थान
         </Button>
@@ -585,18 +590,26 @@ function LocationsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {locations?.map((loc) => (
-            <Card key={loc.id}>
+            <Card key={loc.id} className={`cursor-pointer transition-shadow hover:shadow-md ${selectedLocId === loc.id ? "ring-2 ring-orange-400" : ""}`}
+              onClick={() => setSelectedLocId(selectedLocId === loc.id ? null : loc.id)}>
               <CardContent className="p-4">
                 <div className="flex items-start justify-between">
-                  <div>
+                  <div className="flex-1">
                     <div className="flex items-center gap-2">
+                      <span className="flex items-center justify-center w-6 h-6 rounded-full bg-orange-100 text-orange-700 text-xs font-bold">{loc.index}</span>
                       <MapPin className="w-4 h-4 text-orange-500" />
                       <span className="font-medium">{loc.name}</span>
                     </div>
-                    {loc.type && <p className="text-xs text-gray-500 mt-1 ml-6">{loc.type}</p>}
-                    {loc.description && <p className="text-xs text-gray-400 mt-0.5 ml-6">{loc.description}</p>}
+                    {loc.type && <p className="text-xs text-gray-500 mt-1 ml-8">{loc.type}</p>}
+                    {loc.description && <p className="text-xs text-gray-400 mt-0.5 ml-8">{loc.description}</p>}
+                    <div className="mt-2 ml-8 flex flex-wrap gap-2">
+                      <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">{loc.entryCount} एंट्री</span>
+                      <span className="text-xs bg-green-50 text-green-700 px-2 py-0.5 rounded-full">मात्रा: {loc.totalQty}</span>
+                      {loc.totalValue > 0 && <span className="text-xs bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full">₹{loc.totalValue.toLocaleString()}</span>}
+                    </div>
+                    {loc.entryCount === 0 && <p className="text-xs text-gray-400 mt-2 ml-8 italic">खाली — कोई आइटम नहीं</p>}
                   </div>
-                  <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => delMut.mutate(loc.id)}>
+                  <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={(e) => { e.stopPropagation(); delMut.mutate(loc.id) }}>
                     <Trash2 className="w-3.5 h-3.5" />
                   </Button>
                 </div>
@@ -607,8 +620,91 @@ function LocationsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
         </div>
       )}
 
+      {selectedLocId && config && <LocationDetailView locationId={selectedLocId} config={config} onClose={() => setSelectedLocId(null)} />}
       {showAdd && <AddLocationDialog onClose={() => setShowAdd(false)} qc={qc} />}
     </>
+  )
+}
+
+function LocationDetailView({ locationId, config, onClose }: { locationId: string; config: InventoryConfig; onClose: () => void }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["inv-location-detail", locationId],
+    queryFn: () => getLocationDetail(locationId),
+  })
+
+  if (isLoading) return <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-orange-500" /></div>
+  if (!data) return null
+
+  return (
+    <Card className="mt-4 border-orange-200">
+      <CardHeader className="pb-2">
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="text-lg text-orange-700 flex items-center gap-2">
+              <MapPin className="w-5 h-5" /> {data.location.name} — सामान सूची
+            </CardTitle>
+            <p className="text-sm text-gray-500 mt-1">
+              {data.totalItems} प्रकार के आइटम • {data.totalEntries} एंट्री • कुल मूल्य: ₹{data.totalValue.toLocaleString()}
+            </p>
+          </div>
+          <Button size="sm" variant="ghost" onClick={onClose}><X className="w-4 h-4" /></Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {data.items.length === 0 ? (
+          <p className="text-center text-gray-400 py-6">इस स्थान पर कोई आइटम नहीं रखा गया</p>
+        ) : (
+          <div className="border rounded-lg overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-orange-50">
+                <tr>
+                  <th className="text-left px-3 py-2 font-medium w-8">#</th>
+                  <th className="text-left px-3 py-2 font-medium">आइटम</th>
+                  <th className="text-left px-3 py-2 font-medium">श्रेणी</th>
+                  <th className="text-right px-3 py-2 font-medium">कुल मात्रा</th>
+                  <th className="text-right px-3 py-2 font-medium">मूल्य</th>
+                  <th className="text-left px-3 py-2 font-medium">स्थिति</th>
+                  <th className="text-left px-3 py-2 font-medium">जिम्मेदार</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((item, idx) => {
+                  const latestEntry = item.entries[0]
+                  return (
+                    <tr key={item.itemId} className="border-t hover:bg-gray-50">
+                      <td className="px-3 py-2 text-gray-400 font-mono text-xs">{idx + 1}</td>
+                      <td className="px-3 py-2 font-medium">{item.itemName}</td>
+                      <td className="px-3 py-2">
+                        <span className={`text-xs px-2 py-0.5 rounded-full ${
+                          item.category === "PRECIOUS" ? "bg-yellow-100 text-yellow-800" :
+                          item.category === "CONSUMABLE" ? "bg-green-100 text-green-700" :
+                          item.category === "FIXED_ASSET" ? "bg-blue-100 text-blue-700" :
+                          "bg-gray-100 text-gray-700"
+                        }`}>
+                          {config.itemCategories[item.category] || item.category}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-right font-medium">{item.totalQty} {config.units[item.unit] || item.unit}</td>
+                      <td className="px-3 py-2 text-right">₹{item.totalValue.toLocaleString()}</td>
+                      <td className="px-3 py-2">
+                        <span className={`text-xs px-2 py-0.5 rounded-full ${
+                          latestEntry?.condition === "good" ? "bg-green-100 text-green-700" :
+                          latestEntry?.condition === "damaged" ? "bg-red-100 text-red-700" :
+                          "bg-yellow-100 text-yellow-700"
+                        }`}>
+                          {config.conditions[latestEntry?.condition] || latestEntry?.condition || "—"}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-gray-600">{latestEntry?.custodian || "—"}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
@@ -616,17 +712,36 @@ function AddLocationDialog({ onClose, qc }: { onClose: () => void; qc: ReturnTyp
   const [form, setForm] = useState({ name: "", type: "", description: "" })
   const mut = useMutation({
     mutationFn: createLocation,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-locations"] }); onClose() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-locations-summary"] }); qc.invalidateQueries({ queryKey: ["inv-locations"] }); onClose() },
   })
+
+  const LOCATION_TYPES = [
+    { value: "treasury", label: "तिजोरी" },
+    { value: "store_room", label: "स्टोर रूम" },
+    { value: "locker", label: "लॉकर" },
+    { value: "office", label: "कार्यालय" },
+    { value: "kitchen", label: "रसोई" },
+    { value: "temple", label: "मंदिर परिसर" },
+    { value: "godown", label: "गोदाम" },
+    { value: "other", label: "अन्य" },
+  ]
 
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle>नया स्टोरेज स्थान</DialogTitle></DialogHeader>
         <div className="space-y-3">
-          <div><Label>नाम *</Label><Input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} placeholder="जैसे: मंदिर तिजोरी, स्टोर रूम" /></div>
-          <div><Label>प्रकार</Label><Input value={form.type} onChange={(e) => setForm((p) => ({ ...p, type: e.target.value }))} placeholder="treasury, store_room, locker" /></div>
-          <div><Label>विवरण</Label><Input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} /></div>
+          <div><Label>नाम *</Label><Input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} placeholder="जैसे: मंदिर तिजोरी, मुख्य स्टोर रूम" /></div>
+          <div>
+            <Label>प्रकार *</Label>
+            <Select value={form.type} onValueChange={(v) => setForm((p) => ({ ...p, type: v }))}>
+              <SelectTrigger><SelectValue placeholder="प्रकार चुनें" /></SelectTrigger>
+              <SelectContent>
+                {LOCATION_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div><Label>विवरण</Label><Input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} placeholder="इस स्थान के बारे में जानकारी" /></div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>रद्द करें</Button>

@@ -108,6 +108,50 @@ export const deleteLocation = async (id: string): Promise<void> => {
   await request.delete(`/inventory/locations/${id}`)
 }
 
+export type LocationWithSummary = StorageLocation & {
+  index: number
+  entryCount: number
+  totalQty: number
+  totalValue: number
+}
+
+export type LocationDetailItem = {
+  itemId: string
+  itemName: string
+  category: string
+  unit: string
+  totalQty: number
+  totalValue: number
+  entries: {
+    id: string
+    inwardNumber: string
+    quantity: number
+    condition: string
+    custodian: string | null
+    receivedDate: string
+    sourceType: string
+    note: string | null
+  }[]
+}
+
+export type LocationDetail = {
+  location: StorageLocation
+  items: LocationDetailItem[]
+  totalItems: number
+  totalEntries: number
+  totalValue: number
+}
+
+export const listLocationsWithSummary = async (): Promise<LocationWithSummary[]> => {
+  const { data } = await request.get("/inventory/locations/summary")
+  return data.data
+}
+
+export const getLocationDetail = async (id: string): Promise<LocationDetail> => {
+  const { data } = await request.get(`/inventory/locations/${id}/detail`)
+  return data.data
+}
+
 // Item Master
 export const listItems = async (filters?: { category?: string; search?: string; page?: number; limit?: number }): Promise<PaginatedResponse<ItemMaster>> => {
   const params = new URLSearchParams()
