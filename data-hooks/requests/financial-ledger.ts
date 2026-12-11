@@ -115,6 +115,36 @@ export const getCategories = async (): Promise<Record<string, string>> => {
   return data.data
 }
 
+export type CashBookDay = {
+  date: string
+  openingBalance: number
+  closingBalance: number
+  income: number
+  expense: number
+  transactions: FinancialTransaction[]
+}
+
+export type CashBookResponse = {
+  openingBalance: number
+  closingBalance: number
+  totalIncome: number
+  totalExpense: number
+  days: CashBookDay[]
+}
+
+export const getCashBook = async (filters?: { from?: string; to?: string }): Promise<CashBookResponse> => {
+  const params = new URLSearchParams()
+  if (filters?.from) params.set("from", filters.from)
+  if (filters?.to) params.set("to", filters.to)
+  const { data } = await request.get(`/financial-ledger/cash-book?${params.toString()}`)
+  return data.data
+}
+
+export const setOpeningBalance = async (payload: { amount: number; date?: string }): Promise<{ success: boolean }> => {
+  const { data } = await request.post("/financial-ledger/opening-balance", payload)
+  return data.data
+}
+
 export const runBackfill = async (): Promise<{ inserted: number }> => {
   const { data } = await request.post("/financial-ledger/backfill")
   return data.data

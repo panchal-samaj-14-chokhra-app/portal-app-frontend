@@ -4,6 +4,8 @@ import {
   getLedgerSummary,
   getDailySummary,
   getCategories,
+  getCashBook,
+  setOpeningBalance,
   runBackfill,
   type LedgerFilters,
 } from "@/data-hooks/requests/financial-ledger"
@@ -36,6 +38,24 @@ export const useLedgerCategories = () =>
     staleTime: 10 * 60 * 1000,
   })
 
+export const useCashBook = (params?: { from?: string; to?: string }) =>
+  useQuery({
+    queryKey: ["cash-book", params],
+    queryFn: () => getCashBook(params),
+    staleTime: 0,
+  })
+
+export const useSetOpeningBalance = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: setOpeningBalance,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["cash-book"] })
+      qc.invalidateQueries({ queryKey: ["ledger-summary"] })
+    },
+  })
+}
+
 export const useBackfill = () => {
   const qc = useQueryClient()
   return useMutation({
@@ -44,6 +64,7 @@ export const useBackfill = () => {
       qc.invalidateQueries({ queryKey: ["ledger-transactions"] })
       qc.invalidateQueries({ queryKey: ["ledger-summary"] })
       qc.invalidateQueries({ queryKey: ["daily-summary"] })
+      qc.invalidateQueries({ queryKey: ["cash-book"] })
     },
   })
 }
