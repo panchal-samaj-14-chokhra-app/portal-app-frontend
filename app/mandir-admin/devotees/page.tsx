@@ -1,5 +1,5 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+import DevoteeManagement from "@/components/mandir-admin/DevoteeManagement"
 
 export default function Page() {
-  return <ComingSoon title="Devotee Management" description="भक्त रजिस्टर, सदस्यता, डेटाबेस" />
+  return <DevoteeManagement />
 }

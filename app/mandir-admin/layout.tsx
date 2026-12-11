@@ -66,7 +66,7 @@ const SIDEBAR: SidebarEntry[] = [
     group: "PEOPLE & COUNTERS",
     icon: Users,
     items: [
-      { href: "/mandir-admin/devotees", label: "Devotee Management", icon: Heart },
+      { href: "/mandir-admin/devotees", label: "भक्त सूची", icon: Heart },
       { href: "/mandir-admin/duty-register", label: "Staff & Employee", icon: ClipboardList },
       { href: "/mandir-admin/pos", label: "POS & Counter Management", icon: Monitor },
       { href: "/mandir-admin/roles", label: "Roles & Permissions", icon: ShieldCheck },
