@@ -1,5 +1,6 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+"use client"
+import CounterDashboard from "@/components/seva-counter/CounterDashboard"
 
 export default function FinancialDashboardPage() {
-  return <ComingSoon title="Dashboard" description="दैनिक संग्रह, व्यय सारांश, और वित्तीय अवलोकन" />
+  return <CounterDashboard />
 }

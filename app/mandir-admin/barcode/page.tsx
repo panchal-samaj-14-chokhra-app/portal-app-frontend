@@ -1,5 +1,6 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+"use client"
+import BarcodeLibrary from "@/components/superadmin/barcode-library"
 
-export default function Page() {
-  return <ComingSoon title="Barcode Management" description="बारकोड, लेबल, स्कैनिंग" />
+export default function BarcodeManagementPage() {
+  return <BarcodeLibrary />
 }

@@ -1,5 +1,11 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+"use client"
+import BookingHistory from "@/components/seva-counter/BookingHistory"
 
-export default function Page() {
-  return <ComingSoon title="Booking Management" description="सेवा बुकिंग, श्रृंगार बुकिंग, ऑनलाइन बुकिंग" />
+export default function BookingManagementPage() {
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold text-orange-700">Booking Management</h1>
+      <BookingHistory />
+    </div>
+  )
 }

@@ -1,5 +1,6 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+"use client"
+import ShringarBookings from "@/components/superadmin/shringar-bookings"
 
-export default function Page() {
-  return <ComingSoon title="Shringar Management" description="श्रृंगार सेवा, कैलेंडर, बुकिंग" />
+export default function ShringarManagementPage() {
+  return <ShringarBookings />
 }
