@@ -6,6 +6,7 @@ import { format } from "date-fns"
 import {
   Plus, Search, Package, MapPin, ArrowDownToLine, ArrowUpFromLine,
   Loader2, Trash2, Pencil, X, ChevronLeft, ChevronRight, Camera, ImageIcon,
+  Navigation, Check, RotateCcw, Clock, CheckCircle2, AlertCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -25,18 +26,20 @@ import {
   listLocationsWithSummary, getLocationDetail,
   listInward, createInward, deleteInward, uploadInwardPhoto,
   listOutward, createOutward, deleteOutward,
+  getLocationPendingCounts, updateInwardLocation, approveInwardLocation, rejectInwardLocation,
   type ItemMaster, type InventoryConfig, type StorageLocation,
-  type LocationWithSummary, type LocationDetail,
-  type ItemCategory, type SourceType,
+  type LocationWithSummary, type LocationDetail, type LocationPendingCounts,
+  type ItemCategory, type SourceType, type LocationStatus,
 } from "@/data-hooks/requests/inventory"
 
-type Tab = "items" | "inward" | "outward" | "locations"
+type Tab = "items" | "inward" | "outward" | "locations" | "tracking"
 
 const TAB_LABELS: Record<Tab, { label: string; icon: typeof Package }> = {
   items: { label: "आइटम मास्टर", icon: Package },
   inward: { label: "स्टॉक इन", icon: ArrowDownToLine },
   outward: { label: "स्टॉक आउट", icon: ArrowUpFromLine },
   locations: { label: "स्टोरेज", icon: MapPin },
+  tracking: { label: "स्थान ट्रैकिंग", icon: Navigation },
 }
 
 export default function InventoryManagement() {
@@ -73,6 +76,7 @@ export default function InventoryManagement() {
       {tab === "inward" && config && <InwardTab config={config} qc={qc} />}
       {tab === "outward" && config && <OutwardTab config={config} qc={qc} />}
       {tab === "locations" && <LocationsTab qc={qc} />}
+      {tab === "tracking" && config && <LocationTrackingTab config={config} qc={qc} />}
     </div>
   )
 }
@@ -303,7 +307,23 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                     </td>
                     <td className="px-3 py-2 text-right">{inv.quantity}</td>
                     <td className="px-3 py-2 text-right">{inv.totalValue ? `₹${inv.totalValue.toLocaleString()}` : "—"}</td>
-                    <td className="px-3 py-2 text-gray-600">{inv.location?.name || "—"}</td>
+                    <td className="px-3 py-2 text-gray-600">
+                      <div className="flex items-center gap-1.5">
+                        {inv.location?.name || "—"}
+                        {inv.locationStatus && (
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                            inv.locationStatus === "pending" ? "bg-orange-100 text-orange-700" :
+                            inv.locationStatus === "updated" ? "bg-blue-100 text-blue-700" :
+                            inv.locationStatus === "approved" ? "bg-green-100 text-green-700" :
+                            "bg-gray-100 text-gray-700"
+                          }`}>
+                            {inv.locationStatus === "pending" ? "लंबित" :
+                             inv.locationStatus === "updated" ? "पुष्टि हेतु" :
+                             inv.locationStatus === "approved" ? "✓" : ""}
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-3 py-2 text-gray-600">{format(new Date(inv.receivedDate), "dd/MM/yyyy")}</td>
                     <td className="px-3 py-2 text-right">
                       <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => delMut.mutate(inv.id)}>
@@ -792,6 +812,205 @@ function AddLocationDialog({ onClose, qc }: { onClose: () => void; qc: ReturnTyp
           <Button variant="outline" onClick={onClose}>रद्द करें</Button>
           <Button onClick={() => mut.mutate(form)} disabled={!form.name.trim() || mut.isPending} className="bg-orange-500 hover:bg-orange-600">
             {mut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "जोड़ें"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Location Tracking Tab ───────────────────────────────────────
+
+function LocationTrackingTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typeof useQueryClient> }) {
+  const [statusFilter, setStatusFilter] = useState<string>("pending")
+  const [page, setPage] = useState(1)
+  const [updateTarget, setUpdateTarget] = useState<string | null>(null)
+
+  const { data: counts } = useQuery({
+    queryKey: ["inv-location-counts"],
+    queryFn: getLocationPendingCounts,
+  })
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["inv-inward-tracking", statusFilter, page],
+    queryFn: () => listInward({ locationStatus: statusFilter === "all" ? undefined : statusFilter, page, limit: 20 }),
+  })
+
+  const approveMut = useMutation({
+    mutationFn: approveInwardLocation,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] }); qc.invalidateQueries({ queryKey: ["inv-location-counts"] }); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
+  })
+
+  const rejectMut = useMutation({
+    mutationFn: rejectInwardLocation,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] }); qc.invalidateQueries({ queryKey: ["inv-location-counts"] }); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
+  })
+
+  const SUMMARY_CARDS: { key: string; label: string; color: string; bgColor: string; icon: typeof Clock }[] = [
+    { key: "pending", label: "स्थान लंबित", color: "text-orange-700", bgColor: "bg-orange-50 border-orange-200", icon: Clock },
+    { key: "updated", label: "पुष्टि हेतु", color: "text-blue-700", bgColor: "bg-blue-50 border-blue-200", icon: AlertCircle },
+    { key: "approved", label: "स्वीकृत", color: "text-green-700", bgColor: "bg-green-50 border-green-200", icon: CheckCircle2 },
+  ]
+
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-3">
+        {SUMMARY_CARDS.map((c) => {
+          const Icon = c.icon
+          const count = counts?.[c.key as keyof LocationPendingCounts] || 0
+          return (
+            <Card
+              key={c.key}
+              className={`cursor-pointer border ${c.bgColor} ${statusFilter === c.key ? "ring-2 ring-orange-400" : ""}`}
+              onClick={() => { setStatusFilter(c.key); setPage(1) }}
+            >
+              <CardContent className="p-4 flex items-center gap-3">
+                <Icon className={`w-8 h-8 ${c.color}`} />
+                <div>
+                  <p className={`text-2xl font-bold ${c.color}`}>{count}</p>
+                  <p className="text-xs text-gray-600">{c.label}</p>
+                </div>
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1) }}>
+          <SelectTrigger className="w-[200px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">सभी स्थिति</SelectItem>
+            <SelectItem value="pending">स्थान लंबित</SelectItem>
+            <SelectItem value="updated">पुष्टि हेतु</SelectItem>
+            <SelectItem value="approved">स्वीकृत</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-orange-500" /></div>
+      ) : (
+        <>
+          <div className="border rounded-lg overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-orange-50">
+                <tr>
+                  <th className="text-left px-3 py-2 font-medium">इनवर्ड नं.</th>
+                  <th className="text-left px-3 py-2 font-medium">आइटम</th>
+                  <th className="text-left px-3 py-2 font-medium">स्रोत</th>
+                  <th className="text-right px-3 py-2 font-medium">मात्रा</th>
+                  <th className="text-left px-3 py-2 font-medium">किसके पास</th>
+                  <th className="text-left px-3 py-2 font-medium">स्थान</th>
+                  <th className="text-left px-3 py-2 font-medium">स्थिति</th>
+                  <th className="text-right px-3 py-2 font-medium">कार्रवाई</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data?.items.map((inv) => (
+                  <tr key={inv.id} className="border-t hover:bg-gray-50">
+                    <td className="px-3 py-2 font-mono text-xs">{inv.inwardNumber}</td>
+                    <td className="px-3 py-2 font-medium">{inv.item?.name}</td>
+                    <td className="px-3 py-2">
+                      <span className={`text-xs px-2 py-0.5 rounded-full ${
+                        inv.sourceType === "DONATED" ? "bg-green-100 text-green-700" :
+                        inv.sourceType === "PURCHASED" ? "bg-blue-100 text-blue-700" :
+                        "bg-gray-100 text-gray-700"
+                      }`}>
+                        {config.sourceTypes[inv.sourceType] || inv.sourceType}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-right">{inv.quantity}</td>
+                    <td className="px-3 py-2 text-gray-600">{inv.custodian || "—"}</td>
+                    <td className="px-3 py-2 text-gray-600">{inv.location?.name || "—"}</td>
+                    <td className="px-3 py-2">
+                      <span className={`text-xs px-2 py-0.5 rounded-full ${
+                        inv.locationStatus === "pending" ? "bg-orange-100 text-orange-700" :
+                        inv.locationStatus === "updated" ? "bg-blue-100 text-blue-700" :
+                        inv.locationStatus === "approved" ? "bg-green-100 text-green-700" :
+                        "bg-gray-100 text-gray-700"
+                      }`}>
+                        {inv.locationStatus === "pending" ? "स्थान लंबित" :
+                         inv.locationStatus === "updated" ? "पुष्टि हेतु" :
+                         inv.locationStatus === "approved" ? "स्वीकृत" : inv.locationStatus || "—"}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      {inv.locationStatus === "pending" && (
+                        <Button size="sm" className="bg-orange-500 hover:bg-orange-600 h-7 text-xs" onClick={() => setUpdateTarget(inv.id)}>
+                          <MapPin className="w-3 h-3 mr-1" /> स्थान अपडेट करें
+                        </Button>
+                      )}
+                      {inv.locationStatus === "updated" && (
+                        <div className="flex gap-1 justify-end">
+                          <Button size="sm" className="bg-green-600 hover:bg-green-700 h-7 text-xs" disabled={approveMut.isPending} onClick={() => approveMut.mutate(inv.id)}>
+                            {approveMut.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <><Check className="w-3 h-3 mr-1" /> स्वीकृत</>}
+                          </Button>
+                          <Button size="sm" variant="outline" className="border-red-300 text-red-600 hover:bg-red-50 h-7 text-xs" disabled={rejectMut.isPending} onClick={() => rejectMut.mutate(inv.id)}>
+                            {rejectMut.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <><RotateCcw className="w-3 h-3 mr-1" /> वापस</>}
+                          </Button>
+                        </div>
+                      )}
+                      {inv.locationStatus === "approved" && (
+                        <span className="text-xs text-green-600 flex items-center gap-1 justify-end">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {inv.locationApprovedBy && <span>{inv.locationApprovedBy}</span>}
+                          {inv.locationApprovedAt && <span className="text-gray-400">({format(new Date(inv.locationApprovedAt), "dd/MM")})</span>}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {!data?.items.length && (
+                  <tr><td colSpan={8} className="text-center py-8 text-gray-400">कोई रिकॉर्ड नहीं</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          {data && data.total > 20 && (
+            <Pagination page={page} total={data.total} limit={20} onPageChange={setPage} />
+          )}
+        </>
+      )}
+
+      {updateTarget && <UpdateLocationDialog inwardId={updateTarget} onClose={() => setUpdateTarget(null)} qc={qc} />}
+    </>
+  )
+}
+
+function UpdateLocationDialog({ inwardId, onClose, qc }: { inwardId: string; onClose: () => void; qc: ReturnType<typeof useQueryClient> }) {
+  const [locationId, setLocationId] = useState("")
+  const { data: locations } = useQuery({ queryKey: ["inv-locations"], queryFn: listLocations })
+
+  const mut = useMutation({
+    mutationFn: () => updateInwardLocation(inwardId, locationId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] })
+      qc.invalidateQueries({ queryKey: ["inv-location-counts"] })
+      qc.invalidateQueries({ queryKey: ["inv-inward"] })
+      onClose()
+    },
+  })
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle>स्थान अपडेट करें</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div>
+            <Label>स्टोरेज स्थान चुनें *</Label>
+            <Select value={locationId} onValueChange={setLocationId}>
+              <SelectTrigger><SelectValue placeholder="स्थान चुनें" /></SelectTrigger>
+              <SelectContent>
+                {locations?.map((l) => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>रद्द करें</Button>
+          <Button onClick={() => mut.mutate()} disabled={!locationId || mut.isPending} className="bg-orange-500 hover:bg-orange-600">
+            {mut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "अपडेट करें"}
           </Button>
         </DialogFooter>
       </DialogContent>

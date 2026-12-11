@@ -26,6 +26,8 @@ export type StorageLocation = {
   createdAt: string
 }
 
+export type LocationStatus = "pending" | "updated" | "approved" | "rejected"
+
 export type InventoryInward = {
   id: string
   inwardNumber: string
@@ -47,9 +49,20 @@ export type InventoryInward = {
   receivedDate: string
   staffId: string | null
   staffName: string | null
+  locationStatus: LocationStatus | null
+  locationUpdatedBy: string | null
+  locationUpdatedAt: string | null
+  locationApprovedBy: string | null
+  locationApprovedAt: string | null
   createdAt: string
   item: ItemMaster
   location: StorageLocation | null
+}
+
+export type LocationPendingCounts = {
+  pending: number
+  updated: number
+  approved: number
 }
 
 export type InventoryOutward = {
@@ -186,11 +199,12 @@ export const deleteItem = async (id: string): Promise<void> => {
 }
 
 // Inward
-export const listInward = async (filters?: { itemId?: string; sourceType?: string; locationId?: string; page?: number; limit?: number }): Promise<PaginatedResponse<InventoryInward>> => {
+export const listInward = async (filters?: { itemId?: string; sourceType?: string; locationId?: string; locationStatus?: string; page?: number; limit?: number }): Promise<PaginatedResponse<InventoryInward>> => {
   const params = new URLSearchParams()
   if (filters?.itemId) params.set("itemId", filters.itemId)
   if (filters?.sourceType) params.set("sourceType", filters.sourceType)
   if (filters?.locationId) params.set("locationId", filters.locationId)
+  if (filters?.locationStatus) params.set("locationStatus", filters.locationStatus)
   if (filters?.page) params.set("page", String(filters.page))
   if (filters?.limit) params.set("limit", String(filters.limit))
   const { data } = await request.get(`/inventory/inward?${params.toString()}`)
@@ -262,6 +276,27 @@ export const uploadInwardPhoto = async (inwardId: string, photo: File): Promise<
   const { data } = await request.post(`/inventory/inward/${inwardId}/photo`, form, {
     headers: { "Content-Type": "multipart/form-data" },
   })
+  return data.data
+}
+
+// Location Tracking
+export const getLocationPendingCounts = async (): Promise<LocationPendingCounts> => {
+  const { data } = await request.get("/inventory/inward/location-counts")
+  return data.data
+}
+
+export const updateInwardLocation = async (id: string, locationId: string): Promise<InventoryInward> => {
+  const { data } = await request.patch(`/inventory/inward/${id}/location`, { locationId })
+  return data.data
+}
+
+export const approveInwardLocation = async (id: string): Promise<InventoryInward> => {
+  const { data } = await request.patch(`/inventory/inward/${id}/location/approve`)
+  return data.data
+}
+
+export const rejectInwardLocation = async (id: string): Promise<InventoryInward> => {
+  const { data } = await request.patch(`/inventory/inward/${id}/location/reject`)
   return data.data
 }
 
