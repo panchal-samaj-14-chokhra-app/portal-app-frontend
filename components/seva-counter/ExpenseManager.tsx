@@ -44,9 +44,10 @@ import {
 import type { Expense, ExpenseFilters, ExpenseStatus } from "@/data-hooks/requests/expense"
 import { uploadExpenseBillPhoto } from "@/data-hooks/requests/expense"
 import { listItems, type ItemMaster } from "@/data-hooks/requests/inventory"
+import { listAssets } from "@/data-hooks/requests/asset"
 import { useQuery } from "@tanstack/react-query"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Camera, Package } from "lucide-react"
+import { Camera, Package, Wrench, ShoppingCart } from "lucide-react"
 import ExpenseVoucher from "./ExpenseVoucher"
 
 type View = "DASHBOARD" | "ADD" | "HISTORY" | "VOUCHER"
@@ -319,19 +320,27 @@ function AddExpenseView({
   const [billNumber, setBillNumber] = useState("")
   const [note, setNote] = useState("")
   const [step, setStep] = useState<"CATEGORY" | "DETAILS" | "PAYMENT">("CATEGORY")
-  const [isInventoryItem, setIsInventoryItem] = useState(false)
+  const [expenseType, setExpenseType] = useState<"" | "PURCHASE" | "SERVICE" | "MAINTENANCE">("")
   const [inventoryItemId, setInventoryItemId] = useState("")
   const [inventoryQty, setInventoryQty] = useState("1")
+  const [maintenanceAssetId, setMaintenanceAssetId] = useState("")
   const [billPhoto, setBillPhoto] = useState<File | null>(null)
   const [billPhotoPreview, setBillPhotoPreview] = useState<string>("")
 
   const { data: inventoryItems } = useQuery({
     queryKey: ["inv-items-for-expense"],
     queryFn: () => listItems({ limit: 500 }),
-    enabled: isInventoryItem,
+    enabled: expenseType === "PURCHASE",
+  })
+
+  const { data: assetsList } = useQuery({
+    queryKey: ["assets-for-expense"],
+    queryFn: () => listAssets({ limit: 500 }),
+    enabled: expenseType === "MAINTENANCE",
   })
 
   const selectedItem = inventoryItems?.items.find((i) => i.id === inventoryItemId)
+  const selectedAsset = assetsList?.assets.find((a: any) => a.id === maintenanceAssetId)
 
   const handleBillPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -362,9 +371,10 @@ function AddExpenseView({
         paymentMode,
         billNumber: billNumber || undefined,
         note: note || undefined,
-        purchaseType: isInventoryItem ? "INVENTORY_ITEM" : undefined,
-        inventoryItemId: isInventoryItem && inventoryItemId ? inventoryItemId : undefined,
-        inventoryQty: isInventoryItem && inventoryQty ? Number(inventoryQty) : undefined,
+        purchaseType: expenseType || undefined,
+        inventoryItemId: expenseType === "PURCHASE" && inventoryItemId ? inventoryItemId : undefined,
+        inventoryQty: expenseType === "PURCHASE" && inventoryQty ? Number(inventoryQty) : undefined,
+        maintenanceAssetId: expenseType === "MAINTENANCE" && maintenanceAssetId ? maintenanceAssetId : undefined,
       })
 
       if (billPhoto) {
@@ -546,22 +556,36 @@ function AddExpenseView({
               </div>
             </div>
 
-            {/* Inventory Item Linking */}
+            {/* Expense Type Selection */}
             <div className="border border-dashed border-orange-200 rounded-lg p-3 bg-orange-50/30">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isInventoryItem}
-                  onChange={(e) => {
-                    setIsInventoryItem(e.target.checked)
-                    if (!e.target.checked) { setInventoryItemId(""); setInventoryQty("1") }
-                  }}
-                  className="rounded border-orange-300 text-orange-500 focus:ring-orange-500"
-                />
-                <Package className="h-4 w-4 text-orange-500" />
-                <span className="text-sm font-medium text-gray-700">यह खर्च इन्वेंटरी आइटम की खरीद है</span>
-              </label>
-              {isInventoryItem && (
+              <Label className="text-xs text-gray-600 mb-2 block">खर्च का प्रकार</Label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { key: "PURCHASE" as const, label: "खरीद", icon: ShoppingCart, desc: "इन्वेंटरी में जुड़ेगा" },
+                  { key: "SERVICE" as const, label: "सेवा", icon: FileText, desc: "केवल वाउचर" },
+                  { key: "MAINTENANCE" as const, label: "रखरखाव", icon: Wrench, desc: "एसेट लॉग में जुड़ेगा" },
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => {
+                      setExpenseType(expenseType === opt.key ? "" : opt.key)
+                      setInventoryItemId(""); setInventoryQty("1"); setMaintenanceAssetId("")
+                    }}
+                    className={`flex flex-col items-center gap-1 p-2 rounded-lg border text-center transition-all ${
+                      expenseType === opt.key
+                        ? "border-orange-500 bg-orange-50 text-orange-700"
+                        : "border-gray-200 hover:border-orange-300 text-gray-600"
+                    }`}
+                  >
+                    <opt.icon className="h-4 w-4" />
+                    <span className="text-xs font-medium">{opt.label}</span>
+                    <span className="text-[10px] text-gray-400">{opt.desc}</span>
+                  </button>
+                ))}
+              </div>
+
+              {expenseType === "PURCHASE" && (
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <Label className="text-xs text-gray-600">आइटम चुनें *</Label>
@@ -590,6 +614,31 @@ function AddExpenseView({
                     स्वीकृत होने पर यह आइटम अपने आप इन्वेंटरी स्टॉक में जुड़ जाएगा
                   </p>
                 </div>
+              )}
+
+              {expenseType === "MAINTENANCE" && (
+                <div className="mt-3">
+                  <Label className="text-xs text-gray-600">किस एसेट का रखरखाव? *</Label>
+                  <Select value={maintenanceAssetId} onValueChange={setMaintenanceAssetId}>
+                    <SelectTrigger><SelectValue placeholder="एसेट चुनें..." /></SelectTrigger>
+                    <SelectContent>
+                      {assetsList?.assets.map((asset: any) => (
+                        <SelectItem key={asset.id} value={asset.id}>
+                          {asset.name} — {asset.location || "कोई स्थान नहीं"}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-orange-600 mt-1">
+                    स्वीकृत होने पर यह एसेट के रखरखाव लॉग में अपने आप जुड़ जाएगा
+                  </p>
+                </div>
+              )}
+
+              {expenseType === "SERVICE" && (
+                <p className="text-xs text-gray-500 mt-2">
+                  सेवा खर्च — केवल वाउचर बनेगा, कोई इन्वेंटरी/एसेट लिंक नहीं
+                </p>
               )}
             </div>
 
@@ -674,7 +723,15 @@ function AddExpenseView({
                     <span className="font-medium">{vendorName}</span>
                   </div>
                 )}
-                {isInventoryItem && selectedItem && (
+                {expenseType && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">प्रकार:</span>
+                    <Badge variant="outline" className="text-orange-700 border-orange-300">
+                      {expenseType === "PURCHASE" ? "खरीद" : expenseType === "SERVICE" ? "सेवा" : "रखरखाव"}
+                    </Badge>
+                  </div>
+                )}
+                {expenseType === "PURCHASE" && selectedItem && (
                   <>
                     <div className="flex justify-between">
                       <span className="text-gray-600">इन्वेंटरी आइटम:</span>
@@ -685,6 +742,12 @@ function AddExpenseView({
                       <span className="font-medium">{inventoryQty}</span>
                     </div>
                   </>
+                )}
+                {expenseType === "MAINTENANCE" && selectedAsset && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">एसेट:</span>
+                    <span className="font-medium text-orange-700">{selectedAsset.name}</span>
+                  </div>
                 )}
                 {billPhoto && (
                   <div className="flex justify-between">

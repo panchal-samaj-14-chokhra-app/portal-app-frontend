@@ -99,6 +99,7 @@ export const createExpense = async (payload: {
   purchaseType?: string
   inventoryItemId?: string
   inventoryQty?: number
+  maintenanceAssetId?: string
 }): Promise<Expense> => {
   const { data } = await request.post("/expenses", payload)
   return data.data
