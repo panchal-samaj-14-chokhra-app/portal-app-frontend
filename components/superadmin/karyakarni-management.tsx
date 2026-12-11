@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Plus, Pencil, Trash2, Loader2, UserCog, Upload, Save, ArrowLeft, Users, CheckCircle, Circle, ChevronUp, ChevronDown } from "lucide-react"
+import { Plus, Pencil, Trash2, Loader2, UserCog, Upload, Save, ArrowLeft, Users, CheckCircle, Circle } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -290,12 +290,13 @@ function SessionsList({
   const remove  = useDeleteSession()
   const reorder = useReorderSessions()
 
-  const moveSession = (index: number, direction: "up" | "down") => {
-    if (!sessions) return
-    const newIndex = direction === "up" ? index - 1 : index + 1
-    if (newIndex < 0 || newIndex >= sessions.length) return
+  const handleRankChange = (sessionId: string, newRank: number) => {
+    if (!sessions || newRank < 1 || newRank > sessions.length) return
+    const oldIndex = sessions.findIndex(s => s.id === sessionId)
+    if (oldIndex === -1) return
     const reordered = [...sessions]
-    ;[reordered[index], reordered[newIndex]] = [reordered[newIndex], reordered[index]]
+    const [moved] = reordered.splice(oldIndex, 1)
+    reordered.splice(newRank - 1, 0, moved)
     reorder.mutate(reordered.map(s => s.id))
   }
 
@@ -352,18 +353,21 @@ function SessionsList({
                 <div key={s.id}
                   onClick={() => onSelect(s)}
                   className="flex items-center gap-3 p-4 rounded-xl border border-gray-100 bg-[#FDF8F0] hover:border-[#8B0000]/30 hover:shadow-md cursor-pointer transition-all group">
-                  <div className="flex flex-col gap-0.5 shrink-0">
-                    <Button size="icon" variant="ghost" className="h-6 w-6 text-gray-400 hover:text-orange-600 hover:bg-orange-50 disabled:opacity-30"
-                      disabled={idx === 0 || reorder.isPending}
-                      onClick={e => { e.stopPropagation(); moveSession(idx, "up") }}>
-                      <ChevronUp className="w-4 h-4" />
-                    </Button>
-                    <Button size="icon" variant="ghost" className="h-6 w-6 text-gray-400 hover:text-orange-600 hover:bg-orange-50 disabled:opacity-30"
-                      disabled={idx === sessions.length - 1 || reorder.isPending}
-                      onClick={e => { e.stopPropagation(); moveSession(idx, "down") }}>
-                      <ChevronDown className="w-4 h-4" />
-                    </Button>
-                  </div>
+                  <input
+                    type="number"
+                    min={1}
+                    max={sessions.length}
+                    defaultValue={idx + 1}
+                    key={`${s.id}-${idx}`}
+                    disabled={reorder.isPending}
+                    onClick={e => e.stopPropagation()}
+                    onBlur={e => {
+                      const val = parseInt(e.target.value)
+                      if (!isNaN(val) && val !== idx + 1) handleRankChange(s.id, val)
+                    }}
+                    onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur() }}
+                    className="w-10 h-10 text-center text-sm font-bold text-orange-700 bg-orange-50 border border-orange-200 rounded-lg shrink-0 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-200 disabled:opacity-50"
+                  />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="font-bold text-gray-800 text-sm truncate">{s.name}</h4>
