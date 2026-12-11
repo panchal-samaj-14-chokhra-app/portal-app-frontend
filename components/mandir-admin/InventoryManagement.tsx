@@ -1,12 +1,13 @@
 "use client"
 
 import { useState, useCallback } from "react"
+import { toast } from "sonner"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { format } from "date-fns"
 import {
   Plus, Search, Package, MapPin, ArrowDownToLine, ArrowUpFromLine,
   Loader2, Trash2, Pencil, X, ChevronLeft, ChevronRight, Camera, ImageIcon,
-  Navigation, Check, RotateCcw, Clock, CheckCircle2, AlertCircle,
+  Navigation, Check, RotateCcw, Clock, CheckCircle2, AlertCircle, Shield,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,7 +25,7 @@ import {
   getInventoryConfig, listItems, createItem, deleteItem,
   listLocations, createLocation, deleteLocation,
   listLocationsWithSummary, getLocationDetail,
-  listInward, createInward, deleteInward, uploadInwardPhoto,
+  listInward, createInward, deleteInward, uploadInwardPhoto, convertToAsset,
   listOutward, createOutward, deleteOutward,
   getLocationPendingCounts, updateInwardLocation, approveInwardLocation, rejectInwardLocation,
   type ItemMaster, type InventoryConfig, type StorageLocation,
@@ -246,6 +247,12 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
     onSuccess: () => qc.invalidateQueries({ queryKey: ["inv-inward"] }),
   })
 
+  const assetMut = useMutation({
+    mutationFn: (id: string) => convertToAsset(id),
+    onSuccess: () => { toast.success("एसेट में जोड़ दिया गया"); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
+    onError: (err: any) => toast.error(err?.response?.data?.message || "एसेट नहीं बन पाया"),
+  })
+
   return (
     <>
       <div className="flex flex-wrap gap-2 items-end">
@@ -325,7 +332,12 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                       </div>
                     </td>
                     <td className="px-3 py-2 text-gray-600">{format(new Date(inv.receivedDate), "dd/MM/yyyy")}</td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-3 py-2 text-right flex gap-1 justify-end">
+                      {inv.item?.isDurable && (
+                        <Button size="sm" variant="ghost" className="text-blue-600 h-7 text-xs gap-1" disabled={assetMut.isPending} onClick={() => assetMut.mutate(inv.id)} title="एसेट में जोड़ें">
+                          <Shield className="w-3.5 h-3.5" /> एसेट
+                        </Button>
+                      )}
                       <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => delMut.mutate(inv.id)}>
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>

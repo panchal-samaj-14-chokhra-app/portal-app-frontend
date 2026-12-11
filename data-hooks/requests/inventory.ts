@@ -300,6 +300,11 @@ export const rejectInwardLocation = async (id: string): Promise<InventoryInward>
   return data.data
 }
 
+export const convertToAsset = async (id: string, category?: string) => {
+  const { data } = await request.post(`/inventory/inward/${id}/convert-to-asset`, { category })
+  return data.data
+}
+
 // Dashboard
 export const getStockSummary = async () => {
   const { data } = await request.get("/inventory/dashboard")
