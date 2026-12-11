@@ -14,6 +14,8 @@ import {
   Image as ImageIcon,
   X,
   Loader2,
+  PackageCheck,
+  Clock,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -35,9 +37,11 @@ import {
 import {
   useDonationList,
   useDonationDetail,
+  useDonationCollectors,
 } from "@/data-hooks/mutation-query/usePhysicalDonation"
 import type { PhysicalDonation } from "@/data-hooks/requests/physical-donation"
 import { useRef } from "react"
+import Link from "next/link"
 
 const CATEGORY_LABELS: Record<string, string> = {
   metal: "धातु दान",
@@ -56,8 +60,10 @@ export default function DonationHistory() {
   const [category, setCategory] = useState("")
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
+  const [staffId, setStaffId] = useState("")
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
+  const { data: collectors } = useDonationCollectors()
   const { data, isLoading } = useDonationList({
     page,
     limit: 20,
@@ -65,6 +71,7 @@ export default function DonationHistory() {
     category: category || undefined,
     from: dateFrom || undefined,
     to: dateTo || undefined,
+    staffId: staffId || undefined,
   })
 
   const { data: detail } = useDonationDetail(selectedId)
@@ -109,7 +116,7 @@ export default function DonationHistory() {
           {/* Filters */}
           <Card>
             <CardContent className="p-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                 <div className="relative lg:col-span-2">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
@@ -126,6 +133,13 @@ export default function DonationHistory() {
                     <SelectItem value="metal">धातु दान</SelectItem>
                     <SelectItem value="clothing">वस्त्र दान</SelectItem>
                     <SelectItem value="food">अन्न दान</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={staffId} onValueChange={(v) => { setStaffId(v === "all" ? "" : v); setPage(1) }}>
+                  <SelectTrigger className="min-h-[44px]"><SelectValue placeholder="सभी काउंटर" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">सभी काउंटर</SelectItem>
+                    {collectors?.map((c) => <SelectItem key={c.staffId} value={c.staffId}>{c.staffName}</SelectItem>)}
                   </SelectContent>
                 </Select>
                 <Input
@@ -167,6 +181,7 @@ export default function DonationHistory() {
                         <th className="px-4 py-3 font-semibold hidden md:table-cell">वस्तुएं</th>
                         <th className="px-4 py-3 font-semibold hidden lg:table-cell">दिनांक</th>
                         <th className="px-4 py-3 font-semibold hidden lg:table-cell">काउंटर</th>
+                        <th className="px-4 py-3 font-semibold hidden md:table-cell">इन्वेंटरी</th>
                         <th className="px-4 py-3 font-semibold text-right">कार्रवाई</th>
                       </tr>
                     </thead>
@@ -201,6 +216,21 @@ export default function DonationHistory() {
                             </td>
                             <td className="px-4 py-3 hidden lg:table-cell text-muted-foreground text-xs">
                               {d.staffName || "—"}
+                            </td>
+                            <td className="px-4 py-3 hidden md:table-cell">
+                              {d.inventoryStatus === "done" ? (
+                                <Badge className="bg-green-100 text-green-700 text-xs gap-1">
+                                  <PackageCheck className="h-3 w-3" /> पूर्ण
+                                </Badge>
+                              ) : d.inventoryStatus === "pending" ? (
+                                <Link href="/mandir-admin/inventory">
+                                  <Badge className="bg-yellow-100 text-yellow-700 text-xs gap-1 cursor-pointer hover:bg-yellow-200">
+                                    <Clock className="h-3 w-3" /> {d.pendingCount} पेंडिंग
+                                  </Badge>
+                                </Link>
+                              ) : (
+                                <span className="text-xs text-gray-400">—</span>
+                              )}
                             </td>
                             <td className="px-4 py-3 text-right">
                               <Button

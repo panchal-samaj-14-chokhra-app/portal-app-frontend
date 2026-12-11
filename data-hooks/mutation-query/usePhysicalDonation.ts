@@ -13,6 +13,7 @@ import {
   getBlankBarcode,
   assignBarcode,
   getPhysicalDashboard,
+  getDonationCollectors,
   type DonationFilters,
   type BlankBarcodeFilters,
 } from "@/data-hooks/requests/physical-donation"
@@ -115,6 +116,13 @@ export const useAssignBarcode = () => {
     },
   })
 }
+
+export const useDonationCollectors = () =>
+  useQuery({
+    queryKey: ["physical-donation-collectors"],
+    queryFn: getDonationCollectors,
+    staleTime: 5 * 60 * 1000,
+  })
 
 export const usePhysicalDashboard = (filters?: { from?: string; to?: string }) =>
   useQuery({

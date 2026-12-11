@@ -55,6 +55,13 @@ export type PhysicalDonation = {
   updatedAt: string
   items: DonationItem[]
   photos: DonationPhoto[]
+  inventoryStatus?: "none" | "pending" | "done"
+  pendingCount?: number
+}
+
+export type DonationCollector = {
+  staffId: string
+  staffName: string
 }
 
 export type DonationConfig = {
@@ -77,6 +84,7 @@ export type DonationFilters = {
   category?: string
   from?: string
   to?: string
+  staffId?: string
 }
 
 export const getConfig = async (): Promise<DonationConfig> => {
@@ -130,8 +138,14 @@ export const listDonations = async (filters: DonationFilters): Promise<DonationL
   if (filters.category) params.set("category", filters.category)
   if (filters.from) params.set("from", filters.from)
   if (filters.to) params.set("to", filters.to)
+  if (filters.staffId) params.set("staffId", filters.staffId)
   const { data } = await request.get(`/physical-donation/list?${params.toString()}`)
   return data
+}
+
+export const getDonationCollectors = async (): Promise<DonationCollector[]> => {
+  const { data } = await request.get("/physical-donation/collectors")
+  return data.data
 }
 
 export const listBarcodes = async (filters: DonationFilters): Promise<BarcodeListResponse> => {
