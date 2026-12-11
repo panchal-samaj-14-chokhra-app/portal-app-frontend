@@ -122,48 +122,46 @@ function SidebarNav({
     setOpenGroups((prev) => ({ ...prev, [group]: !prev[group] }))
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-0.5">
       {entries.map((entry) => {
         if (isGroup(entry)) {
           const GroupIcon = entry.icon
           const open = openGroups[entry.group] !== false
           const anyActive = entry.items.some((i) => isActive(i.href))
           return (
-            <div key={entry.group}>
+            <div key={entry.group} className="mt-3 first:mt-0">
               <button
                 onClick={() => toggleGroup(entry.group)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-sm font-semibold transition-all duration-200 ${
-                  anyActive
-                    ? "text-orange-700 bg-orange-50"
-                    : "text-gray-500 hover:text-gray-700 hover:bg-gray-50"
-                }`}
+                className="w-full flex items-center justify-between px-2 py-1 group"
               >
-                <span className="flex items-center gap-2">
-                  <GroupIcon className="w-4 h-4" />
+                <span className={`flex items-center gap-1.5 text-[10px] font-semibold tracking-wider uppercase ${
+                  anyActive ? "text-orange-600" : "text-gray-400 group-hover:text-gray-500"
+                }`}>
+                  <GroupIcon className="w-3 h-3" />
                   {entry.group}
                 </span>
                 <ChevronDown
-                  className={`w-4 h-4 transition-transform duration-200 ${open ? "" : "-rotate-90"}`}
+                  className={`w-3 h-3 text-gray-400 transition-transform duration-200 ${open ? "" : "-rotate-90"}`}
                 />
               </button>
               {open && (
-                <div className="ml-3 pl-3 border-l border-orange-200 mt-1 space-y-1">
+                <div className="mt-0.5 space-y-px">
                   {entry.items.map((item) => {
                     const Icon = item.icon
                     const active = isActive(item.href)
                     return (
-                      <Link key={item.href} href={item.href} onClick={onLinkClick}>
-                        <Button
-                          variant={active ? "default" : "ghost"}
-                          className={`w-full justify-start text-left font-medium transition-all duration-200 ${
-                            active
-                              ? "bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-lg"
-                              : "text-gray-700 hover:bg-orange-50 hover:text-orange-800"
-                          }`}
-                        >
-                          <Icon className="w-5 h-5 mr-3" />
-                          {item.label}
-                        </Button>
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={onLinkClick}
+                        className={`flex items-center gap-2 px-2 py-1.5 rounded-md text-[13px] transition-colors duration-150 ${
+                          active
+                            ? "bg-orange-500 text-white font-medium shadow-sm"
+                            : "text-gray-600 hover:bg-orange-50 hover:text-orange-700"
+                        }`}
+                      >
+                        <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${active ? "text-white" : "text-gray-400"}`} />
+                        {item.label}
                       </Link>
                     )
                   })}
@@ -176,18 +174,18 @@ function SidebarNav({
         const Icon = entry.icon
         const active = isActive(entry.href)
         return (
-          <Link key={entry.href} href={entry.href} onClick={onLinkClick}>
-            <Button
-              variant={active ? "default" : "ghost"}
-              className={`w-full justify-start text-left font-medium transition-all duration-200 ${
-                active
-                  ? "bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-lg"
-                  : "text-gray-700 hover:bg-orange-50 hover:text-orange-800"
-              }`}
-            >
-              <Icon className="w-5 h-5 mr-3" />
-              {entry.label}
-            </Button>
+          <Link
+            key={entry.href}
+            href={entry.href}
+            onClick={onLinkClick}
+            className={`flex items-center gap-2 px-2 py-1.5 rounded-md text-[13px] transition-colors duration-150 ${
+              active
+                ? "bg-orange-500 text-white font-medium shadow-sm"
+                : "text-gray-600 hover:bg-orange-50 hover:text-orange-700"
+            }`}
+          >
+            <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${active ? "text-white" : "text-gray-400"}`} />
+            {entry.label}
           </Link>
         )
       })}
@@ -334,8 +332,8 @@ export default function MandirAdminLayout({ children }: { children: React.ReactN
 
       <div className="flex items-start">
         {/* Desktop Sidebar */}
-        <aside className="hidden md:flex md:flex-col w-64 shrink-0 bg-white border-r shadow-sm max-h-[calc(100vh-6rem)] sticky top-0">
-          <nav className="flex-1 p-4 overflow-y-auto">
+        <aside className="hidden md:flex md:flex-col w-56 shrink-0 bg-white border-r shadow-sm max-h-[calc(100vh-6rem)] sticky top-0">
+          <nav className="flex-1 px-2 py-3 overflow-y-auto">
             <SidebarNav entries={SIDEBAR} isActive={isActive} />
           </nav>
         </aside>
