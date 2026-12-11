@@ -175,76 +175,99 @@ export default function DonationHistory() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b bg-gray-50/80 text-left">
-                        <th className="px-4 py-3 font-semibold">रसीद नं.</th>
-                        <th className="px-4 py-3 font-semibold">दाता</th>
-                        <th className="px-4 py-3 font-semibold hidden sm:table-cell">श्रेणी</th>
-                        <th className="px-4 py-3 font-semibold hidden md:table-cell">वस्तुएं</th>
-                        <th className="px-4 py-3 font-semibold hidden lg:table-cell">दिनांक</th>
-                        <th className="px-4 py-3 font-semibold hidden lg:table-cell">काउंटर</th>
-                        <th className="px-4 py-3 font-semibold hidden md:table-cell">इन्वेंटरी</th>
-                        <th className="px-4 py-3 font-semibold text-right">कार्रवाई</th>
+                        <th className="px-3 py-3 font-semibold whitespace-nowrap">रसीद नं.</th>
+                        <th className="px-3 py-3 font-semibold whitespace-nowrap">दाता</th>
+                        <th className="px-3 py-3 font-semibold whitespace-nowrap">वस्तु विवरण</th>
+                        <th className="px-3 py-3 font-semibold whitespace-nowrap">वज़न/मात्रा</th>
+                        <th className="px-3 py-3 font-semibold whitespace-nowrap">बारकोड</th>
+                        <th className="px-3 py-3 font-semibold whitespace-nowrap">दिनांक</th>
+                        <th className="px-3 py-3 font-semibold whitespace-nowrap">काउंटर</th>
+                        <th className="px-3 py-3 font-semibold whitespace-nowrap">इन्वेंटरी</th>
+                        <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">देखें</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
-                      {data.donations.map((d) => {
-                        const cats = [...new Set(d.items.map((it) => it.category))]
-                        return (
-                          <tr key={d.id} className="hover:bg-gray-50/50">
-                            <td className="px-4 py-3 font-mono text-xs text-orange-700">
-                              {d.receiptNumber}
-                            </td>
-                            <td className="px-4 py-3">
-                              <p className="font-medium">{d.donorName}</p>
-                              {d.donorPhone && (
-                                <p className="text-xs text-muted-foreground">{d.donorPhone}</p>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 hidden sm:table-cell">
-                              <div className="flex flex-wrap gap-1">
-                                {cats.map((c) => (
-                                  <Badge key={c} variant="outline" className="text-xs">
-                                    {CATEGORY_LABELS[c] || c}
-                                  </Badge>
-                                ))}
+                      {data.donations.map((d) => (
+                        <tr key={d.id} className="hover:bg-gray-50/50 align-top">
+                          <td className="px-3 py-3 font-mono text-xs text-orange-700 whitespace-nowrap">
+                            {d.receiptNumber}
+                          </td>
+                          <td className="px-3 py-3 min-w-[140px]">
+                            <p className="font-medium">{d.donorName}</p>
+                            {d.donorPhone && <p className="text-xs text-muted-foreground">{d.donorPhone}</p>}
+                            {d.donorAddress && <p className="text-xs text-muted-foreground truncate max-w-[160px]" title={d.donorAddress}>{d.donorAddress}</p>}
+                          </td>
+                          <td className="px-3 py-3 min-w-[180px]">
+                            {d.items.map((it, i) => (
+                              <div key={i} className={i > 0 ? "mt-1 pt-1 border-t border-dashed border-gray-200" : ""}>
+                                <p className="font-medium text-xs">
+                                  <Badge variant="outline" className="text-[10px] mr-1 py-0">{CATEGORY_LABELS[it.category] || it.category}</Badge>
+                                  {it.itemType}
+                                </p>
+                                {it.description && <p className="text-xs text-gray-500 truncate max-w-[180px]" title={it.description}>{it.description}</p>}
+                                {it.color && <p className="text-xs text-gray-400">रंग: {it.color}</p>}
                               </div>
-                            </td>
-                            <td className="px-4 py-3 hidden md:table-cell text-muted-foreground">
-                              {d.items.length} वस्तु
-                            </td>
-                            <td className="px-4 py-3 hidden lg:table-cell text-muted-foreground text-xs">
-                              {format(new Date(d.createdAt), "dd/MM/yyyy hh:mm a")}
-                            </td>
-                            <td className="px-4 py-3 hidden lg:table-cell text-muted-foreground text-xs">
-                              {d.staffName || "—"}
-                            </td>
-                            <td className="px-4 py-3 hidden md:table-cell">
-                              {d.inventoryStatus === "done" ? (
-                                <Badge className="bg-green-100 text-green-700 text-xs gap-1">
-                                  <PackageCheck className="h-3 w-3" /> पूर्ण
+                            ))}
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            {d.items.map((it, i) => (
+                              <div key={i} className={`text-xs ${i > 0 ? "mt-1 pt-1 border-t border-dashed border-gray-200" : ""}`}>
+                                {it.weight != null && it.weight > 0 && (
+                                  <span className="font-medium">{it.weight} {UNIT_LABELS[it.weightUnit || ""] || it.weightUnit}</span>
+                                )}
+                                {(it.quantity || 0) > 1 && (
+                                  <span className="text-gray-500">{it.weight ? " × " : ""}{it.quantity} पीस</span>
+                                )}
+                                {(!it.weight && (!it.quantity || it.quantity <= 1)) && <span className="text-gray-400">—</span>}
+                              </div>
+                            ))}
+                          </td>
+                          <td className="px-3 py-3">
+                            {d.items.map((it, i) => (
+                              <div key={i} className={`text-xs font-mono ${i > 0 ? "mt-1 pt-1 border-t border-dashed border-gray-200" : ""}`}>
+                                {it.serialNumber ? (
+                                  <span className="text-orange-600">{it.serialNumber}</span>
+                                ) : (
+                                  <span className="text-gray-400">—</span>
+                                )}
+                              </div>
+                            ))}
+                          </td>
+                          <td className="px-3 py-3 text-muted-foreground text-xs whitespace-nowrap">
+                            {format(new Date(d.createdAt), "dd/MM/yyyy")}
+                            <br />
+                            <span className="text-[10px]">{format(new Date(d.createdAt), "hh:mm a")}</span>
+                          </td>
+                          <td className="px-3 py-3 text-muted-foreground text-xs whitespace-nowrap">
+                            {d.staffName || "—"}
+                          </td>
+                          <td className="px-3 py-3">
+                            {d.inventoryStatus === "done" ? (
+                              <Badge className="bg-green-100 text-green-700 text-xs gap-1">
+                                <PackageCheck className="h-3 w-3" /> पूर्ण
+                              </Badge>
+                            ) : d.inventoryStatus === "pending" ? (
+                              <Link href="/mandir-admin/inventory">
+                                <Badge className="bg-yellow-100 text-yellow-700 text-xs gap-1 cursor-pointer hover:bg-yellow-200">
+                                  <Clock className="h-3 w-3" /> {d.pendingCount} पेंडिंग
                                 </Badge>
-                              ) : d.inventoryStatus === "pending" ? (
-                                <Link href="/mandir-admin/inventory">
-                                  <Badge className="bg-yellow-100 text-yellow-700 text-xs gap-1 cursor-pointer hover:bg-yellow-200">
-                                    <Clock className="h-3 w-3" /> {d.pendingCount} पेंडिंग
-                                  </Badge>
-                                </Link>
-                              ) : (
-                                <span className="text-xs text-gray-400">—</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-orange-600"
-                                onClick={() => setSelectedId(d.id)}
-                              >
-                                <Eye className="h-4 w-4" />
-                              </Button>
-                            </td>
-                          </tr>
-                        )
-                      })}
+                              </Link>
+                            ) : (
+                              <span className="text-xs text-gray-400">—</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-orange-600"
+                              onClick={() => setSelectedId(d.id)}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>

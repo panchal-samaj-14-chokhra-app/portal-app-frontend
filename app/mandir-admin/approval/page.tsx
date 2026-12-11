@@ -1,5 +1,10 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+import ApprovalCenter from "@/components/mandir-admin/ApprovalCenter"
 
 export default function ApprovalPage() {
-  return <ComingSoon title="Approval Center" description="कर्मचारी → प्रबंधक → कोषाध्यक्ष अनुमोदन प्रवाह" />
+  return (
+    <div className="p-6 max-w-6xl mx-auto space-y-4">
+      <h1 className="text-2xl font-bold text-orange-700">लंबित अनुमोदन</h1>
+      <ApprovalCenter />
+    </div>
+  )
 }

@@ -35,6 +35,7 @@ export type Expense = {
   approvedBy: string | null
   approvedAt: string | null
   staffId: string | null
+  purchaseType: string | null
   staffName: string | null
   createdAt: string
   updatedAt: string
