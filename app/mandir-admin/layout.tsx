@@ -39,7 +39,7 @@ const SIDEBAR: SidebarEntry[] = [
     items: [
       { href: "/mandir-admin/nakad-daan", label: "नकद दान", icon: HandCoins },
       { href: "/mandir-admin/donation-box", label: "दान पेटी", icon: Archive },
-      { href: "/mandir-admin/website-donation", label: "वेबसाइट दान", icon: Globe },
+      { href: "/mandir-admin/mandir?section=donations", label: "ऑनलाइन दान", icon: Globe },
       { href: "/mandir-admin/vastu-daan", label: "वस्तु दान", icon: Gift },
     ],
   },
