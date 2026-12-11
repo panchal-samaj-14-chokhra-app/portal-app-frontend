@@ -54,6 +54,12 @@ export type CashDonationFilters = {
   purpose?: string
   from?: string
   to?: string
+  staffId?: string
+}
+
+export type Collector = {
+  staffId: string
+  staffName: string
 }
 
 export type CashDashboardStats = {
@@ -105,8 +111,14 @@ export const listCashDonations = async (filters: CashDonationFilters): Promise<C
   if (filters.purpose) params.set("purpose", filters.purpose)
   if (filters.from) params.set("from", filters.from)
   if (filters.to) params.set("to", filters.to)
+  if (filters.staffId) params.set("staffId", filters.staffId)
   const { data } = await request.get(`/cash-donation/list?${params.toString()}`)
   return data
+}
+
+export const getCollectors = async (): Promise<Collector[]> => {
+  const { data } = await request.get("/cash-donation/collectors")
+  return data.data
 }
 
 export const getCashDashboard = async (filters?: { from?: string; to?: string }): Promise<CashDashboardStats> => {

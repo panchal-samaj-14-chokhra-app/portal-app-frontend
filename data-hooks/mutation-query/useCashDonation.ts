@@ -5,6 +5,7 @@ import {
   listCashDonations,
   getCashDonationById,
   getCashDashboard,
+  getCollectors,
   type CashDonationFilters,
 } from "@/data-hooks/requests/cash-donation"
 
@@ -35,6 +36,13 @@ export const useCashDonationDetail = (id: string | null) =>
     queryKey: ["cash-donation", id],
     queryFn: () => getCashDonationById(id!),
     enabled: !!id,
+  })
+
+export const useCollectors = () =>
+  useQuery({
+    queryKey: ["cash-donation-collectors"],
+    queryFn: getCollectors,
+    staleTime: 5 * 60 * 1000,
   })
 
 export const useCashDashboard = (filters?: { from?: string; to?: string }) =>

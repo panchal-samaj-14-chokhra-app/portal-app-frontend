@@ -14,7 +14,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
-import { useCashDonationList } from "@/data-hooks/mutation-query/useCashDonation"
+import { useCashDonationList, useCollectors } from "@/data-hooks/mutation-query/useCashDonation"
 import type { CashDonation } from "@/data-hooks/requests/cash-donation"
 
 const PURPOSE_MAP: Record<string, string> = {
@@ -34,11 +34,13 @@ export default function CashDonationHistory() {
   const [purpose, setPurpose] = useState("")
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
+  const [staffId, setStaffId] = useState("")
   const [detail, setDetail] = useState<CashDonation | null>(null)
   const detailRef = useRef<HTMLDivElement>(null)
 
+  const { data: collectors } = useCollectors()
   const { data, isLoading } = useCashDonationList({
-    page, limit: 20, search: search || undefined, purpose: purpose || undefined, from: dateFrom || undefined, to: dateTo || undefined,
+    page, limit: 20, search: search || undefined, purpose: purpose || undefined, from: dateFrom || undefined, to: dateTo || undefined, staffId: staffId || undefined,
   })
 
   const fmt = (n: number) => `₹${n.toLocaleString("hi-IN")}`
@@ -72,7 +74,7 @@ export default function CashDonationHistory() {
         {/* Filters */}
         <Card>
           <CardContent className="p-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
               <div className="relative lg:col-span-2">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                 <Input placeholder="नाम, मोबाइल या रसीद नं." className="pl-10" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
@@ -82,6 +84,13 @@ export default function CashDonationHistory() {
                 <SelectContent>
                   <SelectItem value="all">सभी उपलक्ष्य</SelectItem>
                   {Object.entries(PURPOSE_MAP).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={staffId} onValueChange={(v) => { setStaffId(v === "all" ? "" : v); setPage(1) }}>
+                <SelectTrigger><SelectValue placeholder="सभी काउंटर" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">सभी काउंटर</SelectItem>
+                  {collectors?.map((c) => <SelectItem key={c.staffId} value={c.staffId}>{c.staffName}</SelectItem>)}
                 </SelectContent>
               </Select>
               <Input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1) }} />
@@ -107,6 +116,7 @@ export default function CashDonationHistory() {
                       <th className="p-3 text-left">उपलक्ष्य</th>
                       <th className="p-3 text-center">भुगतान</th>
                       <th className="p-3 text-right">राशि</th>
+                      <th className="p-3 text-left">काउंटर</th>
                       <th className="p-3 text-left">दिनांक</th>
                       <th className="p-3 text-center w-16"></th>
                     </tr>
@@ -126,6 +136,7 @@ export default function CashDonationHistory() {
                           <Badge variant="secondary" className="text-xs">{PAYMENT_LABEL[d.paymentMethod] || d.paymentMethod || "नकद"}</Badge>
                         </td>
                         <td className="p-3 text-right font-bold text-orange-700">{fmt(d.totalAmount)}</td>
+                        <td className="p-3 text-xs text-gray-600">{d.staffName || "—"}</td>
                         <td className="p-3 text-xs">{format(new Date(d.createdAt), "dd/MM/yyyy hh:mm a")}</td>
                         <td className="p-3 text-center">
                           <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setDetail(d) }}>
