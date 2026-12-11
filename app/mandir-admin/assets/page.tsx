@@ -1,5 +1,5 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+import AssetManagement from "@/components/mandir-admin/AssetManagement"
 
 export default function Page() {
-  return <ComingSoon title="Assets Management" description="संपत्ति, उपकरण, रखरखाव" />
+  return <AssetManagement />
 }

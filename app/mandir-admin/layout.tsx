@@ -60,6 +60,7 @@ const SIDEBAR: SidebarEntry[] = [
       { href: "/mandir-admin/procurement", label: "Purchase & Procurement", icon: ShoppingCart },
       { href: "/mandir-admin/barcode", label: "Barcode Management", icon: QrCode },
       { href: "/mandir-admin/assets", label: "Assets Management", icon: Building2 },
+      { href: "/mandir-admin/documents", label: "Document Register", icon: ScrollText },
     ],
   },
   {
