@@ -11,7 +11,8 @@ import {
 } from "@/data-hooks/mutation-query/useQueryAndMutation"
 import { useSession, signOut } from "next-auth/react"
 import Image from "next/image"
-import { LogOut, Home, Building2, Users, User, Menu, Vote, FileText, Landmark, Briefcase, Heart, Newspaper, BookOpen, ClipboardList } from "lucide-react"
+import { LogOut, Home, Building2, Users, User, Menu, Vote, FileText, Landmark, Briefcase, Heart, Newspaper, BookOpen, ClipboardList, ArrowRightLeft } from "lucide-react"
+import Link from "next/link"
 import { useSearchParams, useRouter, usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -341,7 +342,19 @@ function SuperAdmin() {
                         })}
                       </div>
                     </nav>
-                    <div className="p-4 border-t">
+                    <div className="p-4 border-t space-y-2">
+                      <Link href="/mandir-admin/mandir" onClick={() => setMobileMenuOpen(false)}>
+                        <Button variant="outline" className="w-full justify-start text-orange-700 border-orange-200 hover:bg-orange-50 bg-transparent">
+                          <ArrowRightLeft className="w-4 h-4 mr-3" />
+                          मंदिर एडमिन
+                        </Button>
+                      </Link>
+                      <Link href="/seva-counter" onClick={() => setMobileMenuOpen(false)}>
+                        <Button variant="outline" className="w-full justify-start text-orange-700 border-orange-200 hover:bg-orange-50 bg-transparent">
+                          <ArrowRightLeft className="w-4 h-4 mr-3" />
+                          सेवा काउंटर
+                        </Button>
+                      </Link>
                       <Button
                         onClick={handleLogoutClick}
                         variant="outline"
@@ -405,6 +418,21 @@ function SuperAdmin() {
                 </Button>
               )
             })}
+            <div className="pt-3 mt-3 border-t border-orange-200 space-y-1.5">
+              <p className="text-xs font-semibold text-gray-400 uppercase px-3 mb-1">Switch Panel</p>
+              <Link href="/mandir-admin/mandir">
+                <Button variant="ghost" className="w-full justify-start text-gray-700 hover:bg-orange-50 hover:text-orange-800">
+                  <ArrowRightLeft className="w-5 h-5 mr-3" />
+                  मंदिर एडमिन
+                </Button>
+              </Link>
+              <Link href="/seva-counter">
+                <Button variant="ghost" className="w-full justify-start text-gray-700 hover:bg-orange-50 hover:text-orange-800">
+                  <ArrowRightLeft className="w-5 h-5 mr-3" />
+                  सेवा काउंटर
+                </Button>
+              </Link>
+            </div>
           </nav>
         </aside>
 
