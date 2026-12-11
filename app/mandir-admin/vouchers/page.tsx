@@ -1,5 +1,12 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+"use client"
+
+import VoucherTable from "@/components/mandir-admin/VoucherTable"
 
 export default function Page() {
-  return <ComingSoon title="Voucher Management" description="वाउचर, रसीद, बिल प्रबंधन" />
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold text-orange-700">वाउचर रजिस्टर</h1>
+      <VoucherTable />
+    </div>
+  )
 }

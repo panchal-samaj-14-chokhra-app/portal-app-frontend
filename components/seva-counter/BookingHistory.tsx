@@ -88,7 +88,7 @@ type Tab = "seva" | "shringar" | "cash" | "vastu"
 
 const APP_VERSION = "1.0.0"
 
-export default function BookingHistory({ hideHeader = false }: { hideHeader?: boolean } = {}) {
+export default function BookingHistory({ hideHeader = false, adminMode = false }: { hideHeader?: boolean; adminMode?: boolean } = {}) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<Tab>("seva")
   const [filters, setFilters] = useState<BookingFilters>({ page: 1, limit: 20 })
@@ -140,12 +140,13 @@ export default function BookingHistory({ hideHeader = false }: { hideHeader?: bo
     }))
   }
 
-  const tabs = [
+  const allTabs = [
     { key: "seva" as Tab, label: "सेवा बुकिंग", icon: ShoppingCart },
     { key: "shringar" as Tab, label: "श्रृंगार बुकिंग", icon: Sparkles },
     { key: "vastu" as Tab, label: "वस्तु दान", icon: Gift },
     { key: "cash" as Tab, label: "नकद दान", icon: Banknote },
   ]
+  const tabs = adminMode ? allTabs.filter(t => t.key === "seva" || t.key === "shringar") : allTabs
 
   return (
     <>
