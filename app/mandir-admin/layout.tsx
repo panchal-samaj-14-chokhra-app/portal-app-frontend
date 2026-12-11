@@ -10,7 +10,7 @@ import {
   IndianRupee, Calendar, ShoppingBag, Sparkles, UtensilsCrossed, CalendarDays,
   HandCoins, FileText, CreditCard, Package, ShoppingCart, QrCode, Users,
   Heart, Monitor, BarChart3, ScrollText, Bell, Globe, Camera, Settings, Archive,
-  Gift,
+  Gift, Clock,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -55,10 +55,9 @@ const SIDEBAR: SidebarEntry[] = [
     group: "व्यय प्रबंधन",
     icon: Wallet,
     items: [
-      { href: "/mandir-admin/expense", label: "व्यय प्रबंधन", icon: Wallet },
+      { href: "/mandir-admin/expense", label: "खर्च इतिहास", icon: Wallet },
+      { href: "/mandir-admin/approval", label: "लंबित अनुमोदन", icon: Clock },
       { href: "/mandir-admin/vouchers", label: "वाउचर", icon: FileText },
-      { href: "/mandir-admin/bank", label: "बैंक & नकद", icon: Building2 },
-      { href: "/mandir-admin/payments", label: "भुगतान", icon: CreditCard },
     ],
   },
   { href: "/mandir-admin/bookings", label: "बुकिंग हिस्ट्री", icon: CalendarDays },
@@ -87,7 +86,6 @@ const SIDEBAR: SidebarEntry[] = [
     icon: FileBarChart,
     items: [
       { href: "/mandir-admin/reports", label: "Reports & Analytics", icon: BarChart3 },
-      { href: "/mandir-admin/approval", label: "Approval Center", icon: ShieldCheck },
       { href: "/mandir-admin/audit", label: "Audit Logs", icon: ScrollText },
       { href: "/mandir-admin/notifications", label: "Notifications", icon: Bell },
     ],
