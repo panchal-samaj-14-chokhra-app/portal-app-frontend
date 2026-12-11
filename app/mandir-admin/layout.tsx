@@ -32,7 +32,7 @@ type NavGroup = { group: string; icon: typeof Building2; items: NavItem[] }
 type SidebarEntry = NavItem | NavGroup
 
 const SIDEBAR: SidebarEntry[] = [
-  { href: "/mandir-admin/financial-dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/mandir-admin/financial-dashboard", label: "डैशबोर्ड 360°", icon: LayoutDashboard },
   {
     group: "दान प्रबंधन",
     icon: HandCoins,

@@ -1,6 +1,6 @@
 "use client"
-import CounterDashboard from "@/components/seva-counter/CounterDashboard"
+import Dashboard360 from "@/components/mandir-admin/Dashboard360"
 
 export default function FinancialDashboardPage() {
-  return <CounterDashboard />
+  return <Dashboard360 />
 }
