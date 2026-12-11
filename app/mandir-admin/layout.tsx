@@ -10,6 +10,7 @@ import {
   IndianRupee, Calendar, ShoppingBag, Sparkles, UtensilsCrossed, CalendarDays,
   HandCoins, FileText, CreditCard, Package, ShoppingCart, QrCode, Users,
   Heart, Monitor, BarChart3, ScrollText, Bell, Globe, Camera, Settings, Archive,
+  Gift,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -33,26 +34,34 @@ type SidebarEntry = NavItem | NavGroup
 const SIDEBAR: SidebarEntry[] = [
   { href: "/mandir-admin/financial-dashboard", label: "Dashboard", icon: LayoutDashboard },
   {
-    group: "TEMPLE OPERATIONS",
-    icon: Landmark,
+    group: "दान प्रबंधन",
+    icon: HandCoins,
     items: [
-      { href: "/mandir-admin/bookings", label: "Booking Management", icon: Calendar },
-      { href: "/mandir-admin/estore", label: "ई-स्टोर उत्पाद", icon: ShoppingBag },
-      { href: "/mandir-admin/shringar", label: "Shringar Management", icon: Sparkles },
+      { href: "/mandir-admin/nakad-daan", label: "नकद दान", icon: HandCoins },
+      { href: "/mandir-admin/donation-box", label: "दान पेटी", icon: Archive },
+      { href: "/mandir-admin/website-donation", label: "वेबसाइट दान", icon: Globe },
+      { href: "/mandir-admin/vastu-daan", label: "वस्तु दान", icon: Gift },
     ],
   },
   {
-    group: "FINANCE & ACCOUNTS",
-    icon: IndianRupee,
+    group: "मंदिर पूजा & सेवाएं",
+    icon: Landmark,
     items: [
-      { href: "/mandir-admin/nakad-daan", label: "Donation Management", icon: HandCoins },
-      { href: "/mandir-admin/donation-box", label: "दान पेटी", icon: Archive },
-      { href: "/mandir-admin/expense", label: "Expense Management", icon: Wallet },
-      { href: "/mandir-admin/vouchers", label: "Voucher Management", icon: FileText },
-      { href: "/mandir-admin/bank", label: "Bank & Cash Management", icon: Building2 },
-      { href: "/mandir-admin/payments", label: "Payment Management", icon: CreditCard },
+      { href: "/mandir-admin/estore", label: "ई-स्टोर उत्पाद", icon: ShoppingBag },
+      { href: "/mandir-admin/shringar", label: "श्रृंगार बुकिंग", icon: Sparkles },
     ],
   },
+  {
+    group: "व्यय प्रबंधन",
+    icon: Wallet,
+    items: [
+      { href: "/mandir-admin/expense", label: "व्यय प्रबंधन", icon: Wallet },
+      { href: "/mandir-admin/vouchers", label: "वाउचर", icon: FileText },
+      { href: "/mandir-admin/bank", label: "बैंक & नकद", icon: Building2 },
+      { href: "/mandir-admin/payments", label: "भुगतान", icon: CreditCard },
+    ],
+  },
+  { href: "/mandir-admin/bookings", label: "बुकिंग हिस्ट्री", icon: CalendarDays },
   {
     group: "INVENTORY & ASSETS",
     icon: Package,
