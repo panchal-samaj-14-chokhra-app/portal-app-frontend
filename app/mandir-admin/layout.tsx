@@ -4,7 +4,7 @@ import { useSession, signOut } from "next-auth/react"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LogOut, Landmark, Menu, ClipboardList, Banknote, Gift, Wallet, Building2, QrCode, HandCoins, ChevronDown, ArrowRightLeft, UserCircle } from "lucide-react"
+import { LogOut, Landmark, Menu, ClipboardList, Banknote, Gift, Wallet, Building2, ChevronDown, ArrowRightLeft, UserCircle, LayoutDashboard, BookOpen, ShieldCheck, FileBarChart, IndianRupee } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import ProfileDialog from "@/components/seva-counter/ProfileDialog"
@@ -28,12 +28,17 @@ const SIDEBAR: SidebarEntry[] = [
   { href: "/mandir-admin/mandir", label: "मंदिर प्रबंधन", icon: Landmark },
   { href: "/mandir-admin/duty-register", label: "ड्यूटी रजिस्टर", icon: ClipboardList },
   {
-    group: "ई-स्टोर व दान",
-    icon: Building2,
+    group: "लेखा विभाग",
+    icon: IndianRupee,
     items: [
+      { href: "/mandir-admin/financial-dashboard", label: "वित्तीय डैशबोर्ड", icon: LayoutDashboard },
       { href: "/mandir-admin/nakad-daan", label: "नकद दान", icon: Banknote },
       { href: "/mandir-admin/vastu-daan", label: "वस्तु दान", icon: Gift },
+      { href: "/mandir-admin/ledgers", label: "खाता-बही", icon: BookOpen },
+      { href: "/mandir-admin/bank", label: "बैंक प्रबंधन", icon: Landmark },
       { href: "/mandir-admin/expense", label: "खर्च प्रबंधन", icon: Wallet },
+      { href: "/mandir-admin/approval", label: "सत्यापन व अनुमोदन", icon: ShieldCheck },
+      { href: "/mandir-admin/reports", label: "वित्तीय रिपोर्ट", icon: FileBarChart },
     ],
   },
 ]
