@@ -10,7 +10,7 @@ import {
   IndianRupee, Calendar, ShoppingBag, Sparkles, UtensilsCrossed, CalendarDays,
   HandCoins, FileText, CreditCard, Package, ShoppingCart, QrCode, Users,
   Heart, Monitor, BarChart3, ScrollText, Bell, Globe, Camera, Settings, Archive,
-  Gift, Clock,
+  Gift, Clock, BookOpen,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -61,6 +61,13 @@ const SIDEBAR: SidebarEntry[] = [
     ],
   },
   { href: "/mandir-admin/bookings", label: "बुकिंग हिस्ट्री", icon: CalendarDays },
+  {
+    group: "लेखा-जोखा",
+    icon: BookOpen,
+    items: [
+      { href: "/mandir-admin/ledger", label: "खाता बही", icon: BookOpen },
+    ],
+  },
   {
     group: "INVENTORY & ASSETS",
     icon: Package,
