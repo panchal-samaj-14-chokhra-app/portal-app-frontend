@@ -88,7 +88,7 @@ type Tab = "seva" | "shringar" | "cash" | "vastu"
 
 const APP_VERSION = "1.0.0"
 
-export default function BookingHistory() {
+export default function BookingHistory({ hideHeader = false }: { hideHeader?: boolean } = {}) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<Tab>("seva")
   const [filters, setFilters] = useState<BookingFilters>({ page: 1, limit: 20 })
@@ -161,23 +161,25 @@ export default function BookingHistory() {
         <div className="mx-auto max-w-6xl px-3 sm:px-4 lg:px-6 py-4 sm:py-6 space-y-5">
 
         {/* Header */}
-        <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-10 w-10 rounded-xl border-orange-200 hover:bg-orange-50 shadow-sm"
-            onClick={() => router.push("/seva-counter")}
-          >
-            <ArrowLeft className="h-5 w-5 text-orange-600" />
-          </Button>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2">
-              <History className="h-5 w-5 sm:h-6 sm:w-6 text-orange-500" />
-              बुकिंग इतिहास
-            </h1>
-            <p className="text-xs sm:text-sm text-gray-500">सभी सेवाओं का रिकॉर्ड</p>
+        {!hideHeader && (
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-10 w-10 rounded-xl border-orange-200 hover:bg-orange-50 shadow-sm"
+              onClick={() => router.push("/seva-counter")}
+            >
+              <ArrowLeft className="h-5 w-5 text-orange-600" />
+            </Button>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2">
+                <History className="h-5 w-5 sm:h-6 sm:w-6 text-orange-500" />
+                बुकिंग इतिहास
+              </h1>
+              <p className="text-xs sm:text-sm text-gray-500">सभी सेवाओं का रिकॉर्ड</p>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Tabs */}
         <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
