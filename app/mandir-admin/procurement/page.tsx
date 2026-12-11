@@ -1,5 +1,5 @@
-import PurchaseManagement from "@/components/mandir-admin/PurchaseManagement"
+import ComingSoon from "@/components/mandir-admin/ComingSoon"
 
 export default function Page() {
-  return <PurchaseManagement />
+  return <ComingSoon title="Purchase & Procurement" />
 }

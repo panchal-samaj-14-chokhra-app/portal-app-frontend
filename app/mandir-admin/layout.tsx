@@ -57,7 +57,6 @@ const SIDEBAR: SidebarEntry[] = [
     icon: Package,
     items: [
       { href: "/mandir-admin/inventory", label: "Inventory Management", icon: Package },
-      { href: "/mandir-admin/procurement", label: "Purchase & Procurement", icon: ShoppingCart },
       { href: "/mandir-admin/barcode", label: "Barcode Management", icon: QrCode },
       { href: "/mandir-admin/assets", label: "Assets Management", icon: Building2 },
       { href: "/mandir-admin/documents", label: "Document Register", icon: ScrollText },
