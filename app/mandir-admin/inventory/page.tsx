@@ -1,5 +1,6 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+"use client"
+import InventoryManagement from "@/components/mandir-admin/InventoryManagement"
 
-export default function Page() {
-  return <ComingSoon title="Inventory Management" description="स्टॉक, सामग्री, गोदाम प्रबंधन" />
+export default function InventoryPage() {
+  return <InventoryManagement />
 }

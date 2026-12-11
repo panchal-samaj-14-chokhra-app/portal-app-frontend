@@ -1,0 +1,218 @@
+import request from "@/config/request"
+
+export type ItemCategory = "PRECIOUS" | "CONSUMABLE" | "FIXED_ASSET" | "DOCUMENT"
+export type SourceType = "PURCHASED" | "DONATED" | "TRANSFERRED" | "OPENING_STOCK" | "RETURNED"
+
+export type ItemMaster = {
+  id: string
+  name: string
+  category: ItemCategory
+  unit: string
+  hsnCode: string | null
+  description: string | null
+  minStock: number | null
+  isDurable: boolean
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type StorageLocation = {
+  id: string
+  name: string
+  type: string | null
+  description: string | null
+  isActive: boolean
+  createdAt: string
+}
+
+export type InventoryInward = {
+  id: string
+  inwardNumber: string
+  itemId: string
+  sourceType: SourceType
+  sourceId: string | null
+  quantity: number
+  unitPrice: number | null
+  totalValue: number | null
+  weight: number | null
+  weightUnit: string | null
+  purity: string | null
+  locationId: string | null
+  custodian: string | null
+  condition: string
+  barcodeSerial: string | null
+  photoUrl: string | null
+  note: string | null
+  receivedDate: string
+  staffId: string | null
+  staffName: string | null
+  createdAt: string
+  item: ItemMaster
+  location: StorageLocation | null
+}
+
+export type InventoryOutward = {
+  id: string
+  outwardNumber: string
+  itemId: string
+  quantity: number
+  purpose: string
+  issuedTo: string | null
+  note: string | null
+  outwardDate: string
+  staffId: string | null
+  staffName: string | null
+  createdAt: string
+  item: ItemMaster
+}
+
+export type InventoryConfig = {
+  itemCategories: Record<string, string>
+  sourceTypes: Record<string, string>
+  units: Record<string, string>
+  conditions: Record<string, string>
+  outwardPurposes: Record<string, string>
+}
+
+export type PaginatedResponse<T> = {
+  items: T[]
+  total: number
+  page: number
+  limit: number
+}
+
+// Config
+export const getInventoryConfig = async (): Promise<InventoryConfig> => {
+  const { data } = await request.get("/inventory/config")
+  return data.data
+}
+
+// Storage Locations
+export const listLocations = async (): Promise<StorageLocation[]> => {
+  const { data } = await request.get("/inventory/locations")
+  return data.data
+}
+
+export const createLocation = async (payload: { name: string; type?: string; description?: string }): Promise<StorageLocation> => {
+  const { data } = await request.post("/inventory/locations", payload)
+  return data.data
+}
+
+export const updateLocation = async (id: string, payload: Partial<{ name: string; type: string; description: string }>): Promise<StorageLocation> => {
+  const { data } = await request.patch(`/inventory/locations/${id}`, payload)
+  return data.data
+}
+
+export const deleteLocation = async (id: string): Promise<void> => {
+  await request.delete(`/inventory/locations/${id}`)
+}
+
+// Item Master
+export const listItems = async (filters?: { category?: string; search?: string; page?: number; limit?: number }): Promise<PaginatedResponse<ItemMaster>> => {
+  const params = new URLSearchParams()
+  if (filters?.category) params.set("category", filters.category)
+  if (filters?.search) params.set("search", filters.search)
+  if (filters?.page) params.set("page", String(filters.page))
+  if (filters?.limit) params.set("limit", String(filters.limit))
+  const { data } = await request.get(`/inventory/items?${params.toString()}`)
+  return data.data
+}
+
+export const createItem = async (payload: {
+  name: string
+  category: ItemCategory
+  unit?: string
+  hsnCode?: string
+  description?: string
+  minStock?: number
+  isDurable?: boolean
+}): Promise<ItemMaster> => {
+  const { data } = await request.post("/inventory/items", payload)
+  return data.data
+}
+
+export const updateItem = async (id: string, payload: Partial<ItemMaster>): Promise<ItemMaster> => {
+  const { data } = await request.patch(`/inventory/items/${id}`, payload)
+  return data.data
+}
+
+export const deleteItem = async (id: string): Promise<void> => {
+  await request.delete(`/inventory/items/${id}`)
+}
+
+// Inward
+export const listInward = async (filters?: { itemId?: string; sourceType?: string; locationId?: string; page?: number; limit?: number }): Promise<PaginatedResponse<InventoryInward>> => {
+  const params = new URLSearchParams()
+  if (filters?.itemId) params.set("itemId", filters.itemId)
+  if (filters?.sourceType) params.set("sourceType", filters.sourceType)
+  if (filters?.locationId) params.set("locationId", filters.locationId)
+  if (filters?.page) params.set("page", String(filters.page))
+  if (filters?.limit) params.set("limit", String(filters.limit))
+  const { data } = await request.get(`/inventory/inward?${params.toString()}`)
+  return data.data
+}
+
+export const createInward = async (payload: {
+  itemId: string
+  sourceType: SourceType
+  sourceId?: string
+  quantity?: number
+  unitPrice?: number
+  totalValue?: number
+  weight?: number
+  weightUnit?: string
+  purity?: string
+  locationId?: string
+  custodian?: string
+  condition?: string
+  barcodeSerial?: string
+  photoUrl?: string
+  note?: string
+  receivedDate?: string
+}): Promise<InventoryInward> => {
+  const { data } = await request.post("/inventory/inward", payload)
+  return data.data
+}
+
+export const updateInward = async (id: string, payload: Partial<InventoryInward>): Promise<InventoryInward> => {
+  const { data } = await request.patch(`/inventory/inward/${id}`, payload)
+  return data.data
+}
+
+export const deleteInward = async (id: string): Promise<void> => {
+  await request.delete(`/inventory/inward/${id}`)
+}
+
+// Outward
+export const listOutward = async (filters?: { itemId?: string; purpose?: string; page?: number; limit?: number }): Promise<PaginatedResponse<InventoryOutward>> => {
+  const params = new URLSearchParams()
+  if (filters?.itemId) params.set("itemId", filters.itemId)
+  if (filters?.purpose) params.set("purpose", filters.purpose)
+  if (filters?.page) params.set("page", String(filters.page))
+  if (filters?.limit) params.set("limit", String(filters.limit))
+  const { data } = await request.get(`/inventory/outward?${params.toString()}`)
+  return data.data
+}
+
+export const createOutward = async (payload: {
+  itemId: string
+  quantity: number
+  purpose: string
+  issuedTo?: string
+  note?: string
+  outwardDate?: string
+}): Promise<InventoryOutward> => {
+  const { data } = await request.post("/inventory/outward", payload)
+  return data.data
+}
+
+export const deleteOutward = async (id: string): Promise<void> => {
+  await request.delete(`/inventory/outward/${id}`)
+}
+
+// Dashboard
+export const getStockSummary = async () => {
+  const { data } = await request.get("/inventory/dashboard")
+  return data.data
+}
