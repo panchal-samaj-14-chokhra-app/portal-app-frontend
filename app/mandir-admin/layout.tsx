@@ -9,7 +9,7 @@ import {
   ArrowRightLeft, UserCircle, LayoutDashboard, ShieldCheck, FileBarChart,
   IndianRupee, Calendar, ShoppingBag, Sparkles, UtensilsCrossed, CalendarDays,
   HandCoins, FileText, CreditCard, Package, ShoppingCart, QrCode, Users,
-  Heart, Monitor, BarChart3, ScrollText, Bell, Globe, Camera, Settings,
+  Heart, Monitor, BarChart3, ScrollText, Bell, Globe, Camera, Settings, Archive,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -46,6 +46,7 @@ const SIDEBAR: SidebarEntry[] = [
     icon: IndianRupee,
     items: [
       { href: "/mandir-admin/nakad-daan", label: "Donation Management", icon: HandCoins },
+      { href: "/mandir-admin/donation-box", label: "दान पेटी", icon: Archive },
       { href: "/mandir-admin/expense", label: "Expense Management", icon: Wallet },
       { href: "/mandir-admin/vouchers", label: "Voucher Management", icon: FileText },
       { href: "/mandir-admin/bank", label: "Bank & Cash Management", icon: Building2 },
