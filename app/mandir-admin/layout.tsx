@@ -39,8 +39,6 @@ const SIDEBAR: SidebarEntry[] = [
       { href: "/mandir-admin/bookings", label: "Booking Management", icon: Calendar },
       { href: "/mandir-admin/estore", label: "ई-स्टोर उत्पाद", icon: ShoppingBag },
       { href: "/mandir-admin/shringar", label: "Shringar Management", icon: Sparkles },
-      { href: "/mandir-admin/prasad", label: "Prasad & Annakshetra", icon: UtensilsCrossed },
-      { href: "/mandir-admin/festivals", label: "Festival & Events", icon: CalendarDays },
     ],
   },
   {

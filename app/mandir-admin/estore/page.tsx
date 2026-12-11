@@ -1,5 +1,6 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+"use client"
+import EstoreOrderManagement from "@/components/superadmin/estore-order-management"
 
-export default function Page() {
-  return <ComingSoon title="ई-स्टोर उत्पाद" description="प्रसाद, पूजा सामग्री, मंदिर स्टोर" />
+export default function EstorePage() {
+  return <EstoreOrderManagement />
 }
