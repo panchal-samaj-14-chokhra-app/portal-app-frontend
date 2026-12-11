@@ -4,7 +4,13 @@ import { useSession, signOut } from "next-auth/react"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LogOut, Landmark, Menu, ClipboardList, Banknote, Gift, Wallet, Building2, ChevronDown, ArrowRightLeft, UserCircle, LayoutDashboard, BookOpen, ShieldCheck, FileBarChart, IndianRupee } from "lucide-react"
+import {
+  LogOut, Landmark, Menu, ClipboardList, Wallet, Building2, ChevronDown,
+  ArrowRightLeft, UserCircle, LayoutDashboard, ShieldCheck, FileBarChart,
+  IndianRupee, Calendar, ShoppingBag, Sparkles, UtensilsCrossed, CalendarDays,
+  HandCoins, FileText, CreditCard, Package, ShoppingCart, QrCode, Users,
+  Heart, Monitor, BarChart3, ScrollText, Bell, Globe, Camera, Settings,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import ProfileDialog from "@/components/seva-counter/ProfileDialog"
@@ -25,20 +31,66 @@ type NavGroup = { group: string; icon: typeof Building2; items: NavItem[] }
 type SidebarEntry = NavItem | NavGroup
 
 const SIDEBAR: SidebarEntry[] = [
-  { href: "/mandir-admin/mandir", label: "मंदिर प्रबंधन", icon: Landmark },
-  { href: "/mandir-admin/duty-register", label: "ड्यूटी रजिस्टर", icon: ClipboardList },
+  { href: "/mandir-admin/financial-dashboard", label: "Dashboard", icon: LayoutDashboard },
   {
-    group: "DONATION & FINANCE",
+    group: "TEMPLE OPERATIONS",
+    icon: Landmark,
+    items: [
+      { href: "/mandir-admin/bookings", label: "Booking Management", icon: Calendar },
+      { href: "/mandir-admin/estore", label: "ई-स्टोर उत्पाद", icon: ShoppingBag },
+      { href: "/mandir-admin/shringar", label: "Shringar Management", icon: Sparkles },
+      { href: "/mandir-admin/prasad", label: "Prasad & Annakshetra", icon: UtensilsCrossed },
+      { href: "/mandir-admin/festivals", label: "Festival & Events", icon: CalendarDays },
+    ],
+  },
+  {
+    group: "FINANCE & ACCOUNTS",
     icon: IndianRupee,
     items: [
-      { href: "/mandir-admin/financial-dashboard", label: "वित्तीय डैशबोर्ड", icon: LayoutDashboard },
-      { href: "/mandir-admin/nakad-daan", label: "नकद दान", icon: Banknote },
-      { href: "/mandir-admin/vastu-daan", label: "वस्तु दान", icon: Gift },
-      { href: "/mandir-admin/ledgers", label: "खाता-बही", icon: BookOpen },
-      { href: "/mandir-admin/bank", label: "बैंक प्रबंधन", icon: Landmark },
-      { href: "/mandir-admin/expense", label: "खर्च प्रबंधन", icon: Wallet },
-      { href: "/mandir-admin/approval", label: "सत्यापन व अनुमोदन", icon: ShieldCheck },
-      { href: "/mandir-admin/reports", label: "वित्तीय रिपोर्ट", icon: FileBarChart },
+      { href: "/mandir-admin/nakad-daan", label: "Donation Management", icon: HandCoins },
+      { href: "/mandir-admin/expense", label: "Expense Management", icon: Wallet },
+      { href: "/mandir-admin/vouchers", label: "Voucher Management", icon: FileText },
+      { href: "/mandir-admin/bank", label: "Bank & Cash Management", icon: Building2 },
+      { href: "/mandir-admin/payments", label: "Payment Management", icon: CreditCard },
+    ],
+  },
+  {
+    group: "INVENTORY & ASSETS",
+    icon: Package,
+    items: [
+      { href: "/mandir-admin/inventory", label: "Inventory Management", icon: Package },
+      { href: "/mandir-admin/procurement", label: "Purchase & Procurement", icon: ShoppingCart },
+      { href: "/mandir-admin/barcode", label: "Barcode Management", icon: QrCode },
+      { href: "/mandir-admin/assets", label: "Assets Management", icon: Building2 },
+    ],
+  },
+  {
+    group: "PEOPLE & COUNTERS",
+    icon: Users,
+    items: [
+      { href: "/mandir-admin/devotees", label: "Devotee Management", icon: Heart },
+      { href: "/mandir-admin/duty-register", label: "Staff & Employee", icon: ClipboardList },
+      { href: "/mandir-admin/pos", label: "POS & Counter Management", icon: Monitor },
+      { href: "/mandir-admin/roles", label: "Roles & Permissions", icon: ShieldCheck },
+    ],
+  },
+  {
+    group: "REPORTS & CONTROL",
+    icon: FileBarChart,
+    items: [
+      { href: "/mandir-admin/reports", label: "Reports & Analytics", icon: BarChart3 },
+      { href: "/mandir-admin/approval", label: "Approval Center", icon: ShieldCheck },
+      { href: "/mandir-admin/audit", label: "Audit Logs", icon: ScrollText },
+      { href: "/mandir-admin/notifications", label: "Notifications", icon: Bell },
+    ],
+  },
+  {
+    group: "WEBSITE & SYSTEM",
+    icon: Globe,
+    items: [
+      { href: "/mandir-admin/mandir", label: "Website Management", icon: Globe },
+      { href: "/mandir-admin/gallery", label: "Gallery & Darshan", icon: Camera },
+      { href: "/mandir-admin/settings", label: "System Settings", icon: Settings },
     ],
   },
 ]
@@ -60,7 +112,7 @@ function SidebarNav({
     const init: Record<string, boolean> = {}
     for (const e of entries) {
       if (isGroup(e)) {
-        init[e.group] = true
+        init[e.group] = e.items.some((i) => isActive(i.href))
       }
     }
     return init
@@ -282,8 +334,8 @@ export default function MandirAdminLayout({ children }: { children: React.ReactN
 
       <div className="flex items-start">
         {/* Desktop Sidebar */}
-        <aside className="hidden md:flex md:flex-col w-64 shrink-0 bg-white border-r shadow-sm min-h-[calc(100vh-6rem)] sticky top-0">
-          <nav className="flex-1 p-4">
+        <aside className="hidden md:flex md:flex-col w-64 shrink-0 bg-white border-r shadow-sm max-h-[calc(100vh-6rem)] sticky top-0">
+          <nav className="flex-1 p-4 overflow-y-auto">
             <SidebarNav entries={SIDEBAR} isActive={isActive} />
           </nav>
         </aside>
