@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import {
-  getSessions, getSession, createSession, updateSession, deleteSession,
+  getSessions, getSession, createSession, updateSession, deleteSession, reorderSessions,
   getKaryakarni, getKaryakarniAdmin,
   createKaryakarniMember, updateKaryakarniMember, deleteKaryakarniMember,
 } from "@/data-hooks/requests/karyakarni"
@@ -33,6 +33,11 @@ export function useUpdateSession() {
 export function useDeleteSession() {
   const qc = useQueryClient()
   return useMutation({ mutationFn: deleteSession, onSuccess: () => qc.invalidateQueries({ queryKey: SESSION_KEY }) })
+}
+
+export function useReorderSessions() {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: reorderSessions, onSuccess: () => qc.invalidateQueries({ queryKey: SESSION_KEY }) })
 }
 
 // ── Members ───────────────────────────────────────────────────────────────────

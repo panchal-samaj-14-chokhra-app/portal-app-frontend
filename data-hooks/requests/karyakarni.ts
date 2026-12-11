@@ -52,6 +52,9 @@ export const updateSession = (id: string, body: Partial<KaryakarniSession>) =>
 export const deleteSession = (id: string) =>
   request.delete(`${BASE}/sessions/${id}`)
 
+export const reorderSessions = (orderedIds: string[]) =>
+  request.put(`${BASE}/sessions/reorder`, { orderedIds })
+
 // ── Members (public) ──────────────────────────────────────────────────────────
 
 export const getKaryakarni = (params?: { type?: string; satraId?: string; chokhlaId?: string }) =>

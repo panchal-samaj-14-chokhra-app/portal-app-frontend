@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Plus, Pencil, Trash2, Loader2, UserCog, Upload, Save, ArrowLeft, Users, CheckCircle, Circle } from "lucide-react"
+import { Plus, Pencil, Trash2, Loader2, UserCog, Upload, Save, ArrowLeft, Users, CheckCircle, Circle, ChevronUp, ChevronDown } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,7 +11,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge"
 import { useToast } from "@/hooks/use-toast"
 import {
-  useSessions, useCreateSession, useUpdateSession, useDeleteSession,
+  useSessions, useCreateSession, useUpdateSession, useDeleteSession, useReorderSessions,
   useKaryakarniAdmin, useCreateKaryakarniMember, useUpdateKaryakarniMember, useDeleteKaryakarniMember,
 } from "@/data-hooks/mutation-query/useKaryakarni"
 import { useAllChokhlas, useGetAllVillageswithChokhlaID } from "@/data-hooks/mutation-query/useQueryAndMutation"
@@ -288,6 +288,16 @@ function SessionsList({
   const create  = useCreateSession()
   const update  = useUpdateSession()
   const remove  = useDeleteSession()
+  const reorder = useReorderSessions()
+
+  const moveSession = (index: number, direction: "up" | "down") => {
+    if (!sessions) return
+    const newIndex = direction === "up" ? index - 1 : index + 1
+    if (newIndex < 0 || newIndex >= sessions.length) return
+    const reordered = [...sessions]
+    ;[reordered[index], reordered[newIndex]] = [reordered[newIndex], reordered[index]]
+    reorder.mutate(reordered.map(s => s.id))
+  }
 
   // Chokhla list for chokhara type
   const { data: chokhlasRaw } = useAllChokhlas()
@@ -338,10 +348,22 @@ function SessionsList({
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {sessions.map(s => (
+              {sessions.map((s, idx) => (
                 <div key={s.id}
                   onClick={() => onSelect(s)}
-                  className="flex items-center gap-4 p-4 rounded-xl border border-gray-100 bg-[#FDF8F0] hover:border-[#8B0000]/30 hover:shadow-md cursor-pointer transition-all group">
+                  className="flex items-center gap-3 p-4 rounded-xl border border-gray-100 bg-[#FDF8F0] hover:border-[#8B0000]/30 hover:shadow-md cursor-pointer transition-all group">
+                  <div className="flex flex-col gap-0.5 shrink-0">
+                    <Button size="icon" variant="ghost" className="h-6 w-6 text-gray-400 hover:text-orange-600 hover:bg-orange-50 disabled:opacity-30"
+                      disabled={idx === 0 || reorder.isPending}
+                      onClick={e => { e.stopPropagation(); moveSession(idx, "up") }}>
+                      <ChevronUp className="w-4 h-4" />
+                    </Button>
+                    <Button size="icon" variant="ghost" className="h-6 w-6 text-gray-400 hover:text-orange-600 hover:bg-orange-50 disabled:opacity-30"
+                      disabled={idx === sessions.length - 1 || reorder.isPending}
+                      onClick={e => { e.stopPropagation(); moveSession(idx, "down") }}>
+                      <ChevronDown className="w-4 h-4" />
+                    </Button>
+                  </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="font-bold text-gray-800 text-sm truncate">{s.name}</h4>
