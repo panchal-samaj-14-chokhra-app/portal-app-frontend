@@ -148,26 +148,62 @@ export default function CashDonation() {
   }
 
   const handlePrint = () => {
-    if (!receiptRef.current) return
-    const printWin = window.open("", "_blank", "width=400,height=600")
+    if (!confirmedDonation) return
+    const d = confirmedDonation
+    const denom = d.denominations || { notes: {}, coins: {} }
+    const isCash = d.paymentMethod === "CASH"
+    const fmtDate = format(new Date(d.createdAt), "dd/MM/yy hh:mm a")
+    const fmtAmt = (n: number) => `₹${n.toLocaleString("hi-IN")}`
+
+    let denomRows = ""
+    if (isCash) {
+      denomRows += `<div style="font-weight:600;margin-bottom:1mm">नकद विवरण:</div>`
+      NOTE_DENOMS.filter(dn => denom.notes?.[dn]).forEach(dn => {
+        denomRows += `<div style="display:flex;justify-content:space-between;padding-left:2mm"><span>₹${dn} × ${denom.notes[dn]}</span><span>${fmtAmt(dn * denom.notes[dn])}</span></div>`
+      })
+      COIN_DENOMS.filter(dn => denom.coins?.[dn]).forEach(dn => {
+        denomRows += `<div style="display:flex;justify-content:space-between;padding-left:2mm"><span>₹${dn} सि. × ${denom.coins[dn]}</span><span>${fmtAmt(dn * denom.coins[dn])}</span></div>`
+      })
+      denomRows += `<div style="display:flex;justify-content:space-between;font-weight:bold;font-size:12px;border-top:1px dashed #000;padding-top:1mm;margin-top:1mm"><span>कुल राशि</span><span>${fmtAmt(d.totalAmount)}</span></div>`
+    } else {
+      denomRows += `<div style="display:flex;justify-content:space-between;font-weight:bold;font-size:12px"><span>कुल राशि</span><span>${fmtAmt(d.totalAmount)}</span></div>`
+      if (d.transactionRef) denomRows += `<div style="font-size:9px;color:#333">Ref: ${d.transactionRef}</div>`
+    }
+
+    const printWin = window.open("", "_blank", "width=320,height=500")
     if (!printWin) return
     printWin.document.write(`<html><head><title>दान रसीद</title>
       <style>
         @page { size: 72mm auto; margin: 0; }
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: sans-serif; width: 72mm; padding: 2mm 3mm; font-size: 11px; color: #000; }
-        .text-center { text-align: center; }
-        .font-bold { font-weight: bold; }
-        .font-semibold { font-weight: 600; }
-        .dashed { border-top: 1px dashed #999; margin: 2mm 0; }
-        .row { display: flex; justify-content: space-between; }
-        .small { font-size: 9px; color: #666; }
-        .header { font-size: 13px; font-weight: bold; }
-        .label { font-size: 11px; }
-        .total-row { display: flex; justify-content: space-between; font-weight: bold; font-size: 12px; border-top: 1px dashed #999; padding-top: 1mm; margin-top: 1mm; }
-      </style></head><body>`)
-    printWin.document.write(receiptRef.current.innerHTML)
-    printWin.document.write(`</body></html>`)
+        body { font-family: sans-serif; width: 72mm; padding: 2mm 3mm; font-size: 11px; color: #000; line-height: 1.4; }
+      </style></head><body>
+      <div style="text-align:center;margin-bottom:2mm">
+        <div style="font-size:10px">॥ श्री त्रिपुरासुन्दरी नमः ॥</div>
+        <div style="font-size:14px;font-weight:bold">श्री त्रिपुरासुन्दरी मंदिर</div>
+        <div style="font-size:10px">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</div>
+        <div style="border-top:1px dashed #000;margin:2mm 0"></div>
+        <div style="font-weight:bold;font-size:12px">दान रसीद</div>
+        <div style="font-size:9px">रसीद: ${d.receiptNumber}</div>
+      </div>
+      <div>
+        <div><b>दाता:</b> ${d.donorName}</div>
+        ${d.donorPhone ? `<div><b>मो:</b> ${d.donorPhone}</div>` : ""}
+        ${d.donorAddress ? `<div><b>पता:</b> ${d.donorAddress}</div>` : ""}
+        <div><b>दिनांक:</b> ${fmtDate}</div>
+        <div><b>उपलक्ष्य:</b> ${PURPOSE_MAP[d.purpose] || d.customPurpose || d.purpose}</div>
+        <div><b>भुगतान:</b> ${PAYMENT_LABEL[d.paymentMethod] || d.paymentMethod}</div>
+      </div>
+      <div style="border-top:1px dashed #000;margin:2mm 0"></div>
+      ${denomRows}
+      ${d.note ? `<div style="border-top:1px dashed #000;margin:2mm 0"></div><div style="font-size:10px"><b>टिप्पणी:</b> ${d.note}</div>` : ""}
+      <div style="border-top:1px dashed #000;margin:2mm 0"></div>
+      <div style="text-align:center;font-weight:600;font-size:10px">माँ त्रिपुरा सुंदरी के श्रीचरणों में सादर समर्पित</div>
+      <div style="text-align:center;font-size:9px;color:#333;margin-top:1mm">
+        <div>काउंटर: ${d.staffName || "—"}</div>
+        <div>यह कंप्यूटर जनित रसीद है</div>
+      </div>
+    </body></html>`)
     printWin.document.close()
     setTimeout(() => { printWin.print(); printWin.close() }, 300)
   }
