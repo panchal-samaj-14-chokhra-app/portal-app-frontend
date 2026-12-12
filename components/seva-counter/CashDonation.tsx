@@ -147,7 +147,30 @@ export default function CashDonation() {
     setConfirmedDonation(null)
   }
 
-  const handlePrint = () => window.print()
+  const handlePrint = () => {
+    if (!receiptRef.current) return
+    const printWin = window.open("", "_blank", "width=400,height=600")
+    if (!printWin) return
+    printWin.document.write(`<html><head><title>दान रसीद</title>
+      <style>
+        @page { size: 72mm auto; margin: 0; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: sans-serif; width: 72mm; padding: 2mm 3mm; font-size: 11px; color: #000; }
+        .text-center { text-align: center; }
+        .font-bold { font-weight: bold; }
+        .font-semibold { font-weight: 600; }
+        .dashed { border-top: 1px dashed #999; margin: 2mm 0; }
+        .row { display: flex; justify-content: space-between; }
+        .small { font-size: 9px; color: #666; }
+        .header { font-size: 13px; font-weight: bold; }
+        .label { font-size: 11px; }
+        .total-row { display: flex; justify-content: space-between; font-weight: bold; font-size: 12px; border-top: 1px dashed #999; padding-top: 1mm; margin-top: 1mm; }
+      </style></head><body>`)
+    printWin.document.write(receiptRef.current.innerHTML)
+    printWin.document.write(`</body></html>`)
+    printWin.document.close()
+    setTimeout(() => { printWin.print(); printWin.close() }, 300)
+  }
 
   const handleDownloadPDF = async () => {
     if (!receiptRef.current) return
@@ -627,16 +650,7 @@ export default function CashDonation() {
     const isCash = d.paymentMethod === "CASH"
     return (
       <>
-        <style>{`
-          @media print {
-            @page { size: 72mm auto; margin: 0; }
-            body * { visibility: hidden !important; }
-            .cash-receipt, .cash-receipt * { visibility: visible !important; }
-            .cash-receipt { position: absolute; left: 0; top: 0; width: 72mm; padding: 2mm 3mm !important; font-size: 11px !important; border: none !important; }
-          }
-        `}</style>
-
-        <div className="mx-auto max-w-xl space-y-6 py-4 px-4">
+<div className="mx-auto max-w-xl space-y-6 py-4 px-4">
           <div className="flex flex-col items-center space-y-2 print:hidden">
             <div className="animate-bounce">
               <CheckCircle2 className="h-16 w-16 text-green-500" />
