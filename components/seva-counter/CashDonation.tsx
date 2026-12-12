@@ -636,8 +636,8 @@ export default function CashDonation() {
           }
         `}</style>
 
-        <div className="mx-auto max-w-xl space-y-6 py-4 px-4 print:hidden">
-          <div className="flex flex-col items-center space-y-2">
+        <div className="mx-auto max-w-xl space-y-6 py-4 px-4">
+          <div className="flex flex-col items-center space-y-2 print:hidden">
             <div className="animate-bounce">
               <CheckCircle2 className="h-16 w-16 text-green-500" />
             </div>
@@ -717,7 +717,7 @@ export default function CashDonation() {
           </div>
 
           {/* Actions */}
-          <div className="space-y-3">
+          <div className="space-y-3 print:hidden">
             <Button variant="outline" className="w-full min-h-[48px] text-base" onClick={handlePrint}>
               <Printer className="mr-2 h-5 w-5" /> रसीद प्रिंट करें
             </Button>
