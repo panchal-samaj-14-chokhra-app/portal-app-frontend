@@ -67,6 +67,7 @@ const SIDEBAR: SidebarEntry[] = [
     items: [
       { href: "/mandir-admin/ledger", label: "खाता बही", icon: BookOpen },
       { href: "/mandir-admin/cash-book", label: "रोकड़ बही", icon: Banknote },
+      { href: "/mandir-admin/bank", label: "बैंक खाते", icon: Building2 },
     ],
   },
   {

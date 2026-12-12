@@ -1,5 +1,6 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+"use client"
+import BankManagement from "@/components/mandir-admin/BankManagement"
 
 export default function BankManagementPage() {
-  return <ComingSoon title="Bank & Cash Management" description="बैंक खाते, सेटलमेंट, रीकॉन्सिलिएशन, जमा" />
+  return <BankManagement />
 }
