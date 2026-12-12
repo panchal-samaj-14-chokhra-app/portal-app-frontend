@@ -154,10 +154,12 @@ export default function CashDonation() {
     try {
       const { default: html2canvas } = await import("html2canvas-pro")
       const { default: jsPDF } = await import("jspdf")
-      const canvas = await html2canvas(receiptRef.current, { scale: 2, useCORS: true })
+      const canvas = await html2canvas(receiptRef.current, { scale: 3, useCORS: true, backgroundColor: "#ffffff" })
       const imgData = canvas.toDataURL("image/png")
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: [80, canvas.height * 80 / canvas.width] })
-      pdf.addImage(imgData, "PNG", 0, 0, 80, canvas.height * 80 / canvas.width)
+      const pdfW = 72
+      const pdfH = canvas.height * pdfW / canvas.width
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: [pdfW, pdfH] })
+      pdf.addImage(imgData, "PNG", 0, 0, pdfW, pdfH)
       pdf.save(`daan-${confirmedDonation?.receiptNumber || "receipt"}.pdf`)
     } catch { toast.error("PDF बनाने में त्रुटि") }
   }
@@ -627,9 +629,10 @@ export default function CashDonation() {
       <>
         <style>{`
           @media print {
+            @page { size: 72mm auto; margin: 0; }
             body * { visibility: hidden !important; }
             .cash-receipt, .cash-receipt * { visibility: visible !important; }
-            .cash-receipt { position: absolute; left: 0; top: 0; width: 100%; }
+            .cash-receipt { position: absolute; left: 0; top: 0; width: 72mm; padding: 2mm 3mm !important; font-size: 11px !important; border: none !important; }
           }
         `}</style>
 
@@ -642,72 +645,72 @@ export default function CashDonation() {
           </div>
 
           {/* Receipt */}
-          <div ref={receiptRef} className="cash-receipt mx-auto max-w-[400px] border border-gray-300 bg-white p-6 text-sm">
-            <div className="mb-3 text-center">
-              <p className="text-sm text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
-              <h2 className="text-xl font-bold">श्री त्रिपुरासुन्दरी मंदिर</h2>
-              <p className="text-sm text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
-              <div className="mt-2 border-t border-dashed border-gray-400" />
-              <p className="mt-2 font-semibold text-orange-700">दान रसीद</p>
-              <p className="text-xs text-gray-500">रसीद संख्या: {d.receiptNumber}</p>
+          <div ref={receiptRef} className="cash-receipt mx-auto bg-white px-4 py-3 text-xs" style={{ maxWidth: "72mm" }}>
+            <div className="mb-2 text-center">
+              <p className="text-[10px] text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
+              <h2 className="text-sm font-bold leading-tight">श्री त्रिपुरासुन्दरी मंदिर</h2>
+              <p className="text-[10px] text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
+              <div className="mt-1 border-t border-dashed border-gray-400" />
+              <p className="mt-1 text-xs font-semibold text-orange-700">दान रसीद</p>
+              <p className="text-[10px] text-gray-500">रसीद: {d.receiptNumber}</p>
             </div>
 
-            <div className="space-y-1 text-sm">
+            <div className="space-y-0.5 text-[11px]">
               <p><span className="font-semibold">दाता:</span> {d.donorName}</p>
-              {d.donorPhone && <p><span className="font-semibold">मोबाइल:</span> {d.donorPhone}</p>}
+              {d.donorPhone && <p><span className="font-semibold">मो:</span> {d.donorPhone}</p>}
               {d.donorAddress && <p><span className="font-semibold">पता:</span> {d.donorAddress}</p>}
-              <p><span className="font-semibold">दिनांक:</span> {format(new Date(d.createdAt), "dd/MM/yyyy hh:mm a")}</p>
+              <p><span className="font-semibold">दिनांक:</span> {format(new Date(d.createdAt), "dd/MM/yy hh:mm a")}</p>
               <p><span className="font-semibold">उपलक्ष्य:</span> {PURPOSE_MAP[d.purpose] || d.customPurpose || d.purpose}</p>
               <p><span className="font-semibold">भुगतान:</span> {PAYMENT_LABEL[d.paymentMethod] || d.paymentMethod}</p>
             </div>
 
-            <div className="my-2 border-t border-dashed border-gray-400" />
+            <div className="my-1 border-t border-dashed border-gray-400" />
 
             {isCash ? (
-              <div className="space-y-1 text-sm">
-                <p className="font-semibold">नकद विवरण:</p>
+              <div className="space-y-0.5 text-[11px]">
+                <p className="font-semibold text-[10px]">नकद विवरण:</p>
                 {NOTE_DENOMS.filter((dn) => denom.notes?.[dn]).map((dn) => (
-                  <div key={dn} className="flex justify-between ml-2">
+                  <div key={dn} className="flex justify-between ml-1">
                     <span>₹{dn} × {denom.notes[dn]}</span>
                     <span>{formatCurrency(dn * denom.notes[dn])}</span>
                   </div>
                 ))}
                 {COIN_DENOMS.filter((dn) => denom.coins?.[dn]).map((dn) => (
-                  <div key={dn} className="flex justify-between ml-2">
-                    <span>₹{dn} (सिक्का) × {denom.coins[dn]}</span>
+                  <div key={dn} className="flex justify-between ml-1">
+                    <span>₹{dn} सि. × {denom.coins[dn]}</span>
                     <span>{formatCurrency(dn * denom.coins[dn])}</span>
                   </div>
                 ))}
-                <div className="flex justify-between font-bold border-t border-dashed border-gray-300 pt-1 mt-1">
+                <div className="flex justify-between font-bold border-t border-dashed border-gray-300 pt-0.5 mt-0.5 text-xs">
                   <span>कुल राशि</span>
                   <span>{formatCurrency(d.totalAmount)}</span>
                 </div>
               </div>
             ) : (
-              <div className="space-y-1 text-sm">
-                <div className="flex justify-between font-bold">
+              <div className="space-y-0.5 text-[11px]">
+                <div className="flex justify-between font-bold text-xs">
                   <span>कुल राशि</span>
                   <span>{formatCurrency(d.totalAmount)}</span>
                 </div>
                 {d.transactionRef && (
-                  <p className="text-xs text-gray-600">Ref: {d.transactionRef}</p>
+                  <p className="text-[10px] text-gray-600">Ref: {d.transactionRef}</p>
                 )}
               </div>
             )}
 
             {d.note && (
               <>
-                <div className="my-2 border-t border-dashed border-gray-400" />
-                <p className="text-xs"><span className="font-semibold">टिप्पणी:</span> {d.note}</p>
+                <div className="my-1 border-t border-dashed border-gray-400" />
+                <p className="text-[10px]"><span className="font-semibold">टिप्पणी:</span> {d.note}</p>
               </>
             )}
 
-            <div className="my-3 border-t border-dashed border-gray-400" />
-            <p className="text-center text-sm font-semibold text-orange-700">
+            <div className="my-2 border-t border-dashed border-gray-400" />
+            <p className="text-center text-[10px] font-semibold text-orange-700">
               माँ त्रिपुरा सुंदरी के श्रीचरणों में सादर समर्पित
             </p>
 
-            <div className="mt-3 text-center text-xs text-gray-500 space-y-0.5">
+            <div className="mt-1.5 text-center text-[9px] text-gray-500 space-y-0.5">
               <p>काउंटर: {d.staffName || "—"}</p>
               <p>यह कंप्यूटर जनित रसीद है</p>
             </div>
