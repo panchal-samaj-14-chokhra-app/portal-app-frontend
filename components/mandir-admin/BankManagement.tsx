@@ -3,7 +3,7 @@
 import { useState } from "react"
 import {
   Landmark, Plus, TrendingUp, TrendingDown, IndianRupee, ArrowUpRight,
-  ArrowDownLeft, Trash2, Eye, ChevronLeft, ChevronRight, Building2, Wallet,
+  ArrowDownLeft, Trash2, Eye, ChevronLeft, ChevronRight, Building2, Wallet, CalendarDays, X,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -218,8 +218,11 @@ function AccountDetail({ account, onBack }: { account: BankAccount; onBack: () =
   const [page, setPage] = useState(1)
   const [showAddTx, setShowAddTx] = useState(false)
   const [deleteTxId, setDeleteTxId] = useState<string | null>(null)
-  const { data: txData, isLoading } = useBankTransactions(account.id, page)
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
+  const { data: txData, isLoading } = useBankTransactions(account.id, page, dateFrom || undefined, dateTo || undefined)
   const deleteTx = useDeleteTransaction()
+  const hasDateFilter = dateFrom || dateTo
 
   return (
     <div className="space-y-4">
@@ -240,11 +243,24 @@ function AccountDetail({ account, onBack }: { account: BankAccount; onBack: () =
         </div>
       </div>
 
-      <div className="flex justify-between items-center">
-        <h3 className="text-sm font-semibold text-gray-700">लेन-देन इतिहास</h3>
+      <div className="flex flex-wrap justify-between items-center gap-2">
+        <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+          <CalendarDays className="h-4 w-4 text-gray-400" /> लेन-देन इतिहास
+        </h3>
         <Button size="sm" onClick={() => setShowAddTx(true)} className="bg-blue-600 hover:bg-blue-700 gap-1">
           <Plus className="h-3.5 w-3.5" /> नया लेन-देन
         </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-[150px] text-xs h-8" />
+        <span className="text-xs text-gray-400">से</span>
+        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-[150px] text-xs h-8" />
+        {hasDateFilter && (
+          <Button variant="ghost" size="sm" className="h-8 text-xs text-gray-500" onClick={() => { setDateFrom(""); setDateTo(""); setPage(1) }}>
+            <X className="h-3.5 w-3.5 mr-1" /> फ़िल्टर हटाएं
+          </Button>
+        )}
       </div>
 
       {isLoading ? (
