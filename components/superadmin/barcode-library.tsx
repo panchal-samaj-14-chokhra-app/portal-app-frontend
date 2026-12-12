@@ -188,15 +188,26 @@ export default function BarcodeLibrary() {
 
   const startCameraScanner = async () => {
     try {
-      const { Html5Qrcode } = await import("html5-qrcode")
+      const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import("html5-qrcode")
       if (html5QrScannerRef.current) {
         try { await html5QrScannerRef.current.stop() } catch {}
       }
-      const scanner = new Html5Qrcode("barcode-scanner-region")
+      const scanner = new Html5Qrcode("barcode-scanner-region", {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.QR_CODE,
+        ],
+        useBarCodeDetectorIfSupported: true,
+        verbose: false,
+      })
       html5QrScannerRef.current = scanner
+      const containerWidth = document.getElementById("barcode-scanner-region")?.clientWidth || 300
+      const qrboxWidth = Math.min(280, containerWidth - 20)
       await scanner.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 280, height: 100 } },
+        { fps: 15, qrbox: { width: qrboxWidth, height: Math.min(100, qrboxWidth / 2.5) }, aspectRatio: 1.0 },
         (decodedText: string) => {
           setScanSerial(decodedText)
           handleScanLookup(decodedText)
@@ -205,7 +216,8 @@ export default function BarcodeLibrary() {
         },
         () => {}
       )
-    } catch {
+    } catch (err) {
+      console.error("Camera scanner error:", err)
       toast.error("कैमरा एक्सेस नहीं मिला")
     }
   }
@@ -463,7 +475,7 @@ export default function BarcodeLibrary() {
       <Dialog open={showPrint} onOpenChange={setShowPrint}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>बारकोड लेबल प्रिंट (38 × 15 mm)</DialogTitle>
+            <DialogTitle>बारकोड लेबल प्रिंट (50 × 25 mm)</DialogTitle>
           </DialogHeader>
           <div className="barcode-print-area flex flex-wrap gap-2 p-2">
             {selectedItems.map((item) => (

@@ -234,24 +234,36 @@ export default function PhysicalDonationFlow() {
 
   const startItemScanner = async () => {
     try {
-      const { Html5Qrcode } = await import("html5-qrcode")
+      const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import("html5-qrcode")
       if (itemScannerRef.current) {
         try { await itemScannerRef.current.stop() } catch {}
       }
       await new Promise((r) => setTimeout(r, 300))
       const el = document.getElementById("item-scanner-region")
       if (!el) return
-      const scanner = new Html5Qrcode("item-scanner-region")
+      const scanner = new Html5Qrcode("item-scanner-region", {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.QR_CODE,
+        ],
+        useBarCodeDetectorIfSupported: true,
+        verbose: false,
+      })
       itemScannerRef.current = scanner
+      const containerWidth = el.clientWidth || 300
+      const qrboxWidth = Math.min(280, containerWidth - 20)
       await scanner.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 280, height: 100 }, videoConstraints: { facingMode: "environment" } },
+        { fps: 15, qrbox: { width: qrboxWidth, height: Math.min(100, qrboxWidth / 2.5) }, aspectRatio: 1.0 },
         (decodedText: string) => {
           handleScanBarcode(decodedText)
         },
         () => {}
       )
-    } catch {
+    } catch (err) {
+      console.error("Item scanner error:", err)
       toast.error("कैमरा एक्सेस नहीं मिला")
     }
   }
@@ -1015,7 +1027,7 @@ export default function PhysicalDonationFlow() {
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-semibold text-sm flex items-center gap-2">
                   <QrCode className="h-4 w-4 text-orange-600" />
-                  बारकोड लेबल (38 × 15 mm)
+                  बारकोड लेबल (50 × 25 mm)
                 </h3>
                 <Button size="sm" variant="outline" className="text-orange-700 border-orange-300" onClick={handlePrintBarcodes}>
                   <Printer className="h-3.5 w-3.5 mr-1.5" /> लेबल प्रिंट
