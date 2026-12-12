@@ -366,10 +366,10 @@ export default function PhysicalDonationFlow() {
     if (!confirmedDonation?.items?.length || !barcodeAreaRef.current) return
     try {
       const JsBarcode = (await import("jsbarcode")).default
-      barcodeAreaRef.current.querySelectorAll<HTMLCanvasElement>("canvas[data-serial]").forEach((canvas) => {
-        const serial = canvas.dataset.serial
+      barcodeAreaRef.current.querySelectorAll<SVGSVGElement>("svg[data-serial]").forEach((svg) => {
+        const serial = svg.dataset.serial
         if (serial) {
-          JsBarcode(canvas, serial, { format: "CODE128", width: 1.2, height: 30, displayValue: false, margin: 2 })
+          JsBarcode(svg, serial, { format: "CODE128", width: 2, height: 50, displayValue: true, fontSize: 12, font: "monospace", fontOptions: "bold", margin: 4, textMargin: 2 })
         }
       })
     } catch {}
@@ -385,27 +385,27 @@ export default function PhysicalDonationFlow() {
     if (!printWin) return
     printWin.document.write(`
       <html><head><title>बारकोड लेबल</title>
+      <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"><\/script>
       <style>
-        body { margin: 3mm; display: flex; flex-wrap: wrap; gap: 2mm; font-family: sans-serif; }
-        .label { width: 38mm; height: 15mm; border: 0.5px solid #ccc; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.5mm 1mm; box-sizing: border-box; }
-        .label canvas { max-width: 100%; max-height: 7mm; }
-        .serial { font-size: 6px; font-family: monospace; font-weight: bold; margin-top: 0.3mm; }
-        .item-name { font-size: 5.5px; }
-        .date { font-size: 5px; color: #666; }
+        @page { size: auto; margin: 3mm; }
+        body { margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2mm; font-family: sans-serif; }
+        .label { width: 50mm; height: 25mm; border: 0.5px solid #ccc; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 1mm 2mm; box-sizing: border-box; break-inside: avoid; }
+        .label svg { max-width: 100%; max-height: 15mm; }
+        .item-name { font-size: 7px; margin-top: 0.5mm; }
+        .date { font-size: 6px; color: #666; }
       </style></head><body>
       ${barcodeAreaRef.current.innerHTML}
-      </body></html>
+      <script>
+        window.onload = function() {
+          document.querySelectorAll("svg[data-serial]").forEach(function(svg) {
+            var serial = svg.dataset.serial;
+            if (serial) JsBarcode(svg, serial, { format: "CODE128", width: 2, height: 50, displayValue: true, fontSize: 12, font: "monospace", fontOptions: "bold", margin: 4, textMargin: 2 });
+          });
+          setTimeout(function() { window.print(); window.close(); }, 500);
+        }
+      <\/script></body></html>
     `)
     printWin.document.close()
-    setTimeout(() => {
-      import("jsbarcode").then((JsBarcode) => {
-        printWin.document.querySelectorAll<HTMLCanvasElement>("canvas[data-serial]").forEach((canvas) => {
-          const serial = canvas.dataset.serial
-          if (serial) JsBarcode.default(canvas, serial, { format: "CODE128", width: 1.2, height: 30, displayValue: false, margin: 2 })
-        })
-        setTimeout(() => { printWin.print(); printWin.close() }, 300)
-      })
-    }, 100)
   }
 
   // ── Step 1: Category ──
@@ -1025,13 +1025,12 @@ export default function PhysicalDonationFlow() {
                 {confirmedDonation.items.filter((it) => it.serialNumber).map((it, i) => (
                   <div
                     key={i}
-                    className="label inline-flex flex-col items-center justify-center border border-gray-300 bg-white px-1.5 py-0.5"
-                    style={{ width: "143.6px", height: "56.7px" }}
+                    className="label inline-flex flex-col items-center justify-center border border-gray-300 bg-white p-1"
+                    style={{ width: "50mm", height: "25mm" }}
                   >
-                    <canvas data-serial={it.serialNumber} style={{ maxHeight: "24px", maxWidth: "100%" }} />
-                    <p className="serial text-[7px] font-mono font-bold leading-tight mt-0.5">{it.serialNumber}</p>
-                    <p className="item-name text-[6px] leading-tight truncate max-w-full">{it.itemType}</p>
-                    <p className="date text-[5.5px] text-gray-500 leading-tight">
+                    <svg data-serial={it.serialNumber} style={{ maxHeight: "15mm", maxWidth: "100%" }} />
+                    <p className="item-name text-[7px] leading-tight truncate max-w-full">{it.itemType}</p>
+                    <p className="date text-[6px] text-gray-500 leading-tight">
                       {format(new Date(confirmedDonation.createdAt), "dd/MM/yy")}
                     </p>
                   </div>

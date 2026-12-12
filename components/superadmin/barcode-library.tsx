@@ -58,17 +58,21 @@ const UNIT_LABELS: Record<string, string> = {
 }
 
 function BarcodeLabel({ item, labelRef }: { item: BarcodeItem; labelRef?: React.RefObject<HTMLDivElement | null> }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
 
   useEffect(() => {
-    if (!canvasRef.current || !item.serialNumber) return
+    if (!svgRef.current || !item.serialNumber) return
     import("jsbarcode").then((JsBarcode) => {
-      JsBarcode.default(canvasRef.current!, item.serialNumber!, {
+      JsBarcode.default(svgRef.current!, item.serialNumber!, {
         format: "CODE128",
-        width: 1.2,
-        height: 30,
-        displayValue: false,
-        margin: 2,
+        width: 2,
+        height: 50,
+        displayValue: true,
+        fontSize: 12,
+        font: "monospace",
+        fontOptions: "bold",
+        margin: 4,
+        textMargin: 2,
       })
     })
   }, [item.serialNumber])
@@ -76,13 +80,12 @@ function BarcodeLabel({ item, labelRef }: { item: BarcodeItem; labelRef?: React.
   return (
     <div
       ref={labelRef}
-      className="barcode-label inline-flex flex-col items-center justify-center border border-gray-300 bg-white px-1.5 py-0.5"
-      style={{ width: "143.6px", height: "56.7px" }}
+      className="barcode-label inline-flex flex-col items-center justify-center border border-gray-300 bg-white p-1"
+      style={{ width: "50mm", height: "25mm" }}
     >
-      <canvas ref={canvasRef} className="max-w-full" style={{ maxHeight: "24px" }} />
-      <p className="text-[7px] font-mono font-bold leading-tight mt-0.5">{item.serialNumber}</p>
-      <p className="text-[6px] leading-tight truncate max-w-full">{item.itemType}</p>
-      <p className="text-[5.5px] text-gray-500 leading-tight">
+      <svg ref={svgRef} className="max-w-full" style={{ maxHeight: "18mm" }} />
+      <p className="text-[7px] leading-tight truncate max-w-full">{item.itemType}</p>
+      <p className="text-[6px] text-gray-500 leading-tight">
         {format(new Date(item.donationDate), "dd/MM/yy")}
       </p>
     </div>
@@ -148,23 +151,20 @@ export default function BarcodeLibrary() {
       <style>
         @page { size: auto; margin: 3mm; }
         body { display: flex; flex-wrap: wrap; gap: 2mm; padding: 0; margin: 0; font-family: sans-serif; }
-        .label { width: 38mm; height: 15mm; border: 0.5px solid #ccc; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 1mm; box-sizing: border-box; break-inside: avoid; }
-        canvas { max-height: 7mm; max-width: 100%; }
-        .serial { font-size: 7px; font-family: monospace; font-weight: bold; margin-top: 0.5mm; }
-        .info { font-size: 6px; color: #666; }
+        .label { width: 50mm; height: 25mm; border: 0.5px solid #ccc; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 1mm 2mm; box-sizing: border-box; break-inside: avoid; }
+        svg { max-width: 100%; max-height: 15mm; }
+        .info { font-size: 7px; color: #666; margin-top: 0.5mm; }
       </style></head><body>`)
     toPrint.forEach((b) => {
       w.document.write(`
         <div class="label">
-          <canvas id="bc-${b.serialNumber}"></canvas>
-          <div class="serial">${b.serialNumber}</div>
-          <div class="info">ब्लैंक लेबल</div>
-          <div class="info">${new Date(b.createdAt).toLocaleDateString("hi-IN")}</div>
+          <svg id="bc-${b.serialNumber}"></svg>
+          <div class="info">ब्लैंक लेबल • ${new Date(b.createdAt).toLocaleDateString("hi-IN")}</div>
         </div>`)
     })
     w.document.write(`<script>
       window.onload = function() {
-        ${toPrint.map((b) => `try { JsBarcode("#bc-${b.serialNumber}", "${b.serialNumber}", { format: "CODE128", width: 1.2, height: 30, displayValue: false, margin: 2 }); } catch(e) {}`).join("\n")}
+        ${toPrint.map((b) => `try { JsBarcode("#bc-${b.serialNumber}", "${b.serialNumber}", { format: "CODE128", width: 2, height: 50, displayValue: true, fontSize: 12, font: "monospace", fontOptions: "bold", margin: 4, textMargin: 2 }); } catch(e) {}`).join("\n")}
         setTimeout(function() { window.print(); }, 500);
       }
     <\/script></body></html>`)
