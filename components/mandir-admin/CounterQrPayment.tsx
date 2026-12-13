@@ -31,6 +31,7 @@ export default function CounterQrPayment({
 }: CounterQrPaymentProps) {
   const [orderId, setOrderId] = useState<string | null>(null)
   const [qrCode, setQrCode] = useState<string | null>(null)
+  const [qrType, setQrType] = useState<"upi_intent" | "link">("link")
   const [status, setStatus] = useState<"idle" | "loading" | "waiting" | "paid" | "failed" | "expired">("idle")
   const [polling, setPolling] = useState(false)
   const [elapsed, setElapsed] = useState(0)
@@ -50,6 +51,7 @@ export default function CounterQrPayment({
       })
       setOrderId(res.orderId)
       setQrCode(res.qrCode)
+      setQrType(res.qrType || "link")
       setStatus("waiting")
       setPolling(true)
     } catch {
@@ -100,6 +102,7 @@ export default function CounterQrPayment({
   const handleClose = () => {
     setOrderId(null)
     setQrCode(null)
+    setQrType("link")
     setStatus("idle")
     setPolling(false)
     setElapsed(0)
@@ -109,6 +112,7 @@ export default function CounterQrPayment({
   const handleRetry = () => {
     setOrderId(null)
     setQrCode(null)
+    setQrType("link")
     setStatus("idle")
     setPolling(false)
     setElapsed(0)
@@ -161,7 +165,9 @@ export default function CounterQrPayment({
                 <span className="text-gray-400 font-mono">{mins}:{String(secs).padStart(2, "0")}</span>
               </div>
               <p className="text-xs text-gray-400 text-center max-w-[250px]">
-                भक्त से यह QR स्कैन कराएं — किसी भी UPI ऐप से भुगतान हो जाएगा
+                {qrType === "upi_intent"
+                  ? "भक्त से यह QR स्कैन कराएं — किसी भी UPI ऐप से सीधे भुगतान हो जाएगा"
+                  : "भक्त से यह QR स्कैन कराएं — Cashfree पेमेंट पेज खुलेगा"}
               </p>
             </>
           )}

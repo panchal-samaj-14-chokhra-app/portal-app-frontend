@@ -4,6 +4,7 @@ export interface QrOrderResponse {
   orderId: string
   paymentSessionId: string
   qrCode: string
+  qrType: "upi_intent" | "link"
   amount: number
   cfEnv: string
   expiresAt: string | null
