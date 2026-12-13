@@ -28,14 +28,16 @@ import {
   listInward, createInward, uploadInwardPhoto, convertToAsset,
   listOutward, createOutward,
   getLocationPendingCounts, updateInwardLocation, approveInwardLocation, rejectInwardLocation,
+  getStockSummary,
   type ItemMaster, type InventoryConfig, type StorageLocation,
   type LocationWithSummary, type LocationDetail, type LocationPendingCounts,
   type ItemCategory, type SourceType, type LocationStatus,
 } from "@/data-hooks/requests/inventory"
 
-type Tab = "items" | "inward" | "outward" | "locations" | "tracking"
+type Tab = "dashboard" | "items" | "inward" | "outward" | "locations" | "tracking"
 
 const TAB_LABELS: Record<Tab, { label: string; icon: typeof Package }> = {
+  dashboard: { label: "डैशबोर्ड", icon: Package },
   items: { label: "आइटम मास्टर", icon: Package },
   inward: { label: "स्टॉक इन", icon: ArrowDownToLine },
   outward: { label: "स्टॉक आउट", icon: ArrowUpFromLine },
@@ -44,7 +46,7 @@ const TAB_LABELS: Record<Tab, { label: string; icon: typeof Package }> = {
 }
 
 export default function InventoryManagement() {
-  const [tab, setTab] = useState<Tab>("items")
+  const [tab, setTab] = useState<Tab>("dashboard")
   const qc = useQueryClient()
 
   const { data: config } = useQuery({ queryKey: ["inv-config"], queryFn: getInventoryConfig })
@@ -73,11 +75,173 @@ export default function InventoryManagement() {
         })}
       </div>
 
+      {tab === "dashboard" && config && <DashboardTab config={config} />}
       {tab === "items" && config && <ItemMasterTab config={config} qc={qc} />}
       {tab === "inward" && config && <InwardTab config={config} qc={qc} />}
       {tab === "outward" && config && <OutwardTab config={config} qc={qc} />}
       {tab === "locations" && <LocationsTab qc={qc} />}
       {tab === "tracking" && config && <LocationTrackingTab config={config} qc={qc} />}
+    </div>
+  )
+}
+
+// ── Dashboard Tab ───────────────────────────────────────────────
+
+const WEIGHT_LABELS: Record<string, string> = { mg: "मि.ग्रा.", gram: "ग्राम", kg: "कि.ग्रा.", tola: "तोला", carat: "कैरेट" }
+const CAT_LABELS: Record<string, string> = { PRECIOUS: "बहुमूल्य", CONSUMABLE: "उपभोग्य", FIXED_ASSET: "स्थायी", DOCUMENT: "दस्तावेज़" }
+
+function DashboardTab({ config }: { config: InventoryConfig }) {
+  const { data, isLoading } = useQuery({ queryKey: ["inv-dashboard"], queryFn: getStockSummary })
+
+  if (isLoading) return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-orange-500" /></div>
+  if (!data) return null
+
+  const totals = (data.totals || []) as { category: string; weightUnit: string | null; pieces: number; totalWeight: number; totalValue: number }[]
+  const totalPieces = totals.reduce((s, t) => s + t.pieces, 0)
+  const totalValue = totals.reduce((s, t) => s + t.totalValue, 0)
+
+  const byCat: Record<string, { pieces: number; weights: { unit: string; weight: number }[]; value: number }> = {}
+  for (const t of totals) {
+    if (!byCat[t.category]) byCat[t.category] = { pieces: 0, weights: [], value: 0 }
+    byCat[t.category].pieces += t.pieces
+    byCat[t.category].value += t.totalValue
+    if (t.weightUnit && t.totalWeight > 0) byCat[t.category].weights.push({ unit: t.weightUnit, weight: t.totalWeight })
+  }
+
+  const stockItems = (data.stockByItem || []) as { itemId: string; itemName: string; category: string; unit: string; inQty: number; outQty: number; balance: number }[]
+
+  return (
+    <div className="space-y-4">
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Card className="border-orange-200 bg-orange-50">
+          <CardContent className="p-4">
+            <p className="text-xs text-gray-500">कुल आइटम (पीस)</p>
+            <p className="text-2xl font-bold text-orange-700">{totalPieces}</p>
+          </CardContent>
+        </Card>
+        <Card className="border-green-200 bg-green-50">
+          <CardContent className="p-4">
+            <p className="text-xs text-gray-500">कुल मूल्य</p>
+            <p className="text-2xl font-bold text-green-700">₹{totalValue.toLocaleString()}</p>
+          </CardContent>
+        </Card>
+        <Card className="border-blue-200 bg-blue-50">
+          <CardContent className="p-4">
+            <p className="text-xs text-gray-500">आइटम प्रकार</p>
+            <p className="text-2xl font-bold text-blue-700">{stockItems.length}</p>
+          </CardContent>
+        </Card>
+        <Card className="border-purple-200 bg-purple-50">
+          <CardContent className="p-4">
+            <p className="text-xs text-gray-500">श्रेणियां</p>
+            <p className="text-2xl font-bold text-purple-700">{Object.keys(byCat).length}</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Category-wise Summary */}
+      {Object.keys(byCat).length > 0 && (
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-base text-orange-700">श्रेणी-वार स्टॉक सारांश</CardTitle></CardHeader>
+          <CardContent>
+            <div className="border rounded-lg overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-orange-50">
+                  <tr>
+                    <th className="text-left px-3 py-2 font-medium">श्रेणी</th>
+                    <th className="text-right px-3 py-2 font-medium">पीस</th>
+                    <th className="text-right px-3 py-2 font-medium">वजन</th>
+                    <th className="text-right px-3 py-2 font-medium">मूल्य</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(byCat).map(([cat, info]) => (
+                    <tr key={cat} className="border-t hover:bg-gray-50">
+                      <td className="px-3 py-2 font-medium">
+                        <span className={`text-xs px-2 py-0.5 rounded-full ${
+                          cat === "PRECIOUS" ? "bg-yellow-100 text-yellow-800" :
+                          cat === "CONSUMABLE" ? "bg-green-100 text-green-700" :
+                          cat === "FIXED_ASSET" ? "bg-blue-100 text-blue-700" :
+                          "bg-gray-100 text-gray-700"
+                        }`}>
+                          {CAT_LABELS[cat] || cat}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-right font-medium">{info.pieces}</td>
+                      <td className="px-3 py-2 text-right">
+                        {info.weights.length > 0
+                          ? info.weights.map((w, i) => <span key={i} className="block">{w.weight.toFixed(2)} {WEIGHT_LABELS[w.unit] || w.unit}</span>)
+                          : "—"
+                        }
+                      </td>
+                      <td className="px-3 py-2 text-right font-medium">₹{info.value.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t bg-orange-50 font-bold">
+                    <td className="px-3 py-2">कुल</td>
+                    <td className="px-3 py-2 text-right">{totalPieces}</td>
+                    <td className="px-3 py-2 text-right">—</td>
+                    <td className="px-3 py-2 text-right">₹{totalValue.toLocaleString()}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Item-wise Stock Balance */}
+      {stockItems.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-base text-orange-700">आइटम-वार स्टॉक बैलेंस</CardTitle></CardHeader>
+          <CardContent>
+            <div className="border rounded-lg overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-orange-50">
+                  <tr>
+                    <th className="text-left px-3 py-2 font-medium">#</th>
+                    <th className="text-left px-3 py-2 font-medium">आइटम</th>
+                    <th className="text-left px-3 py-2 font-medium">श्रेणी</th>
+                    <th className="text-right px-3 py-2 font-medium">इन</th>
+                    <th className="text-right px-3 py-2 font-medium">आउट</th>
+                    <th className="text-right px-3 py-2 font-medium">बैलेंस</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stockItems.map((item, idx) => (
+                    <tr key={item.itemId} className="border-t hover:bg-gray-50">
+                      <td className="px-3 py-2 text-gray-400 text-xs">{idx + 1}</td>
+                      <td className="px-3 py-2 font-medium">{item.itemName}</td>
+                      <td className="px-3 py-2">
+                        <span className={`text-xs px-2 py-0.5 rounded-full ${
+                          item.category === "PRECIOUS" ? "bg-yellow-100 text-yellow-800" :
+                          item.category === "CONSUMABLE" ? "bg-green-100 text-green-700" :
+                          "bg-gray-100 text-gray-700"
+                        }`}>
+                          {CAT_LABELS[item.category] || item.category}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-right text-green-600">{item.inQty}</td>
+                      <td className="px-3 py-2 text-right text-red-600">{item.outQty}</td>
+                      <td className="px-3 py-2 text-right font-bold">{item.balance} {config.units[item.unit] || item.unit}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {stockItems.length === 0 && totals.length === 0 && (
+        <Card>
+          <CardContent className="py-12 text-center text-gray-400">
+            <Package className="w-12 h-12 mx-auto mb-3 opacity-30" />
+            <p>अभी कोई स्टॉक नहीं है — दान या खरीद से आइटम आएंगे</p>
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }
@@ -297,9 +461,15 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
     queryFn: () => listInward({ sourceType: sourceFilter || undefined, page, limit: 20 }),
   })
 
+  const [justConverted, setJustConverted] = useState<Record<string, string>>({})
   const assetMut = useMutation({
     mutationFn: (id: string) => convertToAsset(id),
-    onSuccess: (data: any) => { toast.success(`एसेट बनाया: ${data?.assetCode || "सफल"}`); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
+    onSuccess: (data: any, inwardId: string) => {
+      const code = data?.assetCode || "सफल"
+      setJustConverted((prev) => ({ ...prev, [inwardId]: code }))
+      toast.success(`✅ एसेट रजिस्टर में जोड़ा गया — कोड: ${code}`)
+      qc.invalidateQueries({ queryKey: ["inv-inward"] })
+    },
     onError: (err: any) => toast.error(err?.response?.data?.message || "एसेट नहीं बन पाया"),
   })
 
@@ -383,13 +553,13 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                     </td>
                     <td className="px-3 py-2 text-gray-600">{format(new Date(inv.receivedDate), "dd/MM/yyyy")}</td>
                     <td className="px-3 py-2 text-right">
-                      {inv.asset ? (
-                        <span className="text-xs text-green-600 flex items-center gap-1 justify-end" title="एसेट रजिस्टर में जुड़ा">
-                          <Shield className="w-3.5 h-3.5" /> {inv.asset.assetCode}
+                      {inv.asset || justConverted[inv.id] ? (
+                        <span className="text-xs bg-green-50 text-green-700 border border-green-200 rounded-full px-2 py-1 inline-flex items-center gap-1" title="एसेट रजिस्टर में जुड़ा">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> {inv.asset?.assetCode || justConverted[inv.id]}
                         </span>
                       ) : inv.item?.isDurable ? (
-                        <Button size="sm" variant="ghost" className="text-blue-600 h-7 text-xs gap-1" disabled={assetMut.isPending} onClick={() => assetMut.mutate(inv.id)} title="एसेट में जोड़ें">
-                          <Shield className="w-3.5 h-3.5" /> एसेट बनाएं
+                        <Button size="sm" variant="outline" className="text-blue-600 border-blue-200 hover:bg-blue-50 h-7 text-xs gap-1" disabled={assetMut.isPending} onClick={() => assetMut.mutate(inv.id)} title="एसेट में जोड़ें">
+                          {assetMut.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Shield className="w-3.5 h-3.5" />} एसेट बनाएं
                         </Button>
                       ) : null}
                     </td>
@@ -722,6 +892,9 @@ function LocationsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
                       <span className="font-medium">{loc.name}</span>
                     </div>
                     {loc.type && <p className="text-xs text-gray-500 mt-1 ml-8">{loc.type}</p>}
+                    {(loc as any).barcodeCode && (
+                      <p className="text-xs font-mono text-orange-600 mt-0.5 ml-8">📋 {(loc as any).barcodeCode}</p>
+                    )}
                     {loc.description && <p className="text-xs text-gray-400 mt-0.5 ml-8">{loc.description}</p>}
                     <div className="mt-2 ml-8 flex flex-wrap gap-2">
                       <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">{loc.entryCount} एंट्री</span>

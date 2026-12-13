@@ -38,6 +38,10 @@ import {
   useDonationCollectors,
 } from "@/data-hooks/mutation-query/usePhysicalDonation"
 import type { PhysicalDonation } from "@/data-hooks/requests/physical-donation"
+import { listLocations, updateInwardLocation } from "@/data-hooks/requests/inventory"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
+import { Label } from "@/components/ui/label"
 import Link from "next/link"
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -59,6 +63,8 @@ export default function DonationHistory() {
   const [dateTo, setDateTo] = useState("")
   const [staffId, setStaffId] = useState("")
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [stockInDonation, setStockInDonation] = useState<{ pendingInwards: { id: string; itemName: string }[]; receiptNumber: string } | null>(null)
+  const qc = useQueryClient()
 
   const { data: collectors } = useDonationCollectors()
   const { data, isLoading } = useDonationList({
@@ -243,6 +249,15 @@ export default function DonationHistory() {
                               <Badge className="bg-green-100 text-green-700 text-xs gap-1">
                                 <PackageCheck className="h-3 w-3" /> पूर्ण
                               </Badge>
+                            ) : d.inventoryStatus === "pending" && (d.pendingInwards?.length ?? 0) > 0 ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-orange-600 border-orange-200 hover:bg-orange-50 h-7 text-xs gap-1"
+                                onClick={() => setStockInDonation({ pendingInwards: d.pendingInwards!, receiptNumber: d.receiptNumber })}
+                              >
+                                <MapPin className="h-3 w-3" /> स्टॉक इन ({d.pendingCount})
+                              </Button>
                             ) : d.inventoryStatus === "pending" ? (
                               <Link href="/mandir-admin/inventory">
                                 <Badge className="bg-yellow-100 text-yellow-700 text-xs gap-1 cursor-pointer hover:bg-yellow-200">
@@ -300,6 +315,16 @@ export default function DonationHistory() {
           </Card>
         </div>
       </div>
+
+      {/* Stock In Dialog */}
+      {stockInDonation && (
+        <StockInDialog
+          pendingInwards={stockInDonation.pendingInwards}
+          receiptNumber={stockInDonation.receiptNumber}
+          onClose={() => setStockInDonation(null)}
+          onSuccess={() => { setStockInDonation(null); qc.invalidateQueries({ queryKey: ["physical-donations"] }) }}
+        />
+      )}
 
       {/* Detail Dialog */}
       <Dialog open={!!selectedId} onOpenChange={(o) => !o && setSelectedId(null)}>
@@ -360,5 +385,72 @@ export default function DonationHistory() {
         </DialogContent>
       </Dialog>
     </>
+  )
+}
+
+function StockInDialog({ pendingInwards, receiptNumber, onClose, onSuccess }: {
+  pendingInwards: { id: string; itemName: string }[]
+  receiptNumber: string
+  onClose: () => void
+  onSuccess: () => void
+}) {
+  const [locationId, setLocationId] = useState("")
+  const [saving, setSaving] = useState(false)
+  const { data: locations } = useQuery({ queryKey: ["inv-locations"], queryFn: listLocations })
+
+  const handleSave = async () => {
+    if (!locationId) return
+    setSaving(true)
+    try {
+      for (const inw of pendingInwards) {
+        await updateInwardLocation(inw.id, locationId)
+      }
+      toast.success(`${pendingInwards.length} आइटम का स्थान अपडेट किया गया`)
+      onSuccess()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "स्थान अपडेट नहीं हो पाया")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-orange-700">स्टॉक इन — स्थान असाइन करें</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <p className="text-sm text-gray-500">रसीद: <span className="font-mono text-orange-600">{receiptNumber}</span></p>
+          <div className="border rounded-lg p-3 bg-orange-50/50 space-y-1">
+            <p className="text-xs font-medium text-gray-600">{pendingInwards.length} आइटम — स्थान लंबित:</p>
+            {pendingInwards.map((inw) => (
+              <p key={inw.id} className="text-sm ml-2">• {inw.itemName}</p>
+            ))}
+          </div>
+          <div>
+            <Label>स्टोरेज स्थान चुनें *</Label>
+            <Select value={locationId} onValueChange={setLocationId}>
+              <SelectTrigger className="min-h-[44px]"><SelectValue placeholder="स्थान चुनें" /></SelectTrigger>
+              <SelectContent>
+                {locations?.map((l) => (
+                  <SelectItem key={l.id} value={l.id}>{l.name}{l.barcodeCode ? ` (${l.barcodeCode})` : ""}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 mt-2">
+          <Button variant="outline" onClick={onClose}>रद्द करें</Button>
+          <Button
+            onClick={handleSave}
+            disabled={!locationId || saving}
+            className="bg-orange-500 hover:bg-orange-600"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <><MapPin className="h-4 w-4 mr-1" /> स्थान सेव करें</>}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }

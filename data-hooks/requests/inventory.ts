@@ -22,6 +22,7 @@ export type StorageLocation = {
   name: string
   type: string | null
   description: string | null
+  barcodeCode: string | null
   isActive: boolean
   createdAt: string
 }

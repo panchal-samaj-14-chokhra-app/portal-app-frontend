@@ -57,6 +57,7 @@ export type PhysicalDonation = {
   photos: DonationPhoto[]
   inventoryStatus?: "none" | "pending" | "done"
   pendingCount?: number
+  pendingInwards?: { id: string; itemName: string }[]
 }
 
 export type DonationCollector = {
