@@ -40,11 +40,17 @@ jobs:
 
             cd portal-app-frontend
 
-            # Fix ownership (root-owned .next and node_modules block builds)
-            sudo chown -R jeki:jeki ~/apps/portal-app-frontend 2>/dev/null || {
-              echo "⚠ sudo chown failed — removing root-owned .next"
-              sudo rm -rf .next 2>/dev/null || rm -rf .next 2>/dev/null || true
-            }
+            # Fix ownership (root-owned .next blocks next build)
+            # Try each method — jeki may or may not have sudo
+            sudo chown -R jeki:jeki . 2>/dev/null || true
+            sudo rm -rf .next 2>/dev/null || true
+            rm -rf .next 2>/dev/null || true
+            # If .next still exists and isn't writable, the build will fail
+            if [ -d ".next" ] && [ ! -w ".next" ]; then
+              echo "ERROR: .next is root-owned and cannot be removed. Run on VPS as root:"
+              echo "  sudo rm -rf /home/jeki/apps/portal-app-frontend/.next"
+              exit 1
+            fi
 
             git remote set-url origin https://github.com/panchal-samaj-14-chokhra-app/portal-app-frontend.git
             git fetch --all
