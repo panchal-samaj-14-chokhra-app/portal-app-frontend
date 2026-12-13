@@ -5,9 +5,11 @@ export interface TodayStats {
   totalExpense: number
   netIncome: number
   sevaBookings: { count: number; amount: number }
+  estoreOrders?: { count: number; amount: number }
   cashDonations: { count: number; amount: number }
   onlineDonations: { count: number; amount: number }
   donationBox: { count: number; amount: number }
+  bankDeposits?: { count: number; amount: number }
   vastuDonations: { count: number }
   shringar: { total: number; confirmed: number; pending: number; revenue: number }
 }
