@@ -119,14 +119,28 @@ export type CashBookDay = {
   date: string
   openingBalance: number
   closingBalance: number
+  openingCash: number
+  closingCash: number
+  openingBank: number
+  closingBank: number
   income: number
   expense: number
+  cashIncome: number
+  cashExpense: number
+  bankIncome: number
+  bankExpense: number
   transactions: FinancialTransaction[]
 }
 
 export type CashBookResponse = {
   openingBalance: number
   closingBalance: number
+  openingCash: number
+  closingCash: number
+  openingBank: number
+  closingBank: number
+  cash: { income: number; expense: number; net: number }
+  bank: { income: number; expense: number; net: number }
   totalIncome: number
   totalExpense: number
   days: CashBookDay[]

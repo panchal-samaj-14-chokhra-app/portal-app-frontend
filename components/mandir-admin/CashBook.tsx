@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import {
   Loader2, ChevronDown, ChevronUp, ArrowUpRight, ArrowDownRight,
   Wallet, TrendingUp, TrendingDown, IndianRupee, Printer, Settings2,
+  Landmark, Banknote,
 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -27,6 +28,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   ESTORE_SALE: "ई-स्टोर",
   EXPENSE: "व्यय",
   OPENING_BALANCE: "प्रारंभिक शेष",
+  BANK_DEPOSIT: "बैंक जमा",
+  BANK_WITHDRAWAL: "बैंक निकासी",
 }
 
 const fmt = (n: number) => `₹${Math.abs(n).toLocaleString("hi-IN")}`
@@ -62,19 +65,17 @@ function DayRow({ day }: { day: CashBookDay }) {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-4">
-          {day.income > 0 && (
-            <span className="text-green-700 text-sm font-semibold flex items-center gap-1">
-              <ArrowUpRight className="h-3 w-3" />{fmt(day.income)}
-            </span>
-          )}
-          {day.expense > 0 && (
-            <span className="text-red-700 text-sm font-semibold flex items-center gap-1">
-              <ArrowDownRight className="h-3 w-3" />{fmt(day.expense)}
-            </span>
-          )}
+        <div className="flex items-center gap-3">
+          <div className="text-right">
+            <p className="text-[9px] text-gray-400 uppercase">नकद</p>
+            <p className="text-xs font-bold text-orange-700">{fmt(day.closingCash || 0)}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[9px] text-gray-400 uppercase">बैंक</p>
+            <p className="text-xs font-bold text-indigo-700">{fmt(day.closingBank || 0)}</p>
+          </div>
           <div className="text-right min-w-[80px]">
-            <p className="text-xs text-gray-400">अंतिम शेष</p>
+            <p className="text-[9px] text-gray-400 uppercase">कुल शेष</p>
             <p className="text-sm font-bold text-blue-700">{fmt(day.closingBalance)}</p>
           </div>
           {open ? <ChevronUp className="h-4 w-4 text-gray-400" /> : <ChevronDown className="h-4 w-4 text-gray-400" />}
@@ -83,63 +84,94 @@ function DayRow({ day }: { day: CashBookDay }) {
 
       {open && (
         <div className="bg-gray-50/70 px-4 pb-3">
-          {/* Opening Balance */}
+          {/* Opening Balances */}
           <div className="flex items-center justify-between py-2 text-xs border-b border-dashed">
             <span className="text-gray-500 italic">शुरुआती शेष</span>
-            <span className="font-semibold text-gray-700">{fmt(day.openingBalance)}</span>
+            <div className="flex gap-4">
+              <span className="text-orange-600">नकद: {fmt(day.openingCash || 0)}</span>
+              <span className="text-indigo-600">बैंक: {fmt(day.openingBank || 0)}</span>
+              <span className="font-semibold text-gray-700">कुल: {fmt(day.openingBalance)}</span>
+            </div>
           </div>
 
-          {/* Transactions */}
+          {/* Transactions — Double Column */}
           <table className="w-full text-xs mt-1">
             <thead>
               <tr className="text-gray-500">
                 <th className="text-left py-1.5 font-medium">विवरण</th>
                 <th className="text-left py-1.5 font-medium">श्रेणी</th>
-                <th className="text-left py-1.5 font-medium">रसीद/वाउचर</th>
-                <th className="text-right py-1.5 font-medium text-green-600">जमा (आय)</th>
-                <th className="text-right py-1.5 font-medium text-red-600">नामे (व्यय)</th>
+                <th className="text-center py-1.5 font-medium">माध्यम</th>
+                <th className="text-right py-1.5 font-medium text-green-600">नकद जमा</th>
+                <th className="text-right py-1.5 font-medium text-red-600">नकद नामे</th>
+                <th className="text-right py-1.5 font-medium text-green-600">बैंक जमा</th>
+                <th className="text-right py-1.5 font-medium text-red-600">बैंक नामे</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200/70">
-              {day.transactions.map((tx) => (
-                <tr key={tx.id} className="hover:bg-white/50">
-                  <td className="py-2 max-w-[200px]">
-                    <p className="truncate">{tx.description || "—"}</p>
-                    {tx.donorName && <p className="text-[10px] text-gray-400">{tx.donorName}</p>}
-                    {tx.vendorName && <p className="text-[10px] text-gray-400">{tx.vendorName}</p>}
-                  </td>
-                  <td className="py-2">
-                    <Badge variant="outline" className="text-[9px] py-0">
-                      {CATEGORY_LABELS[tx.category] || tx.category}
-                    </Badge>
-                  </td>
-                  <td className="py-2 font-mono text-orange-600">
-                    {tx.receiptNumber || tx.voucherNumber || "—"}
-                  </td>
-                  <td className="py-2 text-right text-green-700 font-semibold">
-                    {tx.type === "INCOME" ? fmt(tx.amount) : ""}
-                  </td>
-                  <td className="py-2 text-right text-red-700 font-semibold">
-                    {tx.type === "EXPENSE" ? fmt(tx.amount) : ""}
-                  </td>
-                </tr>
-              ))}
+              {day.transactions.map((tx) => {
+                const isCash = tx.paymentMode === "CASH"
+                const isIncome = tx.type === "INCOME"
+                return (
+                  <tr key={tx.id} className="hover:bg-white/50">
+                    <td className="py-2 max-w-[180px]">
+                      <p className="truncate">{tx.description || "—"}</p>
+                      {tx.donorName && <p className="text-[10px] text-gray-400">{tx.donorName}</p>}
+                      {tx.vendorName && <p className="text-[10px] text-gray-400">{tx.vendorName}</p>}
+                    </td>
+                    <td className="py-2">
+                      <Badge variant="outline" className="text-[9px] py-0">
+                        {CATEGORY_LABELS[tx.category] || tx.category}
+                      </Badge>
+                    </td>
+                    <td className="py-2 text-center">
+                      <Badge variant="secondary" className="text-[9px] py-0">
+                        {tx.paymentMode || "—"}
+                      </Badge>
+                    </td>
+                    <td className="py-2 text-right text-green-700 font-semibold">
+                      {isCash && isIncome ? fmt(tx.amount) : ""}
+                    </td>
+                    <td className="py-2 text-right text-red-700 font-semibold">
+                      {isCash && !isIncome ? fmt(tx.amount) : ""}
+                    </td>
+                    <td className="py-2 text-right text-green-700 font-semibold">
+                      {!isCash && isIncome ? fmt(tx.amount) : ""}
+                    </td>
+                    <td className="py-2 text-right text-red-700 font-semibold">
+                      {!isCash && !isIncome ? fmt(tx.amount) : ""}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
 
-          {/* Day Totals */}
-          <div className="flex items-center justify-between pt-2 border-t border-dashed mt-1 text-xs font-bold">
-            <span>दिन का योग</span>
-            <div className="flex gap-6">
-              <span className="text-green-700">{day.income > 0 ? fmt(day.income) : "—"}</span>
-              <span className="text-red-700">{day.expense > 0 ? fmt(day.expense) : "—"}</span>
+          {/* Day Totals — Double Column */}
+          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-dashed mt-1 text-xs font-bold">
+            <div className="flex items-center justify-between bg-orange-50 rounded px-2 py-1.5">
+              <span className="text-orange-700 flex items-center gap-1"><Banknote className="h-3 w-3" /> नकद</span>
+              <div className="flex gap-3">
+                <span className="text-green-700">+{fmt(day.cashIncome || 0)}</span>
+                <span className="text-red-700">-{fmt(day.cashExpense || 0)}</span>
+              </div>
+            </div>
+            <div className="flex items-center justify-between bg-indigo-50 rounded px-2 py-1.5">
+              <span className="text-indigo-700 flex items-center gap-1"><Landmark className="h-3 w-3" /> बैंक</span>
+              <div className="flex gap-3">
+                <span className="text-green-700">+{fmt(day.bankIncome || 0)}</span>
+                <span className="text-red-700">-{fmt(day.bankExpense || 0)}</span>
+              </div>
             </div>
           </div>
 
-          {/* Closing Balance */}
-          <div className="flex items-center justify-between pt-1 text-xs">
+          {/* Closing Balances */}
+          <div className="flex items-center justify-between pt-2 text-xs">
             <span className="text-gray-500 italic">अंतिम शेष</span>
-            <span className="font-bold text-blue-700">{fmt(day.closingBalance)}</span>
+            <div className="flex gap-4">
+              <span className="font-bold text-orange-700">नकद: {fmt(day.closingCash || 0)}</span>
+              <span className="font-bold text-indigo-700">बैंक: {fmt(day.closingBank || 0)}</span>
+              <span className="font-bold text-blue-700">कुल: {fmt(day.closingBalance)}</span>
+            </div>
           </div>
         </div>
       )}
@@ -185,57 +217,72 @@ export default function CashBook() {
       `}</style>
 
       <div className="cashbook-print space-y-4">
-        {/* Summary Cards */}
+        {/* Summary Cards — 6 cards: Cash + Bank + Total (opening/closing pairs) */}
         {data && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Card className="border-gray-200 bg-gradient-to-br from-gray-50 to-white">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-gray-100 flex items-center justify-center">
-                    <Wallet className="h-4 w-4 text-gray-600" />
-                  </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            <Card className="border-orange-200 bg-gradient-to-br from-orange-50 to-white">
+              <CardContent className="p-3">
+                <div className="flex items-center gap-2">
+                  <Banknote className="h-4 w-4 text-orange-500" />
                   <div>
-                    <p className="text-[10px] text-gray-500 font-medium">शुरुआती शेष</p>
-                    <p className="text-xl font-bold text-gray-700">{fmt(data.openingBalance)}</p>
+                    <p className="text-[9px] text-orange-500 font-medium uppercase">नकद शुरुआती</p>
+                    <p className="text-lg font-bold text-orange-700">{fmt(data.openingCash || 0)}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            <Card className="border-orange-200 bg-gradient-to-br from-orange-50 to-white">
+              <CardContent className="p-3">
+                <div className="flex items-center gap-2">
+                  <Banknote className="h-4 w-4 text-orange-600" />
+                  <div>
+                    <p className="text-[9px] text-orange-600 font-medium uppercase">नकद अंतिम</p>
+                    <p className="text-lg font-bold text-orange-700">{fmt(data.closingCash || 0)}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            <Card className="border-indigo-200 bg-gradient-to-br from-indigo-50 to-white">
+              <CardContent className="p-3">
+                <div className="flex items-center gap-2">
+                  <Landmark className="h-4 w-4 text-indigo-500" />
+                  <div>
+                    <p className="text-[9px] text-indigo-500 font-medium uppercase">बैंक शुरुआती</p>
+                    <p className="text-lg font-bold text-indigo-700">{fmt(data.openingBank || 0)}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            <Card className="border-indigo-200 bg-gradient-to-br from-indigo-50 to-white">
+              <CardContent className="p-3">
+                <div className="flex items-center gap-2">
+                  <Landmark className="h-4 w-4 text-indigo-600" />
+                  <div>
+                    <p className="text-[9px] text-indigo-600 font-medium uppercase">बैंक अंतिम</p>
+                    <p className="text-lg font-bold text-indigo-700">{fmt(data.closingBank || 0)}</p>
                   </div>
                 </div>
               </CardContent>
             </Card>
             <Card className="border-green-200 bg-gradient-to-br from-green-50 to-white">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-green-100 flex items-center justify-center">
-                    <TrendingUp className="h-4 w-4 text-green-600" />
-                  </div>
+              <CardContent className="p-3">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 text-green-600" />
                   <div>
-                    <p className="text-[10px] text-green-600 font-medium">नकद प्राप्ति</p>
-                    <p className="text-xl font-bold text-green-700">{fmt(data.totalIncome)}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card className="border-red-200 bg-gradient-to-br from-red-50 to-white">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-red-100 flex items-center justify-center">
-                    <TrendingDown className="h-4 w-4 text-red-600" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-red-600 font-medium">नकद भुगतान</p>
-                    <p className="text-xl font-bold text-red-700">{fmt(data.totalExpense)}</p>
+                    <p className="text-[9px] text-green-600 font-medium uppercase">कुल प्राप्ति</p>
+                    <p className="text-lg font-bold text-green-700">{fmt(data.totalIncome)}</p>
+                    <p className="text-[9px] text-gray-400">नकद {fmt(data.cash?.income || 0)} + बैंक {fmt(data.bank?.income || 0)}</p>
                   </div>
                 </div>
               </CardContent>
             </Card>
             <Card className="border-blue-200 bg-gradient-to-br from-blue-50 to-white">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-blue-100 flex items-center justify-center">
-                    <IndianRupee className="h-4 w-4 text-blue-600" />
-                  </div>
+              <CardContent className="p-3">
+                <div className="flex items-center gap-2">
+                  <IndianRupee className="h-4 w-4 text-blue-600" />
                   <div>
-                    <p className="text-[10px] text-blue-600 font-medium">अंतिम शेष</p>
-                    <p className="text-xl font-bold text-blue-700">{fmt(data.closingBalance)}</p>
+                    <p className="text-[9px] text-blue-600 font-medium uppercase">कुल अंतिम शेष</p>
+                    <p className="text-lg font-bold text-blue-700">{fmt(data.closingBalance)}</p>
                   </div>
                 </div>
               </CardContent>
@@ -269,8 +316,8 @@ export default function CashBook() {
 
         {/* Print Header */}
         <div className="hidden print:block text-center mb-4">
-          <p className="text-sm text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
-          <h2 className="text-lg font-bold">श्री त्रिपुरासुन्दरी मंदिर — रोकड़ बही</h2>
+          <p className="text-sm text-orange-700">|| श्री त्रिपुरासुन्दरी नमः ||</p>
+          <h2 className="text-lg font-bold">श्री त्रिपुरासुन्दरी मंदिर — रोकड़ बही (नकद + बैंक)</h2>
           <p className="text-xs text-gray-600">
             अवधि: {dateFrom && format(new Date(dateFrom + "T00:00:00"), "dd/MM/yyyy")} से {dateTo && format(new Date(dateTo + "T00:00:00"), "dd/MM/yyyy")} तक
           </p>
@@ -286,14 +333,18 @@ export default function CashBook() {
             ) : !data?.days?.length ? (
               <div className="py-16 text-center text-muted-foreground">
                 <Wallet className="h-12 w-12 mx-auto mb-3 opacity-30" />
-                <p>इस अवधि में कोई नकद लेन-देन नहीं</p>
+                <p>इस अवधि में कोई लेन-देन नहीं</p>
               </div>
             ) : (
               <>
                 {/* Opening Balance Header */}
                 <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-orange-50 to-white border-b">
                   <span className="text-sm font-semibold text-orange-700">शुरुआती शेष (जमा में लाया)</span>
-                  <span className="text-lg font-bold text-orange-700">{fmt(data.openingBalance)}</span>
+                  <div className="flex gap-4 text-sm">
+                    <span className="text-orange-600 font-semibold">नकद: {fmt(data.openingCash || 0)}</span>
+                    <span className="text-indigo-600 font-semibold">बैंक: {fmt(data.openingBank || 0)}</span>
+                    <span className="text-lg font-bold text-orange-700">कुल: {fmt(data.openingBalance)}</span>
+                  </div>
                 </div>
 
                 {data.days.map((day) => (
@@ -301,14 +352,21 @@ export default function CashBook() {
                 ))}
 
                 {/* Closing Balance Footer */}
-                <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-blue-50 to-white border-t-2">
-                  <div>
+                <div className="px-4 py-3 bg-gradient-to-r from-blue-50 to-white border-t-2 space-y-1">
+                  <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold text-blue-700">अंतिम शेष</span>
-                    <span className="text-xs text-gray-500 ml-2">
-                      (शुरुआती {fmt(data.openingBalance)} + प्राप्ति {fmt(data.totalIncome)} − भुगतान {fmt(data.totalExpense)})
+                    <span className="text-xl font-bold text-blue-700">{fmt(data.closingBalance)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-gray-500">
+                    <span>
+                      नकद: शुरुआती {fmt(data.openingCash || 0)} + प्राप्ति {fmt(data.cash?.income || 0)} − भुगतान {fmt(data.cash?.expense || 0)} = <span className="font-bold text-orange-700">{fmt(data.closingCash || 0)}</span>
                     </span>
                   </div>
-                  <span className="text-xl font-bold text-blue-700">{fmt(data.closingBalance)}</span>
+                  <div className="flex items-center justify-between text-xs text-gray-500">
+                    <span>
+                      बैंक: शुरुआती {fmt(data.openingBank || 0)} + प्राप्ति {fmt(data.bank?.income || 0)} − भुगतान {fmt(data.bank?.expense || 0)} = <span className="font-bold text-indigo-700">{fmt(data.closingBank || 0)}</span>
+                    </span>
+                  </div>
                 </div>
               </>
             )}
