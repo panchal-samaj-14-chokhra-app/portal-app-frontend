@@ -20,6 +20,8 @@ jobs:
           username: jeki
           key: ${{ secrets.VPS_SSH_KEY }}
           port: 22
+          timeout: 60s
+          command_timeout: 15m
           script: |
             set -e
 
@@ -37,6 +39,12 @@ jobs:
             fi
 
             cd portal-app-frontend
+
+            # Fix ownership (root-owned .next and node_modules block builds)
+            sudo chown -R jeki:jeki ~/apps/portal-app-frontend 2>/dev/null || {
+              echo "⚠ sudo chown failed — removing root-owned .next"
+              sudo rm -rf .next 2>/dev/null || rm -rf .next 2>/dev/null || true
+            }
 
             git remote set-url origin https://github.com/panchal-samaj-14-chokhra-app/portal-app-frontend.git
             git fetch --all
