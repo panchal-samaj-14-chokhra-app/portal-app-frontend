@@ -23,6 +23,7 @@ import {
   ChevronRight,
   FileText,
   Landmark,
+  QrCode,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -36,6 +37,7 @@ import {
 import type { ShringarCounterResponse } from "@/data-hooks/requests/shringar-counter"
 import LogoLoader from "./LogoLoader"
 import ApiErrorCard, { classifyErrorTitle } from "./ApiErrorCard"
+import CounterQrPayment from "@/components/mandir-admin/CounterQrPayment"
 
 const fmtCurrency = (n: number) => new Intl.NumberFormat("hi-IN").format(n)
 
@@ -90,6 +92,7 @@ export default function ShringarBooking() {
   const [instrumentNumber, setInstrumentNumber] = useState("")
   const [instrumentDate, setInstrumentDate] = useState("")
   const [confirmedBooking, setConfirmedBooking] = useState<ShringarCounterResponse | null>(null)
+  const [showQr, setShowQr] = useState(false)
   const receiptRef = useRef<HTMLDivElement>(null)
 
   const amount = info?.amount || 2100
@@ -566,6 +569,16 @@ export default function ShringarBooking() {
               </div>
             </div>
 
+            {paymentMethod === "UPI" && name.trim() && phone.trim() && (
+              <Button
+                type="button"
+                className="w-full min-h-[48px] bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold gap-2"
+                onClick={() => setShowQr(true)}
+              >
+                <QrCode className="w-5 h-5" /> UPI QR से भुगतान कराएं
+              </Button>
+            )}
+
             {paymentMethod && paymentMethod !== "CASH" && !isInstrument && (
               <div className="space-y-2">
                 <Label>लेनदेन संदर्भ संख्या</Label>
@@ -648,6 +661,39 @@ export default function ShringarBooking() {
             </div>
           </CardContent>
         </Card>
+
+        {name.trim() && phone.trim() && (
+          <CounterQrPayment
+            open={showQr}
+            onClose={() => setShowQr(false)}
+            onSuccess={async (data) => {
+              setShowQr(false)
+              setPaymentMethod("UPI")
+              setPaymentStatus("PAID")
+              setTransactionRef(`QR | ${data.orderId}${data.cfPaymentId ? ` | CF:${data.cfPaymentId}` : ""}`)
+              try {
+                const booking = await createBooking.mutateAsync({
+                  date: selectedDate, slot: selectedSlot,
+                  name: name.trim(), phone: phone.replace(/\D/g, ""),
+                  email: email.trim() || undefined,
+                  paymentMethod: "UPI", paymentStatus: "PAID",
+                  transactionRef: `QR | ${data.orderId}`,
+                })
+                setConfirmedBooking(booking)
+                setStep("CONFIRMATION")
+                toast.success("श्रृंगार बुकिंग सफल!")
+              } catch (err: unknown) {
+                toast.error(classifyErrorTitle(err), { description: (err as any)?.message || "बुकिंग में त्रुटि" })
+              }
+            }}
+            amount={amount}
+            customerName={name.trim()}
+            customerPhone={phone.replace(/\D/g, "")}
+            customerEmail={email.trim() || undefined}
+            source="SHRINGAR"
+            note={`श्रृंगार बुकिंग — ${selectedDate} ${selectedSlot}`}
+          />
+        )}
       </div>
     )
   }

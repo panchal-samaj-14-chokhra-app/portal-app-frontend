@@ -262,6 +262,9 @@ export default function NewBookingFlow() {
                 dispatch({ type: "GO_TO_STEP", step: "DEVOTEE_DETAILS" })
               }
               isSubmitting={createBooking.isPending}
+              customerName={state.devotee?.name}
+              customerPhone={state.devotee?.phone}
+              customerEmail={state.devotee?.email}
             />
           </div>
         )}

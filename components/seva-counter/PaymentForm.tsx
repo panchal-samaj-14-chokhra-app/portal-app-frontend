@@ -11,11 +11,13 @@ import {
   Clock,
   FileText,
   Landmark,
+  QrCode,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
+import CounterQrPayment from "@/components/mandir-admin/CounterQrPayment"
 
 const fmt = new Intl.NumberFormat("hi-IN")
 
@@ -75,6 +77,9 @@ interface PaymentFormProps {
   }) => void
   onBack: () => void
   isSubmitting?: boolean
+  customerName?: string
+  customerPhone?: string
+  customerEmail?: string
 }
 
 export default function PaymentForm({
@@ -82,6 +87,9 @@ export default function PaymentForm({
   onSubmit,
   onBack,
   isSubmitting,
+  customerName,
+  customerPhone,
+  customerEmail,
 }: PaymentFormProps) {
   const [method, setMethod] = useState("")
   const [status, setStatus] = useState("")
@@ -89,6 +97,7 @@ export default function PaymentForm({
   const [bankName, setBankName] = useState("")
   const [instrumentNumber, setInstrumentNumber] = useState("")
   const [instrumentDate, setInstrumentDate] = useState("")
+  const [showQr, setShowQr] = useState(false)
 
   const handleMethodSelect = (key: string) => {
     setMethod(key)
@@ -160,6 +169,17 @@ export default function PaymentForm({
               })}
             </div>
           </div>
+
+          {/* UPI QR Button */}
+          {method === "UPI" && customerName && customerPhone && (
+            <Button
+              type="button"
+              className="w-full min-h-[48px] bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold gap-2"
+              onClick={() => setShowQr(true)}
+            >
+              <QrCode className="w-5 h-5" /> UPI QR से भुगतान कराएं
+            </Button>
+          )}
 
           {/* Transaction Reference (UPI / POS / OTHER) */}
           {needsRef && (
@@ -266,6 +286,28 @@ export default function PaymentForm({
           </div>
         </CardContent>
       </Card>
+
+      {/* Counter QR Payment Dialog */}
+      {customerName && customerPhone && (
+        <CounterQrPayment
+          open={showQr}
+          onClose={() => setShowQr(false)}
+          onSuccess={(data) => {
+            setShowQr(false)
+            onSubmit({
+              paymentMethod: "UPI",
+              paymentStatus: "PAID",
+              transactionRef: `QR | ${data.orderId}${data.cfPaymentId ? ` | CF:${data.cfPaymentId}` : ""}`,
+            })
+          }}
+          amount={total}
+          customerName={customerName}
+          customerPhone={customerPhone}
+          customerEmail={customerEmail}
+          source="SEVA"
+          note="सेवा बुकिंग (काउंटर QR)"
+        />
+      )}
     </div>
   )
 }
