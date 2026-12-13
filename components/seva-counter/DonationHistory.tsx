@@ -190,10 +190,18 @@ export default function DonationHistory() {
                             {d.items.map((it, i) => (
                               <div key={i} className={i > 0 ? "mt-1 pt-1 border-t border-dashed border-gray-200" : ""}>
                                 <p className="font-medium text-xs">
-                                  <Badge variant="outline" className="text-[10px] mr-1 py-0">{CATEGORY_LABELS[it.category] || it.category}</Badge>
-                                  {it.itemType}
+                                  {it.description ? (
+                                    <>
+                                      {it.description}
+                                      <Badge variant="outline" className="text-[10px] ml-1 py-0">{it.itemType}</Badge>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Badge variant="outline" className="text-[10px] mr-1 py-0">{CATEGORY_LABELS[it.category] || it.category}</Badge>
+                                      {it.itemType}
+                                    </>
+                                  )}
                                 </p>
-                                {it.description && <p className="text-xs text-gray-500 truncate max-w-[180px]" title={it.description}>{it.description}</p>}
                                 {it.color && <p className="text-xs text-gray-400">रंग: {it.color}</p>}
                               </div>
                             ))}
@@ -311,7 +319,7 @@ export default function DonationHistory() {
                 <p><span className="font-semibold">वस्तुएं:</span> {detail.items.length}</p>
                 {detail.items.map((it, i) => (
                   <div key={i} className="ml-3 text-xs text-muted-foreground">
-                    • {it.itemType} ({CATEGORY_LABELS[it.category]})
+                    • {it.description ? `${it.description} (${it.itemType})` : it.itemType} — {CATEGORY_LABELS[it.category]}
                     {it.weight != null && ` — ${it.weight} ${UNIT_LABELS[it.weightUnit || ""] || it.weightUnit}`}
                   </div>
                 ))}

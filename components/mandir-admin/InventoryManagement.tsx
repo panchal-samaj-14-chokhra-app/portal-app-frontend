@@ -6,7 +6,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { format } from "date-fns"
 import {
   Plus, Search, Package, MapPin, ArrowDownToLine, ArrowUpFromLine,
-  Loader2, Trash2, Pencil, X, ChevronLeft, ChevronRight, Camera, ImageIcon,
+  Loader2, Pencil, X, ChevronLeft, ChevronRight, Camera, ImageIcon,
   Navigation, Check, RotateCcw, Clock, CheckCircle2, AlertCircle, Shield,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -22,11 +22,11 @@ import {
   Card, CardContent, CardHeader, CardTitle,
 } from "@/components/ui/card"
 import {
-  getInventoryConfig, listItems, createItem, deleteItem,
-  listLocations, createLocation, deleteLocation,
+  getInventoryConfig, listItems, createItem, updateItem,
+  listLocations, createLocation,
   listLocationsWithSummary, getLocationDetail,
-  listInward, createInward, deleteInward, uploadInwardPhoto, convertToAsset,
-  listOutward, createOutward, deleteOutward,
+  listInward, createInward, uploadInwardPhoto, convertToAsset,
+  listOutward, createOutward,
   getLocationPendingCounts, updateInwardLocation, approveInwardLocation, rejectInwardLocation,
   type ItemMaster, type InventoryConfig, type StorageLocation,
   type LocationWithSummary, type LocationDetail, type LocationPendingCounts,
@@ -89,15 +89,11 @@ function ItemMasterTab({ config, qc }: { config: InventoryConfig; qc: ReturnType
   const [catFilter, setCatFilter] = useState("")
   const [page, setPage] = useState(1)
   const [showAdd, setShowAdd] = useState(false)
+  const [editItem, setEditItem] = useState<ItemMaster | null>(null)
 
   const { data, isLoading } = useQuery({
     queryKey: ["inv-items", search, catFilter, page],
     queryFn: () => listItems({ search: search || undefined, category: catFilter || undefined, page, limit: 20 }),
-  })
-
-  const delMut = useMutation({
-    mutationFn: deleteItem,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["inv-items"] }),
   })
 
   return (
@@ -149,8 +145,8 @@ function ItemMasterTab({ config, qc }: { config: InventoryConfig; qc: ReturnType
                     <td className="px-3 py-2 text-gray-600">{config.units[item.unit] || item.unit}</td>
                     <td className="px-3 py-2 text-center">{item.isDurable ? "✓" : "—"}</td>
                     <td className="px-3 py-2 text-right">
-                      <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => delMut.mutate(item.id)}>
-                        <Trash2 className="w-3.5 h-3.5" />
+                      <Button size="sm" variant="ghost" className="text-orange-500 h-7" onClick={() => setEditItem(item)}>
+                        <Pencil className="w-3.5 h-3.5" />
                       </Button>
                     </td>
                   </tr>
@@ -168,7 +164,66 @@ function ItemMasterTab({ config, qc }: { config: InventoryConfig; qc: ReturnType
       )}
 
       {showAdd && <AddItemDialog config={config} onClose={() => setShowAdd(false)} qc={qc} />}
+      {editItem && <EditItemDialog config={config} item={editItem} onClose={() => setEditItem(null)} qc={qc} />}
     </>
+  )
+}
+
+function EditItemDialog({ config, item, onClose, qc }: { config: InventoryConfig; item: ItemMaster; onClose: () => void; qc: ReturnType<typeof useQueryClient> }) {
+  const [form, setForm] = useState({ name: item.name, category: item.category as ItemCategory, unit: item.unit, description: item.description || "", isDurable: item.isDurable })
+  const mut = useMutation({
+    mutationFn: (payload: Record<string, unknown>) => updateItem(item.id, payload),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-items"] }); onClose() },
+  })
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>आइटम संपादित करें</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div>
+            <Label>नाम *</Label>
+            <Input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
+          </div>
+          <div>
+            <Label>श्रेणी *</Label>
+            <Select value={form.category} onValueChange={(v) => setForm((p) => ({ ...p, category: v as ItemCategory }))}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(config.itemCategories).map(([k, v]) => (
+                  <SelectItem key={k} value={k}>{v}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>इकाई</Label>
+            <Select value={form.unit} onValueChange={(v) => setForm((p) => ({ ...p, unit: v }))}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(config.units).map(([k, v]) => (
+                  <SelectItem key={k} value={k}>{v}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>विवरण</Label>
+            <Input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.isDurable} onChange={(e) => setForm((p) => ({ ...p, isDurable: e.target.checked }))} />
+            टिकाऊ वस्तु (Asset Register योग्य)
+          </label>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>रद्द करें</Button>
+          <Button onClick={() => mut.mutate(form)} disabled={!form.name.trim() || mut.isPending} className="bg-orange-500 hover:bg-orange-600">
+            {mut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "अपडेट करें"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -242,14 +297,9 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
     queryFn: () => listInward({ sourceType: sourceFilter || undefined, page, limit: 20 }),
   })
 
-  const delMut = useMutation({
-    mutationFn: deleteInward,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["inv-inward"] }),
-  })
-
   const assetMut = useMutation({
     mutationFn: (id: string) => convertToAsset(id),
-    onSuccess: () => { toast.success("एसेट में जोड़ दिया गया"); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
+    onSuccess: (data: any) => { toast.success(`एसेट बनाया: ${data?.assetCode || "सफल"}`); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
     onError: (err: any) => toast.error(err?.response?.data?.message || "एसेट नहीं बन पाया"),
   })
 
@@ -332,20 +382,21 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                       </div>
                     </td>
                     <td className="px-3 py-2 text-gray-600">{format(new Date(inv.receivedDate), "dd/MM/yyyy")}</td>
-                    <td className="px-3 py-2 text-right flex gap-1 justify-end">
-                      {inv.item?.isDurable && (
+                    <td className="px-3 py-2 text-right">
+                      {inv.asset ? (
+                        <span className="text-xs text-green-600 flex items-center gap-1 justify-end" title="एसेट रजिस्टर में जुड़ा">
+                          <Shield className="w-3.5 h-3.5" /> {inv.asset.assetCode}
+                        </span>
+                      ) : inv.item?.isDurable ? (
                         <Button size="sm" variant="ghost" className="text-blue-600 h-7 text-xs gap-1" disabled={assetMut.isPending} onClick={() => assetMut.mutate(inv.id)} title="एसेट में जोड़ें">
-                          <Shield className="w-3.5 h-3.5" /> एसेट
+                          <Shield className="w-3.5 h-3.5" /> एसेट बनाएं
                         </Button>
-                      )}
-                      <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => delMut.mutate(inv.id)}>
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
                 {!data?.items.length && (
-                  <tr><td colSpan={8} className="text-center py-8 text-gray-400">कोई इनवर्ड रिकॉर्ड नहीं</td></tr>
+                  <tr><td colSpan={9} className="text-center py-8 text-gray-400">कोई इनवर्ड रिकॉर्ड नहीं</td></tr>
                 )}
               </tbody>
             </table>
@@ -364,7 +415,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
 function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onClose: () => void; qc: ReturnType<typeof useQueryClient> }) {
   const [form, setForm] = useState({
     itemId: "", sourceType: "OPENING_STOCK" as SourceType, quantity: 1,
-    unitPrice: 0, weight: "", weightUnit: "", purity: "", locationId: "", custodian: "", note: "",
+    unitPrice: 0, weight: "", weightUnit: "", purity: "", locationId: "", custodian: "", note: "", receivedDate: "",
   })
   const [photo, setPhoto] = useState<File | null>(null)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
@@ -376,7 +427,7 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
     mutationFn: createInward,
     onSuccess: async (data) => {
       if (photo && data?.id) {
-        try { await uploadInwardPhoto(data.id, photo) } catch {}
+        try { await uploadInwardPhoto(data.id, photo) } catch { toast.error("फ़ोटो अपलोड नहीं हो पाई, लेकिन एंट्री दर्ज हो गई") }
       }
       qc.invalidateQueries({ queryKey: ["inv-inward"] })
       onClose()
@@ -481,6 +532,10 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
             </div>
           </div>
           <div>
+            <Label>प्राप्ति तिथि</Label>
+            <Input type="date" value={form.receivedDate} onChange={(e) => setForm((p) => ({ ...p, receivedDate: e.target.value }))} />
+          </div>
+          <div>
             <Label>नोट</Label>
             <Input value={form.note} onChange={(e) => setForm((p) => ({ ...p, note: e.target.value }))} />
           </div>
@@ -497,6 +552,7 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
               locationId: form.locationId || undefined,
               custodian: form.custodian || undefined,
               note: form.note || undefined,
+              receivedDate: form.receivedDate ? new Date(form.receivedDate).toISOString() : undefined,
             })}
             disabled={!form.itemId || mut.isPending}
             className="bg-orange-500 hover:bg-orange-600"
@@ -520,11 +576,6 @@ function OutwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<ty
     queryFn: () => listOutward({ page, limit: 20 }),
   })
 
-  const delMut = useMutation({
-    mutationFn: deleteOutward,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["inv-outward"] }),
-  })
-
   return (
     <>
       <div className="flex justify-end">
@@ -546,7 +597,6 @@ function OutwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<ty
                 <th className="text-left px-3 py-2 font-medium">उद्देश्य</th>
                 <th className="text-left px-3 py-2 font-medium">जारी किसको</th>
                 <th className="text-left px-3 py-2 font-medium">तिथि</th>
-                <th className="text-right px-3 py-2 font-medium"></th>
               </tr>
             </thead>
             <tbody>
@@ -558,15 +608,10 @@ function OutwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<ty
                   <td className="px-3 py-2">{config.outwardPurposes[out.purpose] || out.purpose}</td>
                   <td className="px-3 py-2 text-gray-600">{out.issuedTo || "—"}</td>
                   <td className="px-3 py-2 text-gray-600">{format(new Date(out.outwardDate), "dd/MM/yyyy")}</td>
-                  <td className="px-3 py-2 text-right">
-                    <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => delMut.mutate(out.id)}>
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </td>
                 </tr>
               ))}
               {!data?.items.length && (
-                <tr><td colSpan={7} className="text-center py-8 text-gray-400">कोई आउटवर्ड रिकॉर्ड नहीं</td></tr>
+                <tr><td colSpan={6} className="text-center py-8 text-gray-400">कोई आउटवर्ड रिकॉर्ड नहीं</td></tr>
               )}
             </tbody>
           </table>
@@ -579,7 +624,7 @@ function OutwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<ty
 }
 
 function AddOutwardDialog({ config, onClose, qc }: { config: InventoryConfig; onClose: () => void; qc: ReturnType<typeof useQueryClient> }) {
-  const [form, setForm] = useState({ itemId: "", quantity: 1, purpose: "consumed", issuedTo: "", note: "" })
+  const [form, setForm] = useState({ itemId: "", quantity: 1, purpose: "consumed", issuedTo: "", note: "", outwardDate: "" })
   const { data: items } = useQuery({ queryKey: ["inv-items-all"], queryFn: () => listItems({ limit: 500 }) })
 
   const mut = useMutation({
@@ -621,6 +666,10 @@ function AddOutwardDialog({ config, onClose, qc }: { config: InventoryConfig; on
             <Input value={form.issuedTo} onChange={(e) => setForm((p) => ({ ...p, issuedTo: e.target.value }))} />
           </div>
           <div>
+            <Label>आउटवर्ड तिथि</Label>
+            <Input type="date" value={form.outwardDate} onChange={(e) => setForm((p) => ({ ...p, outwardDate: e.target.value }))} />
+          </div>
+          <div>
             <Label>नोट</Label>
             <Input value={form.note} onChange={(e) => setForm((p) => ({ ...p, note: e.target.value }))} />
           </div>
@@ -628,7 +677,7 @@ function AddOutwardDialog({ config, onClose, qc }: { config: InventoryConfig; on
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>रद्द करें</Button>
           <Button
-            onClick={() => mut.mutate({ ...form, issuedTo: form.issuedTo || undefined, note: form.note || undefined })}
+            onClick={() => mut.mutate({ ...form, issuedTo: form.issuedTo || undefined, note: form.note || undefined, outwardDate: form.outwardDate ? new Date(form.outwardDate).toISOString() : undefined })}
             disabled={!form.itemId || mut.isPending}
             className="bg-orange-500 hover:bg-orange-600"
           >
@@ -647,11 +696,6 @@ function LocationsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
   const [selectedLocId, setSelectedLocId] = useState<string | null>(null)
   const { data: locations, isLoading } = useQuery({ queryKey: ["inv-locations-summary"], queryFn: listLocationsWithSummary })
   const { data: config } = useQuery({ queryKey: ["inv-config"], queryFn: getInventoryConfig })
-
-  const delMut = useMutation({
-    mutationFn: deleteLocation,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-locations-summary"] }); qc.invalidateQueries({ queryKey: ["inv-locations"] }) },
-  })
 
   return (
     <>
@@ -686,9 +730,6 @@ function LocationsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
                     </div>
                     {loc.entryCount === 0 && <p className="text-xs text-gray-400 mt-2 ml-8 italic">खाली — कोई आइटम नहीं</p>}
                   </div>
-                  <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={(e) => { e.stopPropagation(); delMut.mutate(loc.id) }}>
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
                 </div>
               </CardContent>
             </Card>

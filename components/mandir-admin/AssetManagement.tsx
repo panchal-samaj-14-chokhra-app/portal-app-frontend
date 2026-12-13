@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { format } from "date-fns"
 import {
-  Plus, Search, Loader2, Trash2, ChevronLeft, ChevronRight,
+  Plus, Search, Loader2, ChevronLeft, ChevronRight,
   ShieldCheck, Wrench, Eye, ArrowLeft, Package,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -20,7 +20,7 @@ import {
   Card, CardContent,
 } from "@/components/ui/card"
 import {
-  getAssetConfig, listAssets, createAsset, deleteAsset, getAsset,
+  getAssetConfig, listAssets, createAsset, getAsset,
   addMaintenance, verifyAsset,
   type Asset, type AssetConfig, type AssetStatus,
 } from "@/data-hooks/requests/asset"
@@ -62,11 +62,6 @@ function AssetListView({ config, qc, onSelect }: { config: AssetConfig; qc: Retu
   const { data, isLoading } = useQuery({
     queryKey: ["assets", search, catFilter, statusFilter, page],
     queryFn: () => listAssets({ search: search || undefined, category: catFilter || undefined, status: statusFilter || undefined, page, limit: 20 }),
-  })
-
-  const delMut = useMutation({
-    mutationFn: deleteAsset,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["assets"] }),
   })
 
   return (
@@ -137,14 +132,9 @@ function AssetListView({ config, qc, onSelect }: { config: AssetConfig; qc: Retu
                     <td className="px-3 py-2 text-right">{asset.currentValue ? `₹${asset.currentValue.toLocaleString()}` : "—"}</td>
                     <td className="px-3 py-2 text-gray-600">{asset.lastVerifiedAt ? format(new Date(asset.lastVerifiedAt), "dd/MM/yyyy") : "—"}</td>
                     <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex gap-1 justify-end">
-                        <Button size="sm" variant="ghost" className="text-orange-500 h-7" onClick={() => onSelect(asset.id)}>
-                          <Eye className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => delMut.mutate(asset.id)}>
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
+                      <Button size="sm" variant="ghost" className="text-orange-500 h-7" onClick={() => onSelect(asset.id)}>
+                        <Eye className="w-3.5 h-3.5" />
+                      </Button>
                     </td>
                   </tr>
                 ))}

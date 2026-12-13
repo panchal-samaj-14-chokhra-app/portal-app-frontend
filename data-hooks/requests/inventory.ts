@@ -57,6 +57,7 @@ export type InventoryInward = {
   createdAt: string
   item: ItemMaster
   location: StorageLocation | null
+  asset?: { assetId: string; assetCode: string } | null
 }
 
 export type LocationPendingCounts = {

@@ -3,7 +3,7 @@
 import { useState } from "react"
 import {
   CreditCard, TrendingUp, ArrowDownLeft, Clock, CheckCircle, IndianRupee,
-  Filter, X, ChevronLeft, ChevronRight, Search, Check, Building2,
+  Filter, X, ChevronLeft, ChevronRight, Search, Check, Building2, AlertCircle, RefreshCw,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -32,6 +32,7 @@ const fmtTime = (d: string | null) => d ? new Date(d).toLocaleString("hi-IN", { 
 
 const SOURCE_LABELS: Record<string, string> = {
   DONATION: "ऑनलाइन दान", SHRINGAR: "श्रृंगार बुकिंग", SEVA: "पूजा बुकिंग (काउंटर)", ESTORE: "पूजा बुकिंग (वेबसाइट)",
+  SEVA_COUNTER_UPI: "पूजा काउंटर UPI", SHRINGAR_COUNTER_UPI: "श्रृंगार काउंटर UPI", COUNTER_UPI: "काउंटर UPI",
 }
 
 const METHOD_LABELS: Record<string, string> = {
@@ -64,7 +65,7 @@ function StatCard({ label, value, sub, gradient }: { label: string; value: strin
 }
 
 export default function OnlinePaymentManagement() {
-  const { data: dashboard, isLoading: dashLoading } = useOnlineDashboard()
+  const { data: dashboard, isLoading: dashLoading, isError: dashError, error: dashErrObj, refetch: refetchDash } = useOnlineDashboard()
   const { data: accounts } = useBankAccounts()
   const [page, setPage] = useState(1)
   const [sourceFilter, setSourceFilter] = useState("")
@@ -81,7 +82,7 @@ export default function OnlinePaymentManagement() {
   const settleMut = useSettleOnline()
   const bulkSettleMut = useBulkSettleOnline()
 
-  const { data: txData, isLoading: txLoading } = useOnlinePayments(page, {
+  const { data: txData, isLoading: txLoading, isError: txError, error: txErrObj, refetch: refetchTx } = useOnlinePayments(page, {
     source: sourceFilter || undefined, paymentStatus: statusFilter || undefined,
     settlementStatus: settleFilter || undefined, from: dateFrom || undefined,
     to: dateTo || undefined, search: search || undefined,
@@ -126,7 +127,18 @@ export default function OnlinePaymentManagement() {
       </div>
 
       {/* Dashboard Stats */}
-      {dashLoading ? (
+      {dashError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 flex items-center gap-3">
+          <AlertCircle className="h-5 w-5 text-red-500 flex-shrink-0" />
+          <div className="flex-1">
+            <p className="text-sm font-medium text-red-700">डैशबोर्ड लोड नहीं हो सका</p>
+            <p className="text-xs text-red-500 mt-0.5">{(dashErrObj as Error)?.message || "सर्वर त्रुटि"}</p>
+          </div>
+          <Button variant="outline" size="sm" className="text-red-600 border-red-200 hover:bg-red-100 gap-1" onClick={() => refetchDash()}>
+            <RefreshCw className="h-3.5 w-3.5" /> पुनः प्रयास
+          </Button>
+        </div>
+      ) : dashLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
       ) : dashboard ? (
         <>
@@ -193,6 +205,9 @@ export default function OnlinePaymentManagement() {
             <SelectItem value="SHRINGAR">श्रृंगार</SelectItem>
             <SelectItem value="SEVA">पूजा (काउंटर)</SelectItem>
             <SelectItem value="ESTORE">पूजा (वेबसाइट)</SelectItem>
+            <SelectItem value="SEVA_COUNTER_UPI">पूजा काउंटर UPI</SelectItem>
+            <SelectItem value="SHRINGAR_COUNTER_UPI">श्रृंगार काउंटर UPI</SelectItem>
+            <SelectItem value="COUNTER_UPI">काउंटर UPI</SelectItem>
           </SelectContent>
         </Select>
         <Select value={statusFilter || "ALL"} onValueChange={v => { setStatusFilter(v === "ALL" ? "" : v); setPage(1) }}>
@@ -234,7 +249,18 @@ export default function OnlinePaymentManagement() {
       )}
 
       {/* Transaction Table */}
-      {txLoading ? (
+      {txError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-6 flex flex-col items-center gap-3">
+          <AlertCircle className="h-8 w-8 text-red-400" />
+          <div className="text-center">
+            <p className="text-sm font-medium text-red-700">भुगतान डेटा लोड नहीं हो सका</p>
+            <p className="text-xs text-red-500 mt-1">{(txErrObj as Error)?.message || "सर्वर त्रुटि — कृपया पुनः प्रयास करें"}</p>
+          </div>
+          <Button variant="outline" size="sm" className="text-red-600 border-red-200 hover:bg-red-100 gap-1" onClick={() => refetchTx()}>
+            <RefreshCw className="h-3.5 w-3.5" /> पुनः प्रयास करें
+          </Button>
+        </div>
+      ) : txLoading ? (
         <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
       ) : (
         <>

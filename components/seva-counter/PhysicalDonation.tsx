@@ -301,6 +301,7 @@ export default function PhysicalDonationFlow() {
     if (items.length === 0) return toast.error("कम से कम एक वस्तु जोड़ें")
     for (const it of items) {
       if (!it.itemType) return toast.error("सभी वस्तुओं का प्रकार चुनें")
+      if (it.category === "metal" && !it.description?.trim()) return toast.error("धातु वस्तु का नाम दें (हार, कंगन, मूर्ति...)")
     }
 
     try {
@@ -566,10 +567,17 @@ export default function PhysicalDonationFlow() {
             <p className="text-sm text-muted-foreground">{CATEGORY_LABELS[selectedCategory]} — {donorName}</p>
           </CardHeader>
           <CardContent className="space-y-4">
-            {items.map((item, idx) => (
+            {items.map((item, idx) => {
+              const itemCatTypes = ITEM_TYPES[item.category] || catTypes
+              const itemCatUnits = WEIGHT_UNITS[item.category] || catUnits
+              const isMetal = item.category === "metal"
+
+              return (
               <div key={item._id} className="rounded-lg border p-4 space-y-3 bg-gray-50/50">
                 <div className="flex items-center justify-between">
-                  <p className="font-semibold text-sm text-orange-700">वस्तु {idx + 1}</p>
+                  <p className="font-semibold text-sm text-orange-700">वस्तु {idx + 1}
+                    {item.category !== selectedCategory && <span className="text-xs font-normal text-gray-500 ml-2">({CATEGORY_LABELS[item.category] || item.category})</span>}
+                  </p>
                   {items.length > 1 && (
                     <Button variant="ghost" size="sm" onClick={() => removeItem(item._id)} className="text-red-500 h-8">
                       <Trash2 className="h-4 w-4" />
@@ -577,26 +585,49 @@ export default function PhysicalDonationFlow() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">वस्तु का प्रकार <span className="text-destructive">*</span></Label>
-                    <Select value={item.itemType} onValueChange={(v) => updateItem(item._id, "itemType", v)}>
-                      <SelectTrigger className="min-h-[44px]"><SelectValue placeholder="प्रकार चुनें" /></SelectTrigger>
-                      <SelectContent>
-                        {catTypes.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                {isMetal ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">वस्तु का नाम <span className="text-destructive">*</span></Label>
+                      <Input
+                        placeholder="हार, कंगन, मूर्ति, सिक्का, अंगूठी..."
+                        className="min-h-[44px]"
+                        value={item.description || ""}
+                        onChange={(e) => updateItem(item._id, "description", e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">धातु <span className="text-destructive">*</span></Label>
+                      <Select value={item.itemType} onValueChange={(v) => updateItem(item._id, "itemType", v)}>
+                        <SelectTrigger className="min-h-[44px]"><SelectValue placeholder="धातु चुनें" /></SelectTrigger>
+                        <SelectContent>
+                          {itemCatTypes.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">विवरण</Label>
-                    <Input
-                      placeholder="विवरण"
-                      className="min-h-[44px]"
-                      value={item.description || ""}
-                      onChange={(e) => updateItem(item._id, "description", e.target.value)}
-                    />
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">वस्तु का प्रकार <span className="text-destructive">*</span></Label>
+                      <Select value={item.itemType} onValueChange={(v) => updateItem(item._id, "itemType", v)}>
+                        <SelectTrigger className="min-h-[44px]"><SelectValue placeholder="प्रकार चुनें" /></SelectTrigger>
+                        <SelectContent>
+                          {itemCatTypes.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">विवरण</Label>
+                      <Input
+                        placeholder="विवरण"
+                        className="min-h-[44px]"
+                        value={item.description || ""}
+                        onChange={(e) => updateItem(item._id, "description", e.target.value)}
+                      />
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-1.5">
@@ -615,7 +646,7 @@ export default function PhysicalDonationFlow() {
                     <Select value={item.weightUnit || ""} onValueChange={(v) => updateItem(item._id, "weightUnit", v)}>
                       <SelectTrigger className="min-h-[44px]"><SelectValue placeholder="इकाई" /></SelectTrigger>
                       <SelectContent>
-                        {catUnits.map((u) => <SelectItem key={u} value={u}>{UNIT_LABELS[u] || u}</SelectItem>)}
+                        {itemCatUnits.map((u) => <SelectItem key={u} value={u}>{UNIT_LABELS[u] || u}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
@@ -644,7 +675,7 @@ export default function PhysicalDonationFlow() {
                   </div>
                 )}
               </div>
-            ))}
+            )})}
 
             <Button variant="outline" className="w-full min-h-[44px]" onClick={addItem}>
               <Plus className="h-4 w-4 mr-2" /> और वस्तु जोड़ें
@@ -684,6 +715,7 @@ export default function PhysicalDonationFlow() {
                 onClick={() => {
                   for (const it of items) {
                     if (!it.itemType) return toast.error("सभी वस्तुओं का प्रकार चुनें")
+                    if (it.category === "metal" && !it.description?.trim()) return toast.error("धातु वस्तु का नाम दें (हार, कंगन, मूर्ति...)")
                   }
                   setStep("PHOTOS")
                 }}
