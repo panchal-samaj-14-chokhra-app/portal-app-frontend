@@ -97,8 +97,7 @@ function ItemMasterTab({ config, qc }: { config: InventoryConfig; qc: ReturnType
 
   const delMut = useMutation({
     mutationFn: deleteItem,
-    onSuccess: () => { toast.success("आइटम हटा दिया गया"); qc.invalidateQueries({ queryKey: ["inv-items"] }) },
-    onError: (err: any) => toast.error(err?.response?.data?.message || "आइटम नहीं हटा पाया"),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["inv-items"] }),
   })
 
   return (
@@ -150,8 +149,8 @@ function ItemMasterTab({ config, qc }: { config: InventoryConfig; qc: ReturnType
                     <td className="px-3 py-2 text-gray-600">{config.units[item.unit] || item.unit}</td>
                     <td className="px-3 py-2 text-center">{item.isDurable ? "✓" : "—"}</td>
                     <td className="px-3 py-2 text-right">
-                      <Button size="sm" variant="ghost" className="text-red-500 h-7" disabled={delMut.isPending && delMut.variables === item.id} onClick={() => delMut.mutate(item.id)}>
-                        {delMut.isPending && delMut.variables === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => delMut.mutate(item.id)}>
+                        <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </td>
                   </tr>
@@ -245,8 +244,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
 
   const delMut = useMutation({
     mutationFn: deleteInward,
-    onSuccess: () => { toast.success("इनवर्ड रिकॉर्ड हटा दिया गया"); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
-    onError: (err: any) => toast.error(err?.response?.data?.message || "रिकॉर्ड नहीं हटा पाया"),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["inv-inward"] }),
   })
 
   const assetMut = useMutation({
@@ -336,12 +334,12 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                     <td className="px-3 py-2 text-gray-600">{format(new Date(inv.receivedDate), "dd/MM/yyyy")}</td>
                     <td className="px-3 py-2 text-right flex gap-1 justify-end">
                       {inv.item?.isDurable && (
-                        <Button size="sm" variant="ghost" className="text-blue-600 h-7 text-xs gap-1" disabled={assetMut.isPending && assetMut.variables === inv.id} onClick={() => assetMut.mutate(inv.id)} title="एसेट में जोड़ें">
-                          {assetMut.isPending && assetMut.variables === inv.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><Shield className="w-3.5 h-3.5" /> एसेट</>}
+                        <Button size="sm" variant="ghost" className="text-blue-600 h-7 text-xs gap-1" disabled={assetMut.isPending} onClick={() => assetMut.mutate(inv.id)} title="एसेट में जोड़ें">
+                          <Shield className="w-3.5 h-3.5" /> एसेट
                         </Button>
                       )}
-                      <Button size="sm" variant="ghost" className="text-red-500 h-7" disabled={delMut.isPending && delMut.variables === inv.id} onClick={() => delMut.mutate(inv.id)}>
-                        {delMut.isPending && delMut.variables === inv.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => delMut.mutate(inv.id)}>
+                        <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </td>
                   </tr>
@@ -524,8 +522,7 @@ function OutwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<ty
 
   const delMut = useMutation({
     mutationFn: deleteOutward,
-    onSuccess: () => { toast.success("आउटवर्ड रिकॉर्ड हटा दिया गया"); qc.invalidateQueries({ queryKey: ["inv-outward"] }) },
-    onError: (err: any) => toast.error(err?.response?.data?.message || "रिकॉर्ड नहीं हटा पाया"),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["inv-outward"] }),
   })
 
   return (
@@ -562,8 +559,8 @@ function OutwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<ty
                   <td className="px-3 py-2 text-gray-600">{out.issuedTo || "—"}</td>
                   <td className="px-3 py-2 text-gray-600">{format(new Date(out.outwardDate), "dd/MM/yyyy")}</td>
                   <td className="px-3 py-2 text-right">
-                    <Button size="sm" variant="ghost" className="text-red-500 h-7" disabled={delMut.isPending && delMut.variables === out.id} onClick={() => delMut.mutate(out.id)}>
-                      {delMut.isPending && delMut.variables === out.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                    <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => delMut.mutate(out.id)}>
+                      <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   </td>
                 </tr>
@@ -653,8 +650,7 @@ function LocationsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
 
   const delMut = useMutation({
     mutationFn: deleteLocation,
-    onSuccess: () => { toast.success("स्थान हटा दिया गया"); qc.invalidateQueries({ queryKey: ["inv-locations-summary"] }); qc.invalidateQueries({ queryKey: ["inv-locations"] }) },
-    onError: (err: any) => toast.error(err?.response?.data?.message || "स्थान नहीं हटा पाया"),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-locations-summary"] }); qc.invalidateQueries({ queryKey: ["inv-locations"] }) },
   })
 
   return (
@@ -690,8 +686,8 @@ function LocationsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
                     </div>
                     {loc.entryCount === 0 && <p className="text-xs text-gray-400 mt-2 ml-8 italic">खाली — कोई आइटम नहीं</p>}
                   </div>
-                  <Button size="sm" variant="ghost" className="text-red-500 h-7" disabled={delMut.isPending && delMut.variables === loc.id} onClick={(e) => { e.stopPropagation(); delMut.mutate(loc.id) }}>
-                    {delMut.isPending && delMut.variables === loc.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                  <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={(e) => { e.stopPropagation(); delMut.mutate(loc.id) }}>
+                    <Trash2 className="w-3.5 h-3.5" />
                   </Button>
                 </div>
               </CardContent>
@@ -854,14 +850,12 @@ function LocationTrackingTab({ config, qc }: { config: InventoryConfig; qc: Retu
 
   const approveMut = useMutation({
     mutationFn: approveInwardLocation,
-    onSuccess: () => { toast.success("स्थान स्वीकृत हो गया"); qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] }); qc.invalidateQueries({ queryKey: ["inv-location-counts"] }); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
-    onError: (err: any) => toast.error(err?.response?.data?.message || "स्वीकृत नहीं हो पाया"),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] }); qc.invalidateQueries({ queryKey: ["inv-location-counts"] }); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
   })
 
   const rejectMut = useMutation({
     mutationFn: rejectInwardLocation,
-    onSuccess: () => { toast.success("स्थान वापस भेजा गया"); qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] }); qc.invalidateQueries({ queryKey: ["inv-location-counts"] }); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
-    onError: (err: any) => toast.error(err?.response?.data?.message || "वापस नहीं भेजा जा सका"),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] }); qc.invalidateQueries({ queryKey: ["inv-location-counts"] }); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
   })
 
   const SUMMARY_CARDS: { key: string; label: string; color: string; bgColor: string; icon: typeof Clock }[] = [
@@ -955,7 +949,7 @@ function LocationTrackingTab({ config, qc }: { config: InventoryConfig; qc: Retu
                     </td>
                     <td className="px-3 py-2 text-right">
                       {inv.locationStatus === "pending" && (
-                        <Button size="sm" className="bg-orange-500 hover:bg-orange-600 h-7 text-xs active:scale-95 transition-transform" onClick={() => setUpdateTarget(inv.id)}>
+                        <Button size="sm" className="bg-orange-500 hover:bg-orange-600 h-7 text-xs" onClick={() => setUpdateTarget(inv.id)}>
                           <MapPin className="w-3 h-3 mr-1" /> स्थान अपडेट करें
                         </Button>
                       )}
@@ -1003,13 +997,11 @@ function UpdateLocationDialog({ inwardId, onClose, qc }: { inwardId: string; onC
   const mut = useMutation({
     mutationFn: () => updateInwardLocation(inwardId, locationId),
     onSuccess: () => {
-      toast.success("स्थान अपडेट हो गया")
       qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] })
       qc.invalidateQueries({ queryKey: ["inv-location-counts"] })
       qc.invalidateQueries({ queryKey: ["inv-inward"] })
       onClose()
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || "स्थान अपडेट नहीं हो पाया"),
   })
 
   return (
