@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react"
 import Link from "next/link"
 import {
   TrendingUp, TrendingDown, IndianRupee, Banknote, Globe, Gift, Sparkles,
-  ShoppingCart, Archive, AlertTriangle, Info, ArrowUpRight, Clock,
+  ShoppingCart, Archive, AlertTriangle, Info, ArrowUpRight, ArrowDownRight, Clock,
   CalendarDays, Activity, Wallet, RefreshCw, Store, Landmark,
 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -230,7 +230,7 @@ export default function Dashboard360() {
           <p className="text-3xl font-extrabold mt-1.5 tracking-tight">₹{fmt(t.totalExpense)}</p>
           <div className="mt-2 flex items-center gap-1">
             <TrendingDown className="h-3.5 w-3.5 text-red-200" />
-            <span className="text-[11px] text-red-200">अनुमोदित</span>
+            <span className="text-[11px] text-red-200">खर्च + बैंक निकासी</span>
           </div>
         </div>
 
@@ -256,7 +256,7 @@ export default function Dashboard360() {
       </div>
 
       {/* ── Today's Breakdown: Individual Sources ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
         <SourceCard label="सेवा बुकिंग" count={t.sevaBookings.count} amount={t.sevaBookings.amount} icon={ShoppingCart} link="/mandir-admin/bookings"
           cardCls="border-blue-100 hover:border-blue-300" iconBg="bg-blue-50" iconCls="text-blue-500" badgeCls="border-blue-200 text-blue-600" />
         <SourceCard label="नकद दान" count={t.cashDonations.count} amount={t.cashDonations.amount} icon={Banknote} link="/mandir-admin/nakad-daan"
@@ -271,6 +271,8 @@ export default function Dashboard360() {
           cardCls="border-cyan-100 hover:border-cyan-300" iconBg="bg-cyan-50" iconCls="text-cyan-500" badgeCls="border-cyan-200 text-cyan-600" />
         <SourceCard label="बैंक जमा" count={t.bankDeposits?.count || 0} amount={t.bankDeposits?.amount || 0} icon={Landmark} link="/mandir-admin/bank"
           cardCls="border-indigo-100 hover:border-indigo-300" iconBg="bg-indigo-50" iconCls="text-indigo-500" badgeCls="border-indigo-200 text-indigo-600" />
+        <SourceCard label="बैंक निकासी" count={t.bankWithdrawals?.count || 0} amount={t.bankWithdrawals?.amount || 0} icon={ArrowDownRight} link="/mandir-admin/bank"
+          cardCls="border-red-100 hover:border-red-300" iconBg="bg-red-50" iconCls="text-red-500" badgeCls="border-red-200 text-red-600" />
         <SourceCard label="वस्तु दान" count={t.vastuDonations.count} amount={0} icon={Gift} link="/mandir-admin/vastu-daan"
           cardCls="border-emerald-100 hover:border-emerald-300" iconBg="bg-emerald-50" iconCls="text-emerald-500" badgeCls="border-emerald-200 text-emerald-600" />
       </div>

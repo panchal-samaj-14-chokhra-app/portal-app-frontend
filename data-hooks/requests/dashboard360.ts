@@ -10,6 +10,7 @@ export interface TodayStats {
   onlineDonations: { count: number; amount: number }
   donationBox: { count: number; amount: number }
   bankDeposits?: { count: number; amount: number }
+  bankWithdrawals?: { count: number; amount: number }
   vastuDonations: { count: number }
   shringar: { total: number; confirmed: number; pending: number; revenue: number }
 }

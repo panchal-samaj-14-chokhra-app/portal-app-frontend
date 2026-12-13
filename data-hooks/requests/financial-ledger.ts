@@ -10,6 +10,8 @@ export type TransactionCategory =
   | "SHRINGAR_BOOKING"
   | "ESTORE_SALE"
   | "EXPENSE"
+  | "BANK_DEPOSIT"
+  | "BANK_WITHDRAWAL"
 
 export type FinancialTransaction = {
   id: string
