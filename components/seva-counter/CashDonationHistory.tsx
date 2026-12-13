@@ -1,9 +1,8 @@
 "use client"
 
-import { useState, useRef } from "react"
+import { useState } from "react"
 import { format } from "date-fns"
-import { toast } from "sonner"
-import { Search, ChevronLeft, ChevronRight, Printer, Download, Loader2, Eye } from "lucide-react"
+import { Search, ChevronLeft, ChevronRight, Printer, Loader2, Eye } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -36,7 +35,6 @@ export default function CashDonationHistory() {
   const [dateTo, setDateTo] = useState("")
   const [staffId, setStaffId] = useState("")
   const [detail, setDetail] = useState<CashDonation | null>(null)
-  const detailRef = useRef<HTMLDivElement>(null)
 
   const { data: collectors } = useCollectors()
   const { data, isLoading } = useCashDonationList({
@@ -45,31 +43,28 @@ export default function CashDonationHistory() {
 
   const fmt = (n: number) => `₹${n.toLocaleString("hi-IN")}`
 
-  const handlePrintDetail = () => window.print()
-
-  const handleDownloadPDF = async () => {
-    if (!detailRef.current || !detail) return
-    try {
-      const { default: html2canvas } = await import("html2canvas-pro")
-      const { default: jsPDF } = await import("jspdf")
-      const canvas = await html2canvas(detailRef.current, { scale: 2, useCORS: true })
-      const imgData = canvas.toDataURL("image/png")
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: [80, canvas.height * 80 / canvas.width] })
-      pdf.addImage(imgData, "PNG", 0, 0, 80, canvas.height * 80 / canvas.width)
-      pdf.save(`nakad-daan-${detail.receiptNumber}.pdf`)
-    } catch { toast.error("PDF बनाने में त्रुटि") }
+  const handlePrintDetail = () => {
+    if (!detail) return
+    const { printCashDonationReceipt } = require("@/lib/thermalReceipt")
+    printCashDonationReceipt({
+      receiptNumber: detail.receiptNumber,
+      donorName: detail.donorName,
+      donorPhone: detail.donorPhone,
+      purpose: detail.purpose,
+      purposeLabel: PURPOSE_MAP[detail.purpose],
+      customPurpose: detail.customPurpose,
+      paymentMethod: detail.paymentMethod,
+      totalAmount: detail.totalAmount,
+      transactionRef: detail.transactionRef,
+      denominations: detail.denominations,
+      note: detail.note,
+      staffName: detail.staffName,
+      createdAt: detail.createdAt,
+    })
   }
 
   return (
     <>
-      <style>{`
-        @media print {
-          body * { visibility: hidden !important; }
-          .cash-detail-receipt, .cash-detail-receipt * { visibility: visible !important; }
-          .cash-detail-receipt { position: absolute; left: 0; top: 0; width: 100%; }
-        }
-      `}</style>
-
       <div className="space-y-4">
         {/* Filters */}
         <Card>
@@ -174,59 +169,21 @@ export default function CashDonationHistory() {
           </DialogHeader>
           {detail && (
             <div className="space-y-4">
-              <div ref={detailRef} className="cash-detail-receipt border border-gray-300 bg-white p-5 text-sm rounded">
-                <div className="mb-3 text-center">
-                  <p className="text-sm text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
-                  <h2 className="text-lg font-bold">श्री त्रिपुरासुन्दरी मंदिर</h2>
-                  <p className="text-xs text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
-                  <div className="mt-2 border-t border-dashed" />
-                  <p className="mt-1 font-semibold text-orange-700">दान रसीद</p>
-                  <p className="text-xs text-gray-500">{detail.receiptNumber}</p>
-                </div>
-                <div className="space-y-1 text-sm">
-                  <p><span className="font-semibold">दाता:</span> {detail.donorName}</p>
-                  {detail.donorPhone && <p><span className="font-semibold">मोबाइल:</span> {detail.donorPhone}</p>}
-                  <p><span className="font-semibold">दिनांक:</span> {format(new Date(detail.createdAt), "dd/MM/yyyy hh:mm a")}</p>
-                  <p><span className="font-semibold">उपलक्ष्य:</span> {PURPOSE_MAP[detail.purpose] || detail.customPurpose}</p>
-                  <p><span className="font-semibold">भुगतान:</span> {PAYMENT_LABEL[detail.paymentMethod] || detail.paymentMethod || "नकद"}</p>
-                  {detail.transactionRef && <p><span className="font-semibold">Ref:</span> {detail.transactionRef}</p>}
-                </div>
-                <div className="my-2 border-t border-dashed" />
-                <div className="space-y-1 text-sm">
-                  {NOTE_DENOMS.filter((dn) => detail.denominations?.notes?.[dn]).map((dn) => (
-                    <div key={dn} className="flex justify-between ml-2">
-                      <span>₹{dn} × {detail.denominations.notes[dn]}</span>
-                      <span>{fmt(dn * detail.denominations.notes[dn])}</span>
-                    </div>
-                  ))}
-                  {COIN_DENOMS.filter((dn) => detail.denominations?.coins?.[dn]).map((dn) => (
-                    <div key={dn} className="flex justify-between ml-2">
-                      <span>₹{dn} (सिक्का) × {detail.denominations.coins[dn]}</span>
-                      <span>{fmt(dn * detail.denominations.coins[dn])}</span>
-                    </div>
-                  ))}
-                  <div className="flex justify-between font-bold border-t border-dashed pt-1 mt-1">
-                    <span>कुल</span><span>{fmt(detail.totalAmount)}</span>
-                  </div>
-                </div>
-                {(detail.countedBy || detail.verifiedBy) && (
-                  <div className="mt-2 text-xs border-t border-dashed pt-1 space-y-0.5">
-                    {detail.countedBy && <p>गणनाकर्ता: {detail.countedBy}</p>}
-                    {detail.verifiedBy && <p>सत्यापनकर्ता: {detail.verifiedBy}</p>}
-                  </div>
-                )}
-                <div className="mt-3 text-center text-xs text-gray-500">
-                  <p>काउंटर: {detail.staffName || "—"}</p>
+              <div className="border rounded-lg p-4 bg-orange-50/50 text-sm space-y-1">
+                <p><span className="font-semibold">रसीद:</span> {detail.receiptNumber}</p>
+                <p><span className="font-semibold">दाता:</span> {detail.donorName}</p>
+                {detail.donorPhone && <p><span className="font-semibold">मोबाइल:</span> {detail.donorPhone}</p>}
+                <p><span className="font-semibold">दिनांक:</span> {format(new Date(detail.createdAt), "dd/MM/yyyy hh:mm a")}</p>
+                <p><span className="font-semibold">उपलक्ष्य:</span> {PURPOSE_MAP[detail.purpose] || detail.customPurpose}</p>
+                <p><span className="font-semibold">भुगतान:</span> {PAYMENT_LABEL[detail.paymentMethod] || detail.paymentMethod || "नकद"}</p>
+                {detail.transactionRef && <p><span className="font-semibold">Ref:</span> {detail.transactionRef}</p>}
+                <div className="flex justify-between font-bold border-t border-dashed pt-1 mt-1">
+                  <span>कुल राशि</span><span className="text-orange-700">{fmt(detail.totalAmount)}</span>
                 </div>
               </div>
-              <div className="flex gap-2">
-                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={handlePrintDetail}>
-                  <Printer className="h-4 w-4 mr-2" /> प्रिंट
-                </Button>
-                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={handleDownloadPDF}>
-                  <Download className="h-4 w-4 mr-2" /> PDF
-                </Button>
-              </div>
+              <Button variant="outline" className="w-full min-h-[44px]" onClick={handlePrintDetail}>
+                <Printer className="h-4 w-4 mr-2" /> रसीद प्रिंट करें
+              </Button>
             </div>
           )}
         </DialogContent>

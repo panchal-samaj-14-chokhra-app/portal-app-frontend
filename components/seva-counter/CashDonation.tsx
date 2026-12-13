@@ -1,7 +1,6 @@
 "use client"
 
-import { useState, useRef } from "react"
-import { format } from "date-fns"
+import { useState } from "react"
 import { toast } from "sonner"
 import { classifyErrorTitle } from "./ApiErrorCard"
 import { useSession } from "next-auth/react"
@@ -10,7 +9,6 @@ import {
   ArrowRight,
   CheckCircle2,
   Printer,
-  Download,
   PlusCircle,
   Loader2,
   Banknote,
@@ -82,7 +80,6 @@ export default function CashDonation() {
   const [generalNote, setGeneralNote] = useState("")
   const [confirmedDonation, setConfirmedDonation] = useState<CDType | null>(null)
   const [showQr, setShowQr] = useState(false)
-  const receiptRef = useRef<HTMLDivElement>(null)
 
   const createDonation = useCreateCashDonation()
 
@@ -152,78 +149,23 @@ export default function CashDonation() {
 
   const handlePrint = () => {
     if (!confirmedDonation) return
-    const d = confirmedDonation
-    const denom = d.denominations || { notes: {}, coins: {} }
-    const isCash = d.paymentMethod === "CASH"
-    const fmtDate = format(new Date(d.createdAt), "dd/MM/yy hh:mm a")
-    const fmtAmt = (n: number) => `₹${n.toLocaleString("hi-IN")}`
-
-    let denomRows = ""
-    if (isCash) {
-      denomRows += `<div style="font-weight:600;margin-bottom:1mm">नकद विवरण:</div>`
-      NOTE_DENOMS.filter(dn => denom.notes?.[dn]).forEach(dn => {
-        denomRows += `<div style="display:flex;justify-content:space-between;padding-left:2mm"><span>₹${dn} × ${denom.notes[dn]}</span><span>${fmtAmt(dn * denom.notes[dn])}</span></div>`
-      })
-      COIN_DENOMS.filter(dn => denom.coins?.[dn]).forEach(dn => {
-        denomRows += `<div style="display:flex;justify-content:space-between;padding-left:2mm"><span>₹${dn} सि. × ${denom.coins[dn]}</span><span>${fmtAmt(dn * denom.coins[dn])}</span></div>`
-      })
-      denomRows += `<div style="display:flex;justify-content:space-between;font-weight:bold;font-size:12px;border-top:1px dashed #000;padding-top:1mm;margin-top:1mm"><span>कुल राशि</span><span>${fmtAmt(d.totalAmount)}</span></div>`
-    } else {
-      denomRows += `<div style="display:flex;justify-content:space-between;font-weight:bold;font-size:12px"><span>कुल राशि</span><span>${fmtAmt(d.totalAmount)}</span></div>`
-      if (d.transactionRef) denomRows += `<div style="font-size:9px;color:#333">Ref: ${d.transactionRef}</div>`
-    }
-
-    const printWin = window.open("", "_blank", "width=320,height=500")
-    if (!printWin) return
-    printWin.document.write(`<html><head><title>दान रसीद</title>
-      <style>
-        @page { size: 72mm auto; margin: 0; }
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: sans-serif; width: 72mm; padding: 2mm 3mm; font-size: 11px; color: #000; line-height: 1.4; }
-      </style></head><body>
-      <div style="text-align:center;margin-bottom:2mm">
-        <div style="font-size:10px">॥ श्री त्रिपुरासुन्दरी नमः ॥</div>
-        <div style="font-size:14px;font-weight:bold">श्री त्रिपुरासुन्दरी मंदिर</div>
-        <div style="font-size:10px">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</div>
-        <div style="border-top:1px dashed #000;margin:2mm 0"></div>
-        <div style="font-weight:bold;font-size:12px">दान रसीद</div>
-        <div style="font-size:9px">रसीद: ${d.receiptNumber}</div>
-      </div>
-      <div>
-        <div><b>दाता:</b> ${d.donorName}</div>
-        ${d.donorPhone ? `<div><b>मो:</b> ${d.donorPhone}</div>` : ""}
-        ${d.donorAddress ? `<div><b>पता:</b> ${d.donorAddress}</div>` : ""}
-        <div><b>दिनांक:</b> ${fmtDate}</div>
-        <div><b>उपलक्ष्य:</b> ${PURPOSE_MAP[d.purpose] || d.customPurpose || d.purpose}</div>
-        <div><b>भुगतान:</b> ${PAYMENT_LABEL[d.paymentMethod] || d.paymentMethod}</div>
-      </div>
-      <div style="border-top:1px dashed #000;margin:2mm 0"></div>
-      ${denomRows}
-      ${d.note ? `<div style="border-top:1px dashed #000;margin:2mm 0"></div><div style="font-size:10px"><b>टिप्पणी:</b> ${d.note}</div>` : ""}
-      <div style="border-top:1px dashed #000;margin:2mm 0"></div>
-      <div style="text-align:center;font-weight:600;font-size:10px">माँ त्रिपुरा सुंदरी के श्रीचरणों में सादर समर्पित</div>
-      <div style="text-align:center;font-size:9px;color:#333;margin-top:1mm">
-        <div>काउंटर: ${d.staffName || "—"}</div>
-        <div>यह कंप्यूटर जनित रसीद है</div>
-      </div>
-    </body></html>`)
-    printWin.document.close()
-    setTimeout(() => { printWin.print(); printWin.close() }, 300)
-  }
-
-  const handleDownloadPDF = async () => {
-    if (!receiptRef.current) return
-    try {
-      const { default: html2canvas } = await import("html2canvas-pro")
-      const { default: jsPDF } = await import("jspdf")
-      const canvas = await html2canvas(receiptRef.current, { scale: 3, useCORS: true, backgroundColor: "#ffffff" })
-      const imgData = canvas.toDataURL("image/png")
-      const pdfW = 72
-      const pdfH = canvas.height * pdfW / canvas.width
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: [pdfW, pdfH] })
-      pdf.addImage(imgData, "PNG", 0, 0, pdfW, pdfH)
-      pdf.save(`daan-${confirmedDonation?.receiptNumber || "receipt"}.pdf`)
-    } catch { toast.error("PDF बनाने में त्रुटि") }
+    const { printCashDonationReceipt } = require("@/lib/thermalReceipt")
+    printCashDonationReceipt({
+      receiptNumber: confirmedDonation.receiptNumber,
+      donorName: confirmedDonation.donorName,
+      donorPhone: confirmedDonation.donorPhone,
+      donorAddress: confirmedDonation.donorAddress,
+      purpose: confirmedDonation.purpose,
+      purposeLabel: PURPOSE_MAP[confirmedDonation.purpose],
+      customPurpose: confirmedDonation.customPurpose,
+      paymentMethod: confirmedDonation.paymentMethod,
+      totalAmount: confirmedDonation.totalAmount,
+      transactionRef: confirmedDonation.transactionRef,
+      denominations: confirmedDonation.denominations,
+      note: confirmedDonation.note,
+      staffName: confirmedDonation.staffName,
+      createdAt: confirmedDonation.createdAt,
+    })
   }
 
   const formatCurrency = (n: number) => `₹${n.toLocaleString("hi-IN")}`
@@ -711,108 +653,30 @@ export default function CashDonation() {
 
   // ── Step 5: Receipt ──
   if (step === "RECEIPT" && confirmedDonation) {
-    const d = confirmedDonation
-    const denom = d.denominations || { notes: {}, coins: {} }
-    const isCash = d.paymentMethod === "CASH"
     return (
-      <>
-<div className="mx-auto max-w-xl space-y-6 py-4 px-4">
-          <div className="flex flex-col items-center space-y-2 print:hidden">
-            <div className="animate-bounce">
-              <CheckCircle2 className="h-16 w-16 text-green-500" />
-            </div>
-            <h2 className="text-2xl font-bold text-orange-700">दान सफलतापूर्वक दर्ज!</h2>
+      <div className="mx-auto max-w-xl space-y-6 py-4 px-4">
+        <div className="flex flex-col items-center space-y-2">
+          <div className="animate-bounce">
+            <CheckCircle2 className="h-16 w-16 text-green-500" />
           </div>
-
-          {/* Receipt */}
-          <div ref={receiptRef} className="cash-receipt mx-auto bg-white px-4 py-3 text-xs" style={{ maxWidth: "72mm" }}>
-            <div className="mb-2 text-center">
-              <p className="text-[10px] text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
-              <h2 className="text-sm font-bold leading-tight">श्री त्रिपुरासुन्दरी मंदिर</h2>
-              <p className="text-[10px] text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
-              <div className="mt-1 border-t border-dashed border-gray-400" />
-              <p className="mt-1 text-xs font-semibold text-orange-700">दान रसीद</p>
-              <p className="text-[10px] text-gray-500">रसीद: {d.receiptNumber}</p>
-            </div>
-
-            <div className="space-y-0.5 text-[11px]">
-              <p><span className="font-semibold">दाता:</span> {d.donorName}</p>
-              {d.donorPhone && <p><span className="font-semibold">मो:</span> {d.donorPhone}</p>}
-              {d.donorAddress && <p><span className="font-semibold">पता:</span> {d.donorAddress}</p>}
-              <p><span className="font-semibold">दिनांक:</span> {format(new Date(d.createdAt), "dd/MM/yy hh:mm a")}</p>
-              <p><span className="font-semibold">उपलक्ष्य:</span> {PURPOSE_MAP[d.purpose] || d.customPurpose || d.purpose}</p>
-              <p><span className="font-semibold">भुगतान:</span> {PAYMENT_LABEL[d.paymentMethod] || d.paymentMethod}</p>
-            </div>
-
-            <div className="my-1 border-t border-dashed border-gray-400" />
-
-            {isCash ? (
-              <div className="space-y-0.5 text-[11px]">
-                <p className="font-semibold text-[10px]">नकद विवरण:</p>
-                {NOTE_DENOMS.filter((dn) => denom.notes?.[dn]).map((dn) => (
-                  <div key={dn} className="flex justify-between ml-1">
-                    <span>₹{dn} × {denom.notes[dn]}</span>
-                    <span>{formatCurrency(dn * denom.notes[dn])}</span>
-                  </div>
-                ))}
-                {COIN_DENOMS.filter((dn) => denom.coins?.[dn]).map((dn) => (
-                  <div key={dn} className="flex justify-between ml-1">
-                    <span>₹{dn} सि. × {denom.coins[dn]}</span>
-                    <span>{formatCurrency(dn * denom.coins[dn])}</span>
-                  </div>
-                ))}
-                <div className="flex justify-between font-bold border-t border-dashed border-gray-300 pt-0.5 mt-0.5 text-xs">
-                  <span>कुल राशि</span>
-                  <span>{formatCurrency(d.totalAmount)}</span>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-0.5 text-[11px]">
-                <div className="flex justify-between font-bold text-xs">
-                  <span>कुल राशि</span>
-                  <span>{formatCurrency(d.totalAmount)}</span>
-                </div>
-                {d.transactionRef && (
-                  <p className="text-[10px] text-gray-600">Ref: {d.transactionRef}</p>
-                )}
-              </div>
-            )}
-
-            {d.note && (
-              <>
-                <div className="my-1 border-t border-dashed border-gray-400" />
-                <p className="text-[10px]"><span className="font-semibold">टिप्पणी:</span> {d.note}</p>
-              </>
-            )}
-
-            <div className="my-2 border-t border-dashed border-gray-400" />
-            <p className="text-center text-[10px] font-semibold text-orange-700">
-              माँ त्रिपुरा सुंदरी के श्रीचरणों में सादर समर्पित
-            </p>
-
-            <div className="mt-1.5 text-center text-[9px] text-gray-500 space-y-0.5">
-              <p>काउंटर: {d.staffName || "—"}</p>
-              <p>यह कंप्यूटर जनित रसीद है</p>
-            </div>
-          </div>
-
-          {/* Actions */}
-          <div className="space-y-3 print:hidden">
-            <Button variant="outline" className="w-full min-h-[48px] text-base" onClick={handlePrint}>
-              <Printer className="mr-2 h-5 w-5" /> रसीद प्रिंट करें
-            </Button>
-            <Button variant="outline" className="w-full min-h-[48px] text-base" onClick={handleDownloadPDF}>
-              <Download className="mr-2 h-5 w-5" /> PDF डाउनलोड करें
-            </Button>
-            <Button
-              className="w-full min-h-[52px] bg-gradient-to-r from-orange-500 to-orange-600 text-base text-white hover:from-orange-600 hover:to-orange-700"
-              onClick={handleNewDonation}
-            >
-              <PlusCircle className="mr-2 h-5 w-5" /> नया दान दर्ज करें
-            </Button>
-          </div>
+          <h2 className="text-2xl font-bold text-orange-700">दान सफलतापूर्वक दर्ज!</h2>
+          <p className="text-sm text-muted-foreground">
+            रसीद: {confirmedDonation.receiptNumber} — {formatCurrency(confirmedDonation.totalAmount)}
+          </p>
         </div>
-      </>
+
+        <div className="space-y-3">
+          <Button variant="outline" className="w-full min-h-[48px] text-base" onClick={handlePrint}>
+            <Printer className="mr-2 h-5 w-5" /> रसीद प्रिंट करें
+          </Button>
+          <Button
+            className="w-full min-h-[52px] bg-gradient-to-r from-orange-500 to-orange-600 text-base text-white hover:from-orange-600 hover:to-orange-700"
+            onClick={handleNewDonation}
+          >
+            <PlusCircle className="mr-2 h-5 w-5" /> नया दान दर्ज करें
+          </Button>
+        </div>
+      </div>
     )
   }
 

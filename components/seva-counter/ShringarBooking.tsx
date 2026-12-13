@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useCallback, useRef } from "react"
+import { useState, useMemo, useCallback } from "react"
 import { format, parseISO } from "date-fns"
 import { toast } from "sonner"
 import {
@@ -9,7 +9,6 @@ import {
   ArrowRight,
   CheckCircle2,
   Printer,
-  Download,
   PlusCircle,
   Banknote,
   Smartphone,
@@ -93,7 +92,6 @@ export default function ShringarBooking() {
   const [instrumentDate, setInstrumentDate] = useState("")
   const [confirmedBooking, setConfirmedBooking] = useState<ShringarCounterResponse | null>(null)
   const [showQr, setShowQr] = useState(false)
-  const receiptRef = useRef<HTMLDivElement>(null)
 
   const amount = info?.amount || 2100
   const slotLabels = info?.slotLabels || { pratah: "प्रातः दर्शन श्रृंगार", madhyantar: "मध्यान्तर श्रृंगार" }
@@ -192,22 +190,22 @@ export default function ShringarBooking() {
     setConfirmedBooking(null)
   }
 
-  const handlePrint = () => window.print()
-
-  const handleDownloadPDF = async () => {
-    if (!receiptRef.current) return
-    try {
-      const html2canvas = (await import("html2canvas-pro")).default
-      const jsPDF = (await import("jspdf")).default
-      const canvas = await html2canvas(receiptRef.current, { scale: 2, useCORS: true, backgroundColor: "#ffffff" })
-      const imgWidth = 210
-      const imgHeight = (canvas.height * imgWidth) / canvas.width
-      const pdf = new jsPDF("p", "mm", "a4")
-      pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, imgWidth, imgHeight)
-      pdf.save(`shringar-${selectedDate}-${selectedSlot}.pdf`)
-    } catch (err) {
-      console.error("PDF generation failed:", err)
-    }
+  const handlePrint = () => {
+    if (!confirmedBooking) return
+    const { printShringarReceipt } = require("@/lib/thermalReceipt")
+    printShringarReceipt({
+      date: confirmedBooking.date,
+      slot: confirmedBooking.slot,
+      name: confirmedBooking.name,
+      phone: confirmedBooking.phone,
+      email: confirmedBooking.email,
+      amount: confirmedBooking.amount || amount,
+      paymentMethod: confirmedBooking.paymentMethod,
+      paymentStatus: confirmedBooking.paymentStatus,
+      transactionRef,
+      staffName: confirmedBooking.staffName,
+      createdAt: confirmedBooking.createdAt,
+    }, slotLabels[confirmedBooking.slot || ""] || confirmedBooking.slot)
   }
 
   if (isLoading) {
@@ -700,85 +698,30 @@ export default function ShringarBooking() {
 
   // ── Step 4: Confirmation ──
   if (step === "CONFIRMATION" && confirmedBooking) {
-    const PAYMENT_LABELS: Record<string, string> = { CASH: "नकद", UPI: "UPI", POS_CARD: "कार्ड", OTHER: "अन्य" }
     return (
-      <>
-        <style>{`
-          @media print {
-            body * { visibility: hidden !important; }
-            .shringar-receipt, .shringar-receipt * { visibility: visible !important; }
-            .shringar-receipt { position: absolute; left: 0; top: 0; width: 100%; }
-          }
-        `}</style>
-
-        <div className="mx-auto max-w-xl space-y-6 py-4 px-4 print:hidden">
-          <div className="flex flex-col items-center space-y-2">
-            <div className="animate-bounce">
-              <CheckCircle2 className="h-16 w-16 text-green-500" />
-            </div>
-            <h2 className="text-2xl font-bold text-green-700">श्रृंगार बुकिंग सफल!</h2>
+      <div className="mx-auto max-w-xl space-y-6 py-4 px-4">
+        <div className="flex flex-col items-center space-y-2">
+          <div className="animate-bounce">
+            <CheckCircle2 className="h-16 w-16 text-green-500" />
           </div>
-
-          {/* Receipt */}
-          <div
-            ref={receiptRef}
-            className="shringar-receipt mx-auto max-w-[400px] border border-gray-300 bg-white p-6 text-sm"
-          >
-            <div className="mb-3 text-center">
-              <p className="text-sm text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
-              <h2 className="text-xl font-bold">श्री त्रिपुरासुन्दरी मंदिर</h2>
-              <p className="text-sm text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
-              <div className="mt-2 border-t border-dashed border-gray-400" />
-              <p className="mt-2 font-semibold text-orange-700">श्रृंगार बुकिंग रसीद</p>
-            </div>
-
-            <div className="space-y-1 text-sm">
-              <p><span className="font-semibold">तिथि:</span> {longLabel(confirmedBooking.date)}</p>
-              <p><span className="font-semibold">स्लॉट:</span> {slotLabels[confirmedBooking.slot || ""] || confirmedBooking.slot}</p>
-              <p><span className="font-semibold">भक्त:</span> {confirmedBooking.name}</p>
-              <p><span className="font-semibold">मोबाइल:</span> {confirmedBooking.phone}</p>
-              {confirmedBooking.email && <p><span className="font-semibold">ईमेल:</span> {confirmedBooking.email}</p>}
-            </div>
-
-            <div className="my-2 border-t border-dashed border-gray-400" />
-
-            <div className="space-y-1 text-sm">
-              <p><span className="font-semibold">राशि:</span> <span className="font-bold">₹{fmtCurrency(confirmedBooking.amount || amount)}</span></p>
-              <p><span className="font-semibold">भुगतान:</span> {PAYMENT_LABELS[confirmedBooking.paymentMethod || ""] || confirmedBooking.paymentMethod || "—"}</p>
-              <p>
-                <span className="font-semibold">स्थिति:</span>{" "}
-                <span className={confirmedBooking.paymentStatus === "PAID" ? "text-green-700 font-semibold" : "text-amber-700 font-semibold"}>
-                  {confirmedBooking.paymentStatus === "PAID" ? "सफल" : "लंबित"}
-                </span>
-              </p>
-              {transactionRef && <p><span className="font-semibold">संदर्भ:</span> {transactionRef}</p>}
-            </div>
-
-            <div className="my-2 border-t border-dashed border-gray-400" />
-            <div className="text-center text-xs text-gray-500 space-y-0.5">
-              <p>काउंटर: {confirmedBooking.staffName || "—"}</p>
-              <p>{format(new Date(confirmedBooking.createdAt), "dd/MM/yyyy hh:mm a")}</p>
-              <p>यह कंप्यूटर जनित रसीद है</p>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="space-y-3">
-            <Button variant="outline" className="w-full min-h-[48px] text-base" onClick={handlePrint}>
-              <Printer className="mr-2 h-5 w-5" /> रसीद प्रिंट करें
-            </Button>
-            <Button variant="outline" className="w-full min-h-[48px] text-base" onClick={handleDownloadPDF}>
-              <Download className="mr-2 h-5 w-5" /> PDF डाउनलोड करें
-            </Button>
-            <Button
-              className="w-full min-h-[52px] bg-gradient-to-r from-green-600 to-green-700 text-base text-white hover:from-green-700 hover:to-green-800"
-              onClick={handleNewBooking}
-            >
-              <PlusCircle className="mr-2 h-5 w-5" /> नई श्रृंगार बुकिंग
-            </Button>
-          </div>
+          <h2 className="text-2xl font-bold text-green-700">श्रृंगार बुकिंग सफल!</h2>
+          <p className="text-sm text-muted-foreground">
+            {longLabel(confirmedBooking.date)} — {slotLabels[confirmedBooking.slot || ""] || confirmedBooking.slot}
+          </p>
         </div>
-      </>
+
+        <div className="space-y-3">
+          <Button variant="outline" className="w-full min-h-[48px] text-base" onClick={handlePrint}>
+            <Printer className="mr-2 h-5 w-5" /> रसीद प्रिंट करें
+          </Button>
+          <Button
+            className="w-full min-h-[52px] bg-gradient-to-r from-green-600 to-green-700 text-base text-white hover:from-green-700 hover:to-green-800"
+            onClick={handleNewBooking}
+          >
+            <PlusCircle className="mr-2 h-5 w-5" /> नई श्रृंगार बुकिंग
+          </Button>
+        </div>
+      </div>
     )
   }
 

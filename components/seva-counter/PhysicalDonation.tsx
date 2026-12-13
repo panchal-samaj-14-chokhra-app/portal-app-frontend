@@ -13,7 +13,6 @@ import {
   MapPin,
   CheckCircle2,
   Printer,
-  Download,
   PlusCircle,
   Loader2,
   X,
@@ -92,7 +91,6 @@ export default function PhysicalDonationFlow() {
   const scannerDivRef = useRef<HTMLDivElement>(null)
   const itemScannerRef = useRef<any>(null)
 
-  const receiptRef = useRef<HTMLDivElement>(null)
   const barcodeAreaRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -356,22 +354,27 @@ export default function PhysicalDonationFlow() {
     stopItemScanner()
   }
 
-  const handlePrint = () => window.print()
-
-  const handleDownloadPDF = async () => {
-    if (!receiptRef.current) return
-    try {
-      const html2canvas = (await import("html2canvas-pro")).default
-      const jsPDF = (await import("jspdf")).default
-      const canvas = await html2canvas(receiptRef.current, { scale: 2, useCORS: true, backgroundColor: "#ffffff" })
-      const imgWidth = 210
-      const imgHeight = (canvas.height * imgWidth) / canvas.width
-      const pdf = new jsPDF("p", "mm", "a4")
-      pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, imgWidth, imgHeight)
-      pdf.save(`vastu-daan-${confirmedDonation?.receiptNumber || "receipt"}.pdf`)
-    } catch (err) {
-      console.error("PDF generation failed:", err)
-    }
+  const handlePrint = () => {
+    if (!confirmedDonation) return
+    const { printPhysicalDonationReceipt } = require("@/lib/thermalReceipt")
+    printPhysicalDonationReceipt({
+      receiptNumber: confirmedDonation.receiptNumber,
+      donorName: confirmedDonation.donorName,
+      donorPhone: confirmedDonation.donorPhone,
+      donorAddress: confirmedDonation.donorAddress,
+      items: confirmedDonation.items.map((it: any) => {
+        const weightStr = it.weight != null ? `${it.weight} ${UNIT_LABELS[it.weightUnit || ""] || it.weightUnit || ""}` : ""
+        const qtyStr = (it.quantity || 0) > 1 ? `×${it.quantity}` : ""
+        return {
+          name: `${it.itemType}${it.description ? ` (${it.description})` : ""}${it.color ? ` | ${it.color}` : ""}`,
+          quantity: it.quantity || 1,
+          unit: weightStr || undefined,
+        }
+      }),
+      note: confirmedDonation.note,
+      staffName: confirmedDonation.staffName,
+      createdAt: confirmedDonation.createdAt,
+    })
   }
 
   const renderBarcodes = useCallback(async () => {
@@ -948,147 +951,81 @@ export default function PhysicalDonationFlow() {
   // ── Step 6: Receipt ──
   if (step === "RECEIPT" && confirmedDonation) {
     return (
-      <>
-        <style>{`
-          @media print {
-            body * { visibility: hidden !important; }
-            .vastu-receipt, .vastu-receipt * { visibility: visible !important; }
-            .vastu-receipt { position: absolute; left: 0; top: 0; width: 100%; }
-          }
-        `}</style>
-
-        <div className="mx-auto max-w-xl space-y-6 py-4 px-4 print:hidden">
-          <div className="flex flex-col items-center space-y-2">
-            <div className="animate-bounce">
-              <CheckCircle2 className="h-16 w-16 text-green-500" />
-            </div>
-            <h2 className="text-2xl font-bold text-green-700">वस्तु दान सफलतापूर्वक दर्ज!</h2>
+      <div className="mx-auto max-w-xl space-y-6 py-4 px-4">
+        <div className="flex flex-col items-center space-y-2">
+          <div className="animate-bounce">
+            <CheckCircle2 className="h-16 w-16 text-green-500" />
           </div>
+          <h2 className="text-2xl font-bold text-green-700">वस्तु दान सफलतापूर्वक दर्ज!</h2>
+          <p className="text-sm text-muted-foreground">
+            रसीद: {confirmedDonation.receiptNumber} — {confirmedDonation.items.length} वस्तुएं
+          </p>
+        </div>
 
-          {/* Receipt */}
-          <div
-            ref={receiptRef}
-            className="vastu-receipt mx-auto max-w-[400px] border border-gray-300 bg-white p-6 text-sm"
-          >
-            <div className="mb-3 text-center">
-              <p className="text-sm text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
-              <h2 className="text-xl font-bold">श्री त्रिपुरासुन्दरी मंदिर</h2>
-              <p className="text-sm text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
-              <div className="mt-2 border-t border-dashed border-gray-400" />
-              <p className="mt-2 font-semibold text-orange-700">वस्तु दान रसीद</p>
-              <p className="text-xs text-gray-500">रसीद संख्या: {confirmedDonation.receiptNumber}</p>
+        {/* Barcode Labels */}
+        {barcodeMode === "print" && confirmedDonation.items.some((it) => it.serialNumber) && (
+          <div className="border border-orange-200 rounded-lg p-4 bg-orange-50/50">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-semibold text-sm flex items-center gap-2">
+                <QrCode className="h-4 w-4 text-orange-600" />
+                बारकोड लेबल (50 × 25 mm)
+              </h3>
+              <Button size="sm" variant="outline" className="text-orange-700 border-orange-300" onClick={handlePrintBarcodes}>
+                <Printer className="h-3.5 w-3.5 mr-1.5" /> लेबल प्रिंट
+              </Button>
             </div>
-
-            <div className="space-y-1 text-sm">
-              <p><span className="font-semibold">दाता:</span> {confirmedDonation.donorName}</p>
-              {confirmedDonation.donorPhone && <p><span className="font-semibold">मोबाइल:</span> {confirmedDonation.donorPhone}</p>}
-              {confirmedDonation.donorAddress && <p><span className="font-semibold">पता:</span> {confirmedDonation.donorAddress}</p>}
-              <p><span className="font-semibold">दिनांक:</span> {format(new Date(confirmedDonation.createdAt), "dd/MM/yyyy hh:mm a")}</p>
-            </div>
-
-            <div className="my-2 border-t border-dashed border-gray-400" />
-
-            <div className="space-y-2 text-sm">
-              <p className="font-semibold">दान की वस्तुएं:</p>
-              {confirmedDonation.items.map((it, i) => (
-                <div key={i} className="ml-2 border-l-2 border-orange-200 pl-2">
-                  <p className="font-medium">{it.itemType} ({CATEGORY_LABELS[it.category]})</p>
-                  {it.description && <p className="text-xs text-gray-600">{it.description}</p>}
-                  <p className="text-xs text-gray-600">
-                    {it.weight != null && `${it.weight} ${UNIT_LABELS[it.weightUnit || ""] || it.weightUnit}`}
-                    {(it.quantity || 0) > 1 && ` × ${it.quantity}`}
-                    {it.color && ` | ${it.color}`}
+            <div ref={barcodeAreaRef} className="flex flex-wrap gap-2">
+              {confirmedDonation.items.filter((it) => it.serialNumber).map((it, i) => (
+                <div
+                  key={i}
+                  className="label inline-flex flex-col items-center justify-center border border-gray-300 bg-white p-1"
+                  style={{ width: "50mm", height: "25mm" }}
+                >
+                  <svg data-serial={it.serialNumber} style={{ maxHeight: "15mm", maxWidth: "100%" }} />
+                  <p className="item-name text-[7px] leading-tight truncate max-w-full">{it.itemType}</p>
+                  <p className="date text-[6px] text-gray-500 leading-tight">
+                    {format(new Date(confirmedDonation.createdAt), "dd/MM/yy")}
                   </p>
                 </div>
               ))}
             </div>
+          </div>
+        )}
 
-            {confirmedDonation.note && (
-              <>
-                <div className="my-2 border-t border-dashed border-gray-400" />
-                <p className="text-xs"><span className="font-semibold">टिप्पणी:</span> {confirmedDonation.note}</p>
-              </>
-            )}
-
-            <div className="my-3 border-t border-dashed border-gray-400" />
-            <p className="text-center text-sm font-semibold text-orange-700">
-              माँ त्रिपुरा सुंदरी के श्रीचरणों में सादर समर्पित
-            </p>
-
-            <div className="mt-3 text-center text-xs text-gray-500 space-y-0.5">
-              <p>काउंटर: {confirmedDonation.staffName || "—"}</p>
-              <p>यह कंप्यूटर जनित रसीद है</p>
+        {/* Scan mode: show assigned serials */}
+        {barcodeMode === "scan" && Object.keys(assignedSerials).length > 0 && (
+          <div className="border border-green-200 rounded-lg p-4 bg-green-50/50">
+            <h3 className="font-semibold text-sm flex items-center gap-2 mb-2">
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+              स्कैन किये गये बारकोड
+            </h3>
+            <div className="space-y-1">
+              {confirmedDonation.items.map((it, i) => (
+                <div key={i} className="flex items-center gap-2 text-sm">
+                  <span className="font-medium">{it.itemType}</span>
+                  <span className="text-muted-foreground">→</span>
+                  <Badge variant="outline" className="text-[10px] border-green-300 text-green-700 font-mono">
+                    {it.serialNumber}
+                  </Badge>
+                </div>
+              ))}
             </div>
           </div>
+        )}
 
-          {/* Barcode Labels */}
-          {barcodeMode === "print" && confirmedDonation.items.some((it) => it.serialNumber) && (
-            <div className="border border-orange-200 rounded-lg p-4 bg-orange-50/50">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-sm flex items-center gap-2">
-                  <QrCode className="h-4 w-4 text-orange-600" />
-                  बारकोड लेबल (50 × 25 mm)
-                </h3>
-                <Button size="sm" variant="outline" className="text-orange-700 border-orange-300" onClick={handlePrintBarcodes}>
-                  <Printer className="h-3.5 w-3.5 mr-1.5" /> लेबल प्रिंट
-                </Button>
-              </div>
-              <div ref={barcodeAreaRef} className="flex flex-wrap gap-2">
-                {confirmedDonation.items.filter((it) => it.serialNumber).map((it, i) => (
-                  <div
-                    key={i}
-                    className="label inline-flex flex-col items-center justify-center border border-gray-300 bg-white p-1"
-                    style={{ width: "50mm", height: "25mm" }}
-                  >
-                    <svg data-serial={it.serialNumber} style={{ maxHeight: "15mm", maxWidth: "100%" }} />
-                    <p className="item-name text-[7px] leading-tight truncate max-w-full">{it.itemType}</p>
-                    <p className="date text-[6px] text-gray-500 leading-tight">
-                      {format(new Date(confirmedDonation.createdAt), "dd/MM/yy")}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Scan mode: show assigned serials */}
-          {barcodeMode === "scan" && Object.keys(assignedSerials).length > 0 && (
-            <div className="border border-green-200 rounded-lg p-4 bg-green-50/50">
-              <h3 className="font-semibold text-sm flex items-center gap-2 mb-2">
-                <CheckCircle2 className="h-4 w-4 text-green-500" />
-                स्कैन किये गये बारकोड
-              </h3>
-              <div className="space-y-1">
-                {confirmedDonation.items.map((it, i) => (
-                  <div key={i} className="flex items-center gap-2 text-sm">
-                    <span className="font-medium">{it.itemType}</span>
-                    <span className="text-muted-foreground">→</span>
-                    <Badge variant="outline" className="text-[10px] border-green-300 text-green-700 font-mono">
-                      {it.serialNumber}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Action Buttons */}
-          <div className="space-y-3">
-            <Button variant="outline" className="w-full min-h-[48px] text-base" onClick={handlePrint}>
-              <Printer className="mr-2 h-5 w-5" /> रसीद प्रिंट करें
-            </Button>
-            <Button variant="outline" className="w-full min-h-[48px] text-base" onClick={handleDownloadPDF}>
-              <Download className="mr-2 h-5 w-5" /> PDF डाउनलोड करें
-            </Button>
-            <Button
-              className="w-full min-h-[52px] bg-gradient-to-r from-green-600 to-green-700 text-base text-white hover:from-green-700 hover:to-green-800"
-              onClick={handleNewDonation}
-            >
-              <PlusCircle className="mr-2 h-5 w-5" /> नया वस्तु दान
-            </Button>
-          </div>
+        {/* Action Buttons */}
+        <div className="space-y-3">
+          <Button variant="outline" className="w-full min-h-[48px] text-base" onClick={handlePrint}>
+            <Printer className="mr-2 h-5 w-5" /> रसीद प्रिंट करें
+          </Button>
+          <Button
+            className="w-full min-h-[52px] bg-gradient-to-r from-green-600 to-green-700 text-base text-white hover:from-green-700 hover:to-green-800"
+            onClick={handleNewDonation}
+          >
+            <PlusCircle className="mr-2 h-5 w-5" /> नया वस्तु दान
+          </Button>
         </div>
-      </>
+      </div>
     )
   }
 

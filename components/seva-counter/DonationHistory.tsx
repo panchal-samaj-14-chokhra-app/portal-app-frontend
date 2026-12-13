@@ -9,10 +9,8 @@ import {
   ChevronRight,
   Eye,
   Printer,
-  Download,
   MapPin,
   Image as ImageIcon,
-  X,
   Loader2,
   PackageCheck,
   Clock,
@@ -40,7 +38,6 @@ import {
   useDonationCollectors,
 } from "@/data-hooks/mutation-query/usePhysicalDonation"
 import type { PhysicalDonation } from "@/data-hooks/requests/physical-donation"
-import { useRef } from "react"
 import Link from "next/link"
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -75,36 +72,28 @@ export default function DonationHistory() {
   })
 
   const { data: detail } = useDonationDetail(selectedId)
-  const receiptRef = useRef<HTMLDivElement>(null)
 
-  const handlePrint = () => window.print()
-
-  const handleDownloadPDF = async () => {
-    if (!receiptRef.current) return
-    try {
-      const html2canvas = (await import("html2canvas-pro")).default
-      const jsPDF = (await import("jspdf")).default
-      const canvas = await html2canvas(receiptRef.current, { scale: 2, useCORS: true, backgroundColor: "#ffffff" })
-      const imgWidth = 210
-      const imgHeight = (canvas.height * imgWidth) / canvas.width
-      const pdf = new jsPDF("p", "mm", "a4")
-      pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, imgWidth, imgHeight)
-      pdf.save(`vastu-daan-${detail?.receiptNumber || "receipt"}.pdf`)
-    } catch (err) {
-      console.error("PDF generation failed:", err)
-    }
+  const handlePrint = () => {
+    if (!detail) return
+    const { printPhysicalDonationReceipt } = require("@/lib/thermalReceipt")
+    printPhysicalDonationReceipt({
+      receiptNumber: detail.receiptNumber,
+      donorName: detail.donorName,
+      donorPhone: detail.donorPhone,
+      donorAddress: detail.donorAddress,
+      items: detail.items.map((it: any) => ({
+        name: `${it.itemType}${it.description ? ` (${it.description})` : ""}${it.color ? ` | ${it.color}` : ""}`,
+        quantity: it.quantity || 1,
+        unit: it.weight != null ? `${it.weight} ${UNIT_LABELS[it.weightUnit || ""] || it.weightUnit || ""}` : undefined,
+      })),
+      note: detail.note,
+      staffName: detail.staffName,
+      createdAt: detail.createdAt,
+    })
   }
 
   return (
     <>
-      <style>{`
-        @media print {
-          body * { visibility: hidden !important; }
-          .donation-detail-receipt, .donation-detail-receipt * { visibility: visible !important; }
-          .donation-detail-receipt { position: absolute; left: 0; top: 0; width: 100%; }
-        }
-      `}</style>
-
       <div className="p-4 sm:p-6">
         <div className="mx-auto max-w-5xl space-y-4">
           {/* Header */}
@@ -313,64 +302,25 @@ export default function DonationHistory() {
 
           {detail ? (
             <div className="space-y-4">
-              {/* Receipt */}
-              <div
-                ref={receiptRef}
-                className="donation-detail-receipt border rounded-lg p-5 bg-white text-sm space-y-3"
-              >
-                <div className="text-center">
-                  <p className="text-sm text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
-                  <h2 className="text-lg font-bold">श्री त्रिपुरासुन्दरी मंदिर</h2>
-                  <p className="text-xs text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
-                  <div className="mt-2 border-t border-dashed" />
-                  <p className="mt-2 font-semibold text-orange-700">वस्तु दान रसीद</p>
-                  <p className="text-xs text-gray-500">रसीद संख्या: {detail.receiptNumber}</p>
-                </div>
-
-                <div className="space-y-1">
-                  <p><span className="font-semibold">दाता:</span> {detail.donorName}</p>
-                  {detail.donorPhone && <p><span className="font-semibold">मोबाइल:</span> {detail.donorPhone}</p>}
-                  {detail.donorAddress && <p><span className="font-semibold">पता:</span> {detail.donorAddress}</p>}
-                  <p><span className="font-semibold">दिनांक:</span> {format(new Date(detail.createdAt), "dd/MM/yyyy hh:mm a")}</p>
-                </div>
-
-                <div className="border-t border-dashed" />
-
-                <div className="space-y-2">
-                  <p className="font-semibold">दान की वस्तुएं:</p>
-                  {detail.items.map((it, i) => (
-                    <div key={i} className="ml-2 border-l-2 border-orange-200 pl-2">
-                      <p className="font-medium">{it.itemType} ({CATEGORY_LABELS[it.category]})</p>
-                      {it.description && <p className="text-xs text-gray-600">{it.description}</p>}
-                      <p className="text-xs text-gray-600">
-                        {it.weight != null && `${it.weight} ${UNIT_LABELS[it.weightUnit || ""] || it.weightUnit}`}
-                        {(it.quantity || 0) > 1 && ` × ${it.quantity}`}
-                        {it.color && ` | ${it.color}`}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-
-                {detail.note && (
-                  <>
-                    <div className="border-t border-dashed" />
-                    <p className="text-xs"><span className="font-semibold">टिप्पणी:</span> {detail.note}</p>
-                  </>
+              {/* Summary */}
+              <div className="border rounded-lg p-4 bg-orange-50/50 text-sm space-y-1">
+                <p><span className="font-semibold">रसीद:</span> {detail.receiptNumber}</p>
+                <p><span className="font-semibold">दाता:</span> {detail.donorName}</p>
+                {detail.donorPhone && <p><span className="font-semibold">मोबाइल:</span> {detail.donorPhone}</p>}
+                <p><span className="font-semibold">दिनांक:</span> {format(new Date(detail.createdAt), "dd/MM/yyyy hh:mm a")}</p>
+                <p><span className="font-semibold">वस्तुएं:</span> {detail.items.length}</p>
+                {detail.items.map((it, i) => (
+                  <div key={i} className="ml-3 text-xs text-muted-foreground">
+                    • {it.itemType} ({CATEGORY_LABELS[it.category]})
+                    {it.weight != null && ` — ${it.weight} ${UNIT_LABELS[it.weightUnit || ""] || it.weightUnit}`}
+                  </div>
+                ))}
+                {detail.latitude && detail.longitude && (
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <MapPin className="h-3 w-3" />
+                    {detail.latitude.toFixed(4)}, {detail.longitude.toFixed(4)}
+                  </p>
                 )}
-
-                <div className="border-t border-dashed" />
-                <p className="text-center text-sm font-semibold text-orange-700">
-                  माँ त्रिपुरा सुंदरी के श्रीचरणों में सादर समर्पित
-                </p>
-                <div className="text-center text-xs text-gray-500 space-y-0.5">
-                  <p>काउंटर: {detail.staffName || "—"}</p>
-                  {detail.latitude && detail.longitude && (
-                    <p className="flex items-center justify-center gap-1">
-                      <MapPin className="h-3 w-3" />
-                      {detail.latitude.toFixed(4)}, {detail.longitude.toFixed(4)}
-                    </p>
-                  )}
-                </div>
               </div>
 
               {/* Photos */}
@@ -390,14 +340,9 @@ export default function DonationHistory() {
               )}
 
               {/* Actions */}
-              <div className="flex gap-2">
-                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={handlePrint}>
-                  <Printer className="h-4 w-4 mr-2" /> प्रिंट
-                </Button>
-                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={handleDownloadPDF}>
-                  <Download className="h-4 w-4 mr-2" /> PDF
-                </Button>
-              </div>
+              <Button variant="outline" className="w-full min-h-[44px]" onClick={handlePrint}>
+                <Printer className="h-4 w-4 mr-2" /> रसीद प्रिंट करें
+              </Button>
             </div>
           ) : (
             <div className="flex justify-center py-8">
