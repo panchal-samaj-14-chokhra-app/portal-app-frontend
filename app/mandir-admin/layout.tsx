@@ -68,6 +68,8 @@ const SIDEBAR: SidebarEntry[] = [
       { href: "/mandir-admin/ledger", label: "खाता बही", icon: BookOpen },
       { href: "/mandir-admin/cash-book", label: "रोकड़ बही", icon: Banknote },
       { href: "/mandir-admin/bank", label: "बैंक खाते", icon: Building2 },
+      { href: "/mandir-admin/payments", label: "ऑनलाइन भुगतान", icon: CreditCard },
+      { href: "/mandir-admin/pos", label: "POS भुगतान", icon: Monitor },
     ],
   },
   {
@@ -86,7 +88,6 @@ const SIDEBAR: SidebarEntry[] = [
     items: [
       { href: "/mandir-admin/devotees", label: "भक्त सूची", icon: Heart },
       { href: "/mandir-admin/duty-register", label: "Staff & Employee", icon: ClipboardList },
-      { href: "/mandir-admin/pos", label: "POS & Counter Management", icon: Monitor },
       { href: "/mandir-admin/roles", label: "Roles & Permissions", icon: ShieldCheck },
     ],
   },

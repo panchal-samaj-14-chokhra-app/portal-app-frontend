@@ -1,5 +1,5 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+import OnlinePaymentManagement from "@/components/mandir-admin/OnlinePaymentManagement"
 
 export default function Page() {
-  return <ComingSoon title="Payment Management" description="ऑनलाइन पेमेंट, QR पेमेंट, सेटलमेंट" />
+  return <OnlinePaymentManagement />
 }

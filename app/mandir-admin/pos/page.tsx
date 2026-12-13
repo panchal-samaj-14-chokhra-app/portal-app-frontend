@@ -1,5 +1,5 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+import PosPaymentManagement from "@/components/mandir-admin/PosPaymentManagement"
 
 export default function Page() {
-  return <ComingSoon title="POS & Counter Management" description="काउंटर सेटअप, POS कॉन्फ़िगरेशन" />
+  return <PosPaymentManagement />
 }
