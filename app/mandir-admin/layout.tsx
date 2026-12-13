@@ -70,6 +70,7 @@ const SIDEBAR: SidebarEntry[] = [
       { href: "/mandir-admin/bank", label: "बैंक खाते", icon: Building2 },
       { href: "/mandir-admin/payments", label: "ऑनलाइन भुगतान", icon: CreditCard },
       { href: "/mandir-admin/pos", label: "POS भुगतान", icon: Monitor },
+      { href: "/mandir-admin/settlements", label: "सेटलमेंट", icon: ArrowRightLeft },
     ],
   },
   {
