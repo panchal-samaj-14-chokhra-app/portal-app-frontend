@@ -30,7 +30,7 @@ import {
 import {
   useBankDashboard, useBankAccounts, useBankTransactions, useAllBankTransactions,
   useCreateAccount, useUpdateAccount, useDeleteAccount,
-  useAddTransaction, useDeleteTransaction, useReverseTransaction,
+  useAddTransaction, useReverseTransaction,
   useBankTransfers, useCreateTransfer,
   useBankCheques, useCreateCheque, useUpdateChequeStatus,
   useAccountReport,
@@ -382,9 +382,9 @@ function Pagination({ page, totalPages, onChange }: { page: number; totalPages: 
   )
 }
 
-function TransactionTable({ transactions, showAccount, onReverse, onDelete }: {
+function TransactionTable({ transactions, showAccount, onReverse }: {
   transactions: BankTransaction[]; showAccount?: boolean
-  onReverse?: (id: string) => void; onDelete?: (id: string) => void
+  onReverse?: (id: string) => void
 }) {
   return (
     <div className="rounded-xl border overflow-hidden">
@@ -398,7 +398,7 @@ function TransactionTable({ transactions, showAccount, onReverse, onDelete }: {
             <TableHead className="text-xs font-semibold text-right">जमा</TableHead>
             <TableHead className="text-xs font-semibold text-right">निकासी</TableHead>
             <TableHead className="text-xs font-semibold text-right">शेष</TableHead>
-            {(onReverse || onDelete) && <TableHead className="text-xs font-semibold w-20"></TableHead>}
+            {onReverse && <TableHead className="text-xs font-semibold w-20"></TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -417,18 +417,12 @@ function TransactionTable({ transactions, showAccount, onReverse, onDelete }: {
               <TableCell className="text-right font-semibold text-emerald-600">{tx.type === "DEPOSIT" ? `₹${fmt(tx.amount)}` : ""}</TableCell>
               <TableCell className="text-right font-semibold text-red-500">{tx.type === "WITHDRAWAL" ? `₹${fmt(tx.amount)}` : ""}</TableCell>
               <TableCell className="text-right text-sm font-bold text-gray-700">₹{fmt(tx.balanceAfter)}</TableCell>
-              {(onReverse || onDelete) && (
+              {onReverse && (
                 <TableCell className="flex gap-0.5">
-                  {onReverse && !tx.isReversed && !tx.transferId && (
+                  {!tx.isReversed && !tx.transferId && (
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-amber-500 hover:text-amber-700 hover:bg-amber-50"
                       onClick={() => onReverse(tx.id)} title="रिवर्सल">
                       <RefreshCcw className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
-                  {onDelete && !tx.isReversed && (
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50"
-                      onClick={() => onDelete(tx.id)} title="हटाएं">
-                      <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   )}
                 </TableCell>
@@ -629,10 +623,8 @@ function TransactionsTab({ typeFilter }: { typeFilter?: "DEPOSIT" | "WITHDRAWAL"
   const [catFilter, setCatFilter] = useState("")
   const [selectedAccountId, setSelectedAccountId] = useState("")
   const [showAddTx, setShowAddTx] = useState(false)
-  const [deleteTxId, setDeleteTxId] = useState<string | null>(null)
   const [reverseTxId, setReverseTxId] = useState<string | null>(null)
   const [reverseReason, setReverseReason] = useState("")
-  const deleteTx = useDeleteTransaction()
   const reverseTx = useReverseTransaction()
 
   const { data: txData, isLoading } = useAllBankTransactions(page, {
@@ -681,7 +673,6 @@ function TransactionsTab({ typeFilter }: { typeFilter?: "DEPOSIT" | "WITHDRAWAL"
             transactions={txData?.transactions || []}
             showAccount
             onReverse={id => setReverseTxId(id)}
-            onDelete={id => setDeleteTxId(id)}
           />
           <Pagination page={page} totalPages={txData?.totalPages || 1} onChange={setPage} />
         </>
@@ -703,21 +694,6 @@ function TransactionsTab({ typeFilter }: { typeFilter?: "DEPOSIT" | "WITHDRAWAL"
           </DialogContent>
         </Dialog>
       ) : null}
-
-      <AlertDialog open={!!deleteTxId} onOpenChange={() => setDeleteTxId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>लेन-देन हटाएं?</AlertDialogTitle>
-            <AlertDialogDescription>यह लेन-देन हटाने पर बैंक शेष अपडेट हो जाएगा। यह कार्य पूर्ववत नहीं किया जा सकता।</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>रद्द करें</AlertDialogCancel>
-            <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={async () => {
-              if (deleteTxId) { await deleteTx.mutateAsync(deleteTxId); setDeleteTxId(null) }
-            }}>हटाएं</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <Dialog open={!!reverseTxId} onOpenChange={() => { setReverseTxId(null); setReverseReason("") }}>
         <DialogContent className="sm:max-w-sm">
@@ -745,11 +721,9 @@ function TransactionsTab({ typeFilter }: { typeFilter?: "DEPOSIT" | "WITHDRAWAL"
 function AccountDetail({ account, onBack }: { account: BankAccount; onBack: () => void }) {
   const [page, setPage] = useState(1)
   const [showAddTx, setShowAddTx] = useState(false)
-  const [deleteTxId, setDeleteTxId] = useState<string | null>(null)
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
   const { data: txData, isLoading } = useBankTransactions(account.id, page, dateFrom || undefined, dateTo || undefined)
-  const deleteTx = useDeleteTransaction()
 
   return (
     <div className="space-y-4">
@@ -788,7 +762,6 @@ function AccountDetail({ account, onBack }: { account: BankAccount; onBack: () =
         <>
           <TransactionTable
             transactions={txData?.transactions || []}
-            onDelete={id => setDeleteTxId(id)}
           />
           <Pagination page={page} totalPages={txData?.totalPages || 1} onChange={setPage} />
         </>
@@ -796,20 +769,6 @@ function AccountDetail({ account, onBack }: { account: BankAccount; onBack: () =
 
       <AddTransactionDialog accountId={account.id} open={showAddTx} onOpenChange={setShowAddTx} />
 
-      <AlertDialog open={!!deleteTxId} onOpenChange={() => setDeleteTxId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>लेन-देन हटाएं?</AlertDialogTitle>
-            <AlertDialogDescription>यह लेन-देन हटाने पर बैंक शेष अपडेट हो जाएगा।</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>रद्द करें</AlertDialogCancel>
-            <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={async () => {
-              if (deleteTxId) { await deleteTx.mutateAsync(deleteTxId); setDeleteTxId(null) }
-            }}>हटाएं</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }
