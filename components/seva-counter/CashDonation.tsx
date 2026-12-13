@@ -19,6 +19,7 @@ import {
   CreditCard,
   FileText,
   Landmark,
+  QrCode,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -27,6 +28,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
 import { useCreateCashDonation } from "@/data-hooks/mutation-query/useCashDonation"
+import CounterQrPayment from "@/components/mandir-admin/CounterQrPayment"
 import type { CashDonation as CDType, Denominations, PaymentMethod } from "@/data-hooks/requests/cash-donation"
 
 type Step = "DONOR" | "PURPOSE" | "PAYMENT" | "COUNTING" | "AMOUNT" | "VERIFY" | "RECEIPT"
@@ -79,6 +81,7 @@ export default function CashDonation() {
   const [coins, setCoins] = useState<Record<number, number>>({})
   const [generalNote, setGeneralNote] = useState("")
   const [confirmedDonation, setConfirmedDonation] = useState<CDType | null>(null)
+  const [showQr, setShowQr] = useState(false)
   const receiptRef = useRef<HTMLDivElement>(null)
 
   const createDonation = useCreateCashDonation()
@@ -533,6 +536,16 @@ export default function CashDonation() {
               </div>
             )}
 
+            {isUPI && (parseInt(directAmount, 10) || 0) > 0 && donorName.trim() && (
+              <Button
+                type="button"
+                className="w-full min-h-[48px] bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold gap-2"
+                onClick={() => setShowQr(true)}
+              >
+                <QrCode className="w-5 h-5" /> UPI QR से भुगतान कराएं
+              </Button>
+            )}
+
             {isInstr && (
               <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
                 <p className="text-sm font-semibold text-gray-700">
@@ -579,6 +592,23 @@ export default function CashDonation() {
             </div>
           </CardContent>
         </Card>
+
+        {isUPI && donorName.trim() && (
+          <CounterQrPayment
+            open={showQr}
+            onClose={() => setShowQr(false)}
+            onSuccess={(data) => {
+              setShowQr(false)
+              setTransactionRef(`QR | ${data.orderId}${data.cfPaymentId ? ` | CF:${data.cfPaymentId}` : ""}`)
+              setStep("VERIFY")
+            }}
+            amount={parseInt(directAmount, 10) || 0}
+            customerName={donorName.trim()}
+            customerPhone={donorPhone.replace(/\D/g, "") || "0000000000"}
+            source="DONATION"
+            note={`काउंटर दान — ${PURPOSE_MAP[purpose] || customPurpose || "सामान्य"}`}
+          />
+        )}
       </div>
     )
   }
