@@ -30,7 +30,7 @@ const fmtDate = (d: string) => new Date(d).toLocaleDateString("hi-IN", { day: "2
 const fmtTime = (d: string) => new Date(d).toLocaleString("hi-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
 
 const SOURCE_LABELS: Record<string, string> = {
-  CASH_DONATION: "नकद दान", SEVA: "सेवा बुकिंग", SHRINGAR: "श्रृंगार बुकिंग", ESTORE: "ई-स्टोर", DONATION_BOX: "दान पेटी", OTHER: "अन्य",
+  CASH_DONATION: "नकद दान", SEVA: "पूजा बुकिंग (काउंटर)", SHRINGAR: "श्रृंगार बुकिंग", ESTORE: "पूजा बुकिंग (वेबसाइट)", DONATION_BOX: "दान पेटी", OTHER: "अन्य",
 }
 const CARD_LABELS: Record<string, string> = {
   VISA: "Visa", MASTERCARD: "Mastercard", RUPAY: "RuPay", AMEX: "Amex", OTHER: "अन्य",

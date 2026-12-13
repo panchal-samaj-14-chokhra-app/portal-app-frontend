@@ -122,7 +122,7 @@ function OrderDetailView({ order, onClose }: { order: EstoreOrder; onClose: () =
         <div className="text-center space-y-1">
           <div className="text-xs text-orange-700 tracking-widest">॥ श्री त्रिपुरासुन्दरी नमः ॥</div>
           <div className="text-lg font-bold text-orange-800">मंदिर श्री त्रिपुरासुन्दरी</div>
-          <div className="text-sm text-gray-600">ई-सेवा बुकिंग</div>
+          <div className="text-sm text-gray-600">पूजा बुकिंग (वेबसाइट)</div>
         </div>
 
         <div className="flex items-center justify-between">

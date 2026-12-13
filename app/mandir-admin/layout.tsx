@@ -47,7 +47,7 @@ const SIDEBAR: SidebarEntry[] = [
     group: "मंदिर सेवाएं",
     icon: Landmark,
     items: [
-      { href: "/mandir-admin/estore", label: "ई-स्टोर उत्पाद", icon: ShoppingBag },
+      { href: "/mandir-admin/estore", label: "पूजा एवं अनुष्ठान", icon: ShoppingBag },
       { href: "/mandir-admin/shringar", label: "श्रृंगार बुकिंग", icon: Sparkles },
     ],
   },

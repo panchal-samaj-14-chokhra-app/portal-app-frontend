@@ -26,10 +26,12 @@ const CATEGORY_LABELS: Record<string, string> = {
   CASH_DONATION: "नकद दान",
   DONATION_BOX: "दान पेटी",
   ONLINE_DONATION: "ऑनलाइन दान",
-  SEVA_BOOKING: "सेवा बुकिंग",
+  SEVA_BOOKING: "पूजा बुकिंग (काउंटर)",
   SHRINGAR_BOOKING: "श्रृंगार बुकिंग",
-  ESTORE_SALE: "ई-स्टोर बिक्री",
+  ESTORE_SALE: "पूजा बुकिंग (वेबसाइट)",
   EXPENSE: "व्यय",
+  BANK_DEPOSIT: "बैंक जमा",
+  BANK_WITHDRAWAL: "बैंक निकासी",
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -40,6 +42,8 @@ const CATEGORY_COLORS: Record<string, string> = {
   SHRINGAR_BOOKING: "bg-pink-100 text-pink-700",
   ESTORE_SALE: "bg-cyan-100 text-cyan-700",
   EXPENSE: "bg-red-100 text-red-700",
+  BANK_DEPOSIT: "bg-indigo-100 text-indigo-700",
+  BANK_WITHDRAWAL: "bg-red-100 text-red-700",
 }
 
 const PAYMENT_LABELS: Record<string, string> = {

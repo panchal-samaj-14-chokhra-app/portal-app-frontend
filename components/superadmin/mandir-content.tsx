@@ -192,7 +192,7 @@ type SpecialKey = "blogs" | "subscribers" | "shringar" | "grievances" | "testimo
 
 const ESTORE_SPECIAL: { key: SpecialKey; title: string; note: string }[] = [
   { key: "donations", title: "ऑनलाइन दान", note: "दान भुगतान सूची व रसीद" },
-  { key: "estore-orders", title: "ई-सेवा ऑर्डर", note: "ई-सेवा बुकिंग व भुगतान सूची" },
+  { key: "estore-orders", title: "पूजा ऑर्डर (वेबसाइट)", note: "पूजा बुकिंग व भुगतान सूची" },
   { key: "physical-donations", title: "वस्तु दान", note: "भौतिक दान रिकॉर्ड" },
   { key: "cash-donations", title: "नकद दान", note: "नकद दान रसीद व रिकॉर्ड" },
   { key: "barcode-library", title: "बारकोड लाइब्रेरी", note: "इन्वेंटरी बारकोड" },

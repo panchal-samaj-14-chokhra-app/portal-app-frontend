@@ -31,7 +31,7 @@ const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString("hi-IN"
 const fmtTime = (d: string | null) => d ? new Date(d).toLocaleString("hi-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"
 
 const SOURCE_LABELS: Record<string, string> = {
-  DONATION: "ऑनलाइन दान", SHRINGAR: "श्रृंगार बुकिंग", SEVA: "सेवा बुकिंग", ESTORE: "ई-स्टोर",
+  DONATION: "ऑनलाइन दान", SHRINGAR: "श्रृंगार बुकिंग", SEVA: "पूजा बुकिंग (काउंटर)", ESTORE: "पूजा बुकिंग (वेबसाइट)",
 }
 
 const METHOD_LABELS: Record<string, string> = {
@@ -191,8 +191,8 @@ export default function OnlinePaymentManagement() {
             <SelectItem value="ALL">सभी स्रोत</SelectItem>
             <SelectItem value="DONATION">ऑनलाइन दान</SelectItem>
             <SelectItem value="SHRINGAR">श्रृंगार</SelectItem>
-            <SelectItem value="SEVA">सेवा</SelectItem>
-            <SelectItem value="ESTORE">ई-स्टोर</SelectItem>
+            <SelectItem value="SEVA">पूजा (काउंटर)</SelectItem>
+            <SelectItem value="ESTORE">पूजा (वेबसाइट)</SelectItem>
           </SelectContent>
         </Select>
         <Select value={statusFilter || "ALL"} onValueChange={v => { setStatusFilter(v === "ALL" ? "" : v); setPage(1) }}>
