@@ -33,22 +33,27 @@ jobs:
             ssh-keyscan github.com >> ~/.ssh/known_hosts
             chmod 600 ~/.ssh/known_hosts
 
-            # Clone if first deploy
-            if [ ! -d "portal-app-frontend/.git" ]; then
+            # Check if existing repo has root-owned files (git/build won't work)
+            NEEDS_RECLONE=false
+            if [ -d "portal-app-frontend" ]; then
+              # Test if git objects and .next are writable
+              if [ -d "portal-app-frontend/.git/objects" ] && [ ! -w "portal-app-frontend/.git/objects" ]; then
+                NEEDS_RECLONE=true
+              fi
+              if [ -d "portal-app-frontend/.next" ] && [ ! -w "portal-app-frontend/.next" ]; then
+                NEEDS_RECLONE=true
+              fi
+            fi
+
+            if [ "$NEEDS_RECLONE" = true ]; then
+              echo "⚠ Root-owned files detected — re-cloning fresh"
+              mv portal-app-frontend "portal-app-frontend-old-$$" 2>/dev/null || true
+              git clone https://github.com/panchal-samaj-14-chokhra-app/portal-app-frontend.git portal-app-frontend
+            elif [ ! -d "portal-app-frontend/.git" ]; then
               git clone https://github.com/panchal-samaj-14-chokhra-app/portal-app-frontend.git portal-app-frontend
             fi
 
             cd portal-app-frontend
-
-            # Remove .next build cache (root-owned files block next build)
-            rm -rf .next 2>/dev/null || true
-            if [ -d ".next" ]; then
-              echo "⚠ .next has root-owned files — re-cloning fresh"
-              cd ~/apps
-              mv portal-app-frontend "portal-app-frontend-old-$$"
-              git clone https://github.com/panchal-samaj-14-chokhra-app/portal-app-frontend.git portal-app-frontend
-              cd portal-app-frontend
-            fi
 
             git remote set-url origin https://github.com/panchal-samaj-14-chokhra-app/portal-app-frontend.git
             git fetch --all
