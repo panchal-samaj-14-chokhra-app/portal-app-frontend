@@ -13,12 +13,15 @@ export type BoxOpening = {
   boxId: string
   openingDate: string
   denominations: Record<string, number>
+  coinDenominations: Record<string, number>
   totalNotes: number
   totalCoins: number
   totalAmount: number
   countedBy: string | null
   verifiedBy: string | null
   committeeNote: string | null
+  foreignCurrency: string | null
+  otherItems: string | null
   signedDocUrl: string | null
   staffId: string | null
   staffName: string | null
@@ -55,12 +58,15 @@ export const createOpening = async (payload: {
   boxId: string
   openingDate?: string
   denominations: Record<string, number>
+  coinDenominations?: Record<string, number>
   totalNotes: number
   totalCoins: number
   totalAmount: number
   countedBy?: string
   verifiedBy?: string
   committeeNote?: string
+  foreignCurrency?: string
+  otherItems?: string
 }): Promise<BoxOpening> => {
   const { data } = await request.post("/donation-box/openings", payload)
   return data.data
@@ -83,6 +89,8 @@ export const getOpening = async (id: string): Promise<BoxOpening> => {
 export const uploadSignedDoc = async (id: string, file: File) => {
   const fd = new FormData()
   fd.append("file", file)
-  const { data } = await request.post(`/donation-box/openings/${id}/signed-doc`, fd)
+  const { data } = await request.post(`/donation-box/openings/${id}/signed-doc`, fd, {
+    headers: { "Content-Type": "multipart/form-data" },
+  })
   return data.data
 }
