@@ -67,7 +67,7 @@ export default function InventoryManagement() {
         <h1 className="text-xl font-bold text-orange-700">Inventory Management</h1>
       </div>
 
-      <div className="flex gap-1 bg-orange-50 p-1 rounded-lg overflow-x-auto">
+      <div className="flex gap-1 bg-orange-50 p-1 rounded-lg overflow-x-auto [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
         {(Object.keys(TAB_LABELS) as Tab[]).map((t) => {
           const { label, icon: Icon } = TAB_LABELS[t]
           return (
@@ -288,7 +288,7 @@ function ItemMasterTab({ config, qc }: { config: InventoryConfig; qc: ReturnType
           />
         </div>
         <Select value={catFilter} onValueChange={(v) => { setCatFilter(v === "all" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[180px]"><SelectValue placeholder="सभी श्रेणी" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="सभी श्रेणी" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">सभी श्रेणी</SelectItem>
             {Object.entries(config.itemCategories).map(([k, v]) => (
@@ -492,7 +492,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
     <>
       <div className="flex flex-wrap gap-2 items-end">
         <Select value={sourceFilter} onValueChange={(v) => { setSourceFilter(v === "all" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[200px]"><SelectValue placeholder="सभी स्रोत" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[200px]"><SelectValue placeholder="सभी स्रोत" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">सभी स्रोत</SelectItem>
             {Object.entries(config.sourceTypes).map(([k, v]) => (
@@ -668,7 +668,7 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
             </div>
           </div>
           {totalValue > 0 && <p className="text-sm text-orange-600 font-medium">कुल मूल्य: ₹{totalValue.toLocaleString()}</p>}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div>
               <Label>वजन</Label>
               <Input type="number" value={form.weight} onChange={(e) => setForm((p) => ({ ...p, weight: e.target.value }))} />
@@ -1095,7 +1095,7 @@ function LocationTrackingTab({ config, qc }: { config: InventoryConfig; qc: Retu
 
   return (
     <>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {SUMMARY_CARDS.map((c) => {
           const Icon = c.icon
           const count = counts?.[c.key as keyof LocationPendingCounts] || 0
@@ -1119,7 +1119,7 @@ function LocationTrackingTab({ config, qc }: { config: InventoryConfig; qc: Retu
 
       <div className="flex items-center gap-2">
         <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1) }}>
-          <SelectTrigger className="w-[200px]"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[200px]"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">सभी स्थिति</SelectItem>
             <SelectItem value="pending">स्थान लंबित</SelectItem>
@@ -1335,7 +1335,7 @@ function ScanTab() {
           <CardContent>
             {result.type === "inventory" && (
               <div className="space-y-2 text-sm">
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div><span className="text-gray-500">आइटम:</span> <strong>{result.data.item?.name}</strong></div>
                   <div><span className="text-gray-500">इनवर्ड नं:</span> {result.data.inwardNumber}</div>
                   <div><span className="text-gray-500">मात्रा:</span> {result.data.quantity}</div>
@@ -1348,7 +1348,7 @@ function ScanTab() {
             )}
             {result.type === "asset" && (
               <div className="space-y-2 text-sm">
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div><span className="text-gray-500">नाम:</span> <strong>{result.data.name}</strong></div>
                   <div><span className="text-gray-500">कोड:</span> {result.data.assetCode}</div>
                   <div><span className="text-gray-500">श्रेणी:</span> {result.data.category}</div>
@@ -1401,14 +1401,14 @@ function StockBalanceTab() {
     <div className="space-y-4">
       <div className="flex gap-2 flex-wrap">
         <Select value={locationId} onValueChange={setLocationId}>
-          <SelectTrigger className="w-48"><SelectValue placeholder="सभी स्थान" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="सभी स्थान" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">सभी स्थान</SelectItem>
             {locations?.map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger className="w-48"><SelectValue placeholder="सभी श्रेणी" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="सभी श्रेणी" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">सभी श्रेणी</SelectItem>
             <SelectItem value="PRECIOUS">बहुमूल्य</SelectItem>
@@ -1419,18 +1419,18 @@ function StockBalanceTab() {
         </Select>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
-        <Card><CardContent className="p-4 text-center">
-          <div className="text-2xl font-bold text-orange-600">{balance?.length || 0}</div>
-          <div className="text-xs text-gray-500">कुल आइटम</div>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <Card><CardContent className="p-3 sm:p-4 text-center">
+          <div className="text-lg sm:text-2xl font-bold text-orange-600">{balance?.length || 0}</div>
+          <div className="text-[10px] sm:text-xs text-gray-500">कुल आइटम</div>
         </CardContent></Card>
-        <Card><CardContent className="p-4 text-center">
-          <div className="text-2xl font-bold text-green-600">₹{totalValue.toLocaleString("en-IN")}</div>
-          <div className="text-xs text-gray-500">कुल मूल्य</div>
+        <Card><CardContent className="p-3 sm:p-4 text-center">
+          <div className="text-lg sm:text-2xl font-bold text-green-600">₹{totalValue.toLocaleString("en-IN")}</div>
+          <div className="text-[10px] sm:text-xs text-gray-500">कुल मूल्य</div>
         </CardContent></Card>
-        <Card><CardContent className="p-4 text-center">
-          <div className={`text-2xl font-bold ${lowCount > 0 ? "text-red-600" : "text-green-600"}`}>{lowCount}</div>
-          <div className="text-xs text-gray-500">कम स्टॉक</div>
+        <Card><CardContent className="p-3 sm:p-4 text-center">
+          <div className={`text-lg sm:text-2xl font-bold ${lowCount > 0 ? "text-red-600" : "text-green-600"}`}>{lowCount}</div>
+          <div className="text-[10px] sm:text-xs text-gray-500">कम स्टॉक</div>
         </CardContent></Card>
       </div>
 
@@ -1691,10 +1691,10 @@ function AuditTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
 
         <div className="space-y-1">
           {activeAudit.items?.map(item => (
-            <div key={item.id} className={`flex justify-between items-center p-2 rounded text-sm ${
+            <div key={item.id} className={`flex flex-wrap justify-between items-center p-2 rounded text-sm gap-1 ${
               item.status === "found" ? "bg-green-50" : "bg-gray-50"
             }`}>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 {item.status === "found" ? (
                   <CheckCircle2 className="w-4 h-4 text-green-500" />
                 ) : (
@@ -1719,7 +1719,7 @@ function AuditTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
           <Card className="border-green-200 bg-green-50">
             <CardContent className="p-4">
               <h4 className="font-medium text-green-700 mb-2">ऑडिट रिपोर्ट</h4>
-              <div className="grid grid-cols-3 gap-4 text-sm">
+              <div className="grid grid-cols-3 gap-2 sm:gap-4 text-sm">
                 <div><span className="text-gray-500">अपेक्षित:</span> <strong>{activeAudit.totalExpected}</strong></div>
                 <div><span className="text-gray-500">मिले:</span> <strong className="text-green-600">{activeAudit.totalFound}</strong></div>
                 <div><span className="text-gray-500">गायब:</span> <strong className="text-red-600">{activeAudit.totalMissing}</strong></div>

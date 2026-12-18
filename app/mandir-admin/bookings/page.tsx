@@ -276,7 +276,7 @@ export default function BookingManagementPage() {
               />
             </div>
             <Select value={typeFilter} onValueChange={(v) => { setTypeFilter(v === "all" ? "" : v); setPage(1) }}>
-              <SelectTrigger className="w-[150px]"><SelectValue placeholder="सभी प्रकार" /></SelectTrigger>
+              <SelectTrigger className="w-full sm:w-[150px]"><SelectValue placeholder="सभी प्रकार" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">सभी प्रकार</SelectItem>
                 <SelectItem value="seva">सेवा बुकिंग</SelectItem>
@@ -286,7 +286,7 @@ export default function BookingManagementPage() {
               </SelectContent>
             </Select>
             <Select value={sourceFilter} onValueChange={(v) => { setSourceFilter(v === "all" ? "" : v); setPage(1) }}>
-              <SelectTrigger className="w-[150px]"><SelectValue placeholder="सभी स्रोत" /></SelectTrigger>
+              <SelectTrigger className="w-full sm:w-[150px]"><SelectValue placeholder="सभी स्रोत" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">सभी स्रोत</SelectItem>
                 <SelectItem value="counter">काउंटर</SelectItem>
@@ -384,7 +384,7 @@ export default function BookingManagementPage() {
                       const b = entry.raw as ShringarBookingType
                       return (
                         <>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <p><span className="font-semibold">भक्त:</span> {b.name}</p>
                             <p><span className="font-semibold">मोबाइल:</span> {b.phone || "—"}</p>
                             <p><span className="font-semibold">तिथि:</span> {format(new Date(b.date), "dd/MM/yyyy")}</p>
@@ -401,7 +401,7 @@ export default function BookingManagementPage() {
                       const d = entry.raw as CashDonation
                       return (
                         <>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <p><span className="font-semibold">रसीद:</span> {d.receiptNumber}</p>
                             <p><span className="font-semibold">दाता:</span> {d.donorName}</p>
                             <p><span className="font-semibold">मोबाइल:</span> {d.donorPhone || "—"}</p>
@@ -419,7 +419,7 @@ export default function BookingManagementPage() {
                       const d = entry.raw as any
                       return (
                         <>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <p><span className="font-semibold">रसीद:</span> {d.receiptNumber}</p>
                             <p><span className="font-semibold">दाता:</span> {d.donorName}</p>
                             <p><span className="font-semibold">मोबाइल:</span> {d.donorPhone || "—"}</p>

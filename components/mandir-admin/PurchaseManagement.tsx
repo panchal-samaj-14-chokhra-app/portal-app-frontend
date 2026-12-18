@@ -124,7 +124,7 @@ function PurchaseOrderTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
           />
         </div>
         <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v === "all" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[180px]"><SelectValue placeholder="सभी स्थिति" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="सभी स्थिति" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">सभी स्थिति</SelectItem>
             {Object.entries(STATUS_LABELS).map(([k, v]) => (
@@ -257,7 +257,7 @@ function AddPODialog({ onClose, qc }: { onClose: () => void; qc: ReturnType<type
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader><DialogTitle>नया खरीद आदेश बनाएं</DialogTitle></DialogHeader>
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label>विक्रेता नाम *</Label>
               <Input value={vendor.vendorName} onChange={(e) => setVendor((p) => ({ ...p, vendorName: e.target.value }))} />
@@ -271,7 +271,7 @@ function AddPODialog({ onClose, qc }: { onClose: () => void; qc: ReturnType<type
             <Label>पता</Label>
             <Input value={vendor.vendorAddress} onChange={(e) => setVendor((p) => ({ ...p, vendorAddress: e.target.value }))} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label>अपेक्षित तिथि</Label>
               <Input type="date" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} />
@@ -291,8 +291,8 @@ function AddPODialog({ onClose, qc }: { onClose: () => void; qc: ReturnType<type
             </div>
             <div className="space-y-2">
               {items.map((row, i) => (
-                <div key={i} className="flex gap-2 items-end bg-gray-50 p-2 rounded-md">
-                  <div className="flex-1">
+                <div key={i} className="flex flex-wrap gap-2 items-end bg-gray-50 p-2 rounded-md">
+                  <div className="flex-1 min-w-[150px]">
                     {i === 0 && <Label className="text-xs">आइटम *</Label>}
                     <Select value={row.itemId} onValueChange={(v) => updateRow(i, "itemId", v)}>
                       <SelectTrigger className="h-9"><SelectValue placeholder="चुनें" /></SelectTrigger>
@@ -380,7 +380,7 @@ function ViewPODialog({ poId, onClose, qc }: { poId: string; onClose: () => void
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <div><span className="text-gray-500">विक्रेता:</span> <strong>{po.vendorName}</strong></div>
               <div><span className="text-gray-500">फोन:</span> {po.vendorPhone || "—"}</div>
               <div><span className="text-gray-500">तिथि:</span> {format(new Date(po.orderDate), "dd/MM/yyyy")}</div>
@@ -499,7 +499,7 @@ function AddGRNDialog({ po, onClose, qc }: { po: PurchaseOrder; onClose: () => v
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader><DialogTitle>माल प्राप्ति — {po.poNumber}</DialogTitle></DialogHeader>
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label>प्राप्तकर्ता</Label>
               <Input value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} />
@@ -509,7 +509,7 @@ function AddGRNDialog({ po, onClose, qc }: { po: PurchaseOrder; onClose: () => v
               <Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label>इनवॉइस राशि (₹)</Label>
               <Input type="number" min={0} value={invoiceAmount} onChange={(e) => setInvoiceAmount(Number(e.target.value))} />
@@ -526,8 +526,8 @@ function AddGRNDialog({ po, onClose, qc }: { po: PurchaseOrder; onClose: () => v
               {items.map((row, i) => {
                 const poItem = po.items.find((pi) => pi.itemId === row.itemId)
                 return (
-                  <div key={i} className="flex gap-2 items-end bg-gray-50 p-2 rounded-md">
-                    <div className="flex-1">
+                  <div key={i} className="flex flex-wrap gap-2 items-end bg-gray-50 p-2 rounded-md">
+                    <div className="flex-1 min-w-[150px]">
                       {i === 0 && <Label className="text-xs">आइटम</Label>}
                       <div className="text-sm font-medium py-1.5">{poItem?.item.name}</div>
                     </div>

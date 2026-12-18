@@ -186,8 +186,8 @@ export default function ApprovalCenter() {
                             </p>
                           )}
                         </div>
-                        <div className="flex items-center gap-2 flex-shrink-0">
-                          <p className="text-lg font-bold text-orange-700">{fmt(e.amount)}</p>
+                        <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+                          <p className="text-base sm:text-lg font-bold text-orange-700">{fmt(e.amount)}</p>
                           <Button size="sm" variant="ghost" onClick={() => setDetail(e)}>
                             <Eye className="h-4 w-4" />
                           </Button>

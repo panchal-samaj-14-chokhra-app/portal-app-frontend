@@ -113,15 +113,15 @@ function AddAccountDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
           </DialogTitle>
         </DialogHeader>
         <div className="grid gap-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><Label className="text-xs">खाता नाम *</Label><Input value={form.accountName} onChange={e => set("accountName", e.target.value)} placeholder="मंदिर मुख्य खाता" /></div>
             <div><Label className="text-xs">बैंक नाम *</Label><Input value={form.bankName} onChange={e => set("bankName", e.target.value)} placeholder="State Bank of India" /></div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><Label className="text-xs">खाता संख्या</Label><Input value={form.accountNumber} onChange={e => set("accountNumber", e.target.value)} placeholder="1234567890" /></div>
             <div><Label className="text-xs">IFSC कोड</Label><Input value={form.ifscCode} onChange={e => set("ifscCode", e.target.value)} placeholder="SBIN0001234" /></div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><Label className="text-xs">शाखा</Label><Input value={form.branchName} onChange={e => set("branchName", e.target.value)} placeholder="बांसवाड़ा" /></div>
             <div>
               <Label className="text-xs">खाता प्रकार</Label>
@@ -136,7 +136,7 @@ function AddAccountDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
               </Select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><Label className="text-xs">शुरुआती शेष (₹)</Label><Input type="number" value={form.openingBalance} onChange={e => set("openingBalance", e.target.value)} placeholder="0" /></div>
             <div><Label className="text-xs">खाता खोलने की तारीख</Label><Input type="date" value={form.openingDate} onChange={e => set("openingDate", e.target.value)} /></div>
           </div>
@@ -193,12 +193,12 @@ function AddTransactionDialog({ accountId, defaultType, open, onOpenChange }: { 
               </Button>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><Label className="text-xs">राशि (₹) *</Label><Input type="number" value={form.amount} onChange={e => set("amount", e.target.value)} placeholder="0" /></div>
             <div><Label className="text-xs">दिनांक</Label><Input type="date" value={form.transactionDate} onChange={e => set("transactionDate", e.target.value)} /></div>
           </div>
           <div><Label className="text-xs">विवरण</Label><Input value={form.description} onChange={e => set("description", e.target.value)} placeholder="लेन-देन का विवरण" /></div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label className="text-xs">श्रेणी</Label>
               <Select value={form.category} onValueChange={v => set("category", v)}>
@@ -246,7 +246,7 @@ function TransferDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </DialogTitle>
         </DialogHeader>
         <div className="grid gap-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label className="text-xs">स्रोत खाता *</Label>
               <Select value={form.fromAccountId} onValueChange={v => set("fromAccountId", v)}>
@@ -266,12 +266,12 @@ function TransferDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
               </Select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><Label className="text-xs">राशि (₹) *</Label><Input type="number" value={form.amount} onChange={e => set("amount", e.target.value)} placeholder="0" /></div>
             <div><Label className="text-xs">दिनांक</Label><Input type="date" value={form.transferDate} onChange={e => set("transferDate", e.target.value)} /></div>
           </div>
           <div><Label className="text-xs">विवरण</Label><Input value={form.description} onChange={e => set("description", e.target.value)} placeholder="ट्रांसफर का कारण" /></div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><Label className="text-xs">संदर्भ संख्या</Label><Input value={form.referenceNumber} onChange={e => set("referenceNumber", e.target.value)} placeholder="UTR / Ref" /></div>
             <div><Label className="text-xs">नोट</Label><Input value={form.note} onChange={e => set("note", e.target.value)} placeholder="वैकल्पिक" /></div>
           </div>
@@ -322,7 +322,7 @@ function AddChequeDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
               <ArrowDownLeft className="h-4 w-4 mr-1" /> प्राप्त (Received)
             </Button>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label className="text-xs">बैंक खाता *</Label>
               <Select value={form.accountId} onValueChange={v => set("accountId", v)}>
@@ -334,11 +334,11 @@ function AddChequeDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
             </div>
             <div><Label className="text-xs">चेक नंबर *</Label><Input value={form.chequeNumber} onChange={e => set("chequeNumber", e.target.value)} placeholder="123456" /></div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><Label className="text-xs">राशि (₹) *</Label><Input type="number" value={form.amount} onChange={e => set("amount", e.target.value)} placeholder="0" /></div>
             <div><Label className="text-xs">चेक दिनांक</Label><Input type="date" value={form.chequeDate} onChange={e => set("chequeDate", e.target.value)} /></div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><Label className="text-xs">पार्टी नाम</Label><Input value={form.partyName} onChange={e => set("partyName", e.target.value)} placeholder="व्यक्ति / संस्था" /></div>
             <div><Label className="text-xs">उद्देश्य</Label><Input value={form.purpose} onChange={e => set("purpose", e.target.value)} placeholder="भुगतान कारण" /></div>
           </div>
@@ -648,11 +648,11 @@ function TransactionsTab({ typeFilter }: { typeFilter?: "DEPOSIT" | "WITHDRAWAL"
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-[140px] text-xs h-8" />
+        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-full sm:w-[140px] text-xs h-8" />
         <span className="text-xs text-gray-400">से</span>
-        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-[140px] text-xs h-8" />
+        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-full sm:w-[140px] text-xs h-8" />
         <Select value={catFilter} onValueChange={v => { setCatFilter(v === "ALL" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[160px] h-8 text-xs"><SelectValue placeholder="सभी श्रेणी" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[160px] h-8 text-xs"><SelectValue placeholder="सभी श्रेणी" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">सभी श्रेणी</SelectItem>
             {categories.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
@@ -746,9 +746,9 @@ function AccountDetail({ account, onBack }: { account: BankAccount; onBack: () =
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-[150px] text-xs h-8" />
+        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-full sm:w-[150px] text-xs h-8" />
         <span className="text-xs text-gray-400">से</span>
-        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-[150px] text-xs h-8" />
+        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-full sm:w-[150px] text-xs h-8" />
         {(dateFrom || dateTo) && (
           <Button variant="ghost" size="sm" className="h-8 text-xs text-gray-500" onClick={() => { setDateFrom(""); setDateTo(""); setPage(1) }}>
             <X className="h-3.5 w-3.5 mr-1" /> फ़िल्टर हटाएं
@@ -792,9 +792,9 @@ function TransfersTab() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-[140px] text-xs h-8" />
+        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-full sm:w-[140px] text-xs h-8" />
         <span className="text-xs text-gray-400">से</span>
-        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-[140px] text-xs h-8" />
+        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-full sm:w-[140px] text-xs h-8" />
         {(dateFrom || dateTo) && (
           <Button variant="ghost" size="sm" className="h-8 text-xs text-gray-500" onClick={() => { setDateFrom(""); setDateTo(""); setPage(1) }}>
             <X className="h-3.5 w-3.5 mr-1" /> फ़िल्टर हटाएं
@@ -890,7 +890,7 @@ function ChequesTab() {
 
       <div className="flex flex-wrap items-center gap-2">
         <Select value={statusFilter || "ALL"} onValueChange={v => { setStatusFilter(v === "ALL" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[130px] h-8 text-xs"><SelectValue placeholder="सभी स्थिति" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[130px] h-8 text-xs"><SelectValue placeholder="सभी स्थिति" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">सभी स्थिति</SelectItem>
             <SelectItem value="PENDING">लंबित</SelectItem>
@@ -900,7 +900,7 @@ function ChequesTab() {
           </SelectContent>
         </Select>
         <Select value={dirFilter || "ALL"} onValueChange={v => { setDirFilter(v === "ALL" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[130px] h-8 text-xs"><SelectValue placeholder="सभी प्रकार" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[130px] h-8 text-xs"><SelectValue placeholder="सभी प्रकार" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">सभी प्रकार</SelectItem>
             <SelectItem value="ISSUED">जारी किया</SelectItem>
@@ -1037,15 +1037,15 @@ function ReportsTab() {
 
       <div className="flex flex-wrap items-center gap-2">
         <Select value={selectedAccountId || "NONE"} onValueChange={v => setSelectedAccountId(v === "NONE" ? "" : v)}>
-          <SelectTrigger className="w-[200px] h-8 text-xs"><SelectValue placeholder="खाता चुनें" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[200px] h-8 text-xs"><SelectValue placeholder="खाता चुनें" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="NONE">खाता चुनें</SelectItem>
             {(accounts || []).map(a => <SelectItem key={a.id} value={a.id}>{a.accountName} ({a.bankName})</SelectItem>)}
           </SelectContent>
         </Select>
-        <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="w-[140px] text-xs h-8" />
+        <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="w-full sm:w-[140px] text-xs h-8" />
         <span className="text-xs text-gray-400">से</span>
-        <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="w-[140px] text-xs h-8" />
+        <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="w-full sm:w-[140px] text-xs h-8" />
       </div>
 
       {!selectedAccountId ? (
@@ -1133,7 +1133,7 @@ export default function BankManagement() {
       </div>
 
       {/* Tab Navigation */}
-      <div className="flex flex-wrap gap-1 bg-gray-50 p-1 rounded-xl border">
+      <div className="flex gap-1 bg-gray-50 p-1 rounded-xl border overflow-x-auto [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
         {TABS.map(tab => {
           const Icon = tab.icon
           const active = activeTab === tab.key

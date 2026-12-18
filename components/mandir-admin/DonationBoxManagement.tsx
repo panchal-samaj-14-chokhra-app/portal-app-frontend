@@ -195,7 +195,7 @@ function RecordsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
     <>
       {/* Dashboard Cards */}
       {dashboard && (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Card className="border-orange-200">
             <CardContent className="p-3 text-center">
               <Box className="h-5 w-5 text-orange-500 mx-auto" />
@@ -222,7 +222,7 @@ function RecordsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
 
       <div className="flex flex-wrap gap-2 items-end">
         <Select value={boxFilter} onValueChange={(v) => { setBoxFilter(v === "all" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[200px]"><SelectValue placeholder="सभी पेटियां" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[200px]"><SelectValue placeholder="सभी पेटियां" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">सभी पेटियां</SelectItem>
             {boxes?.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}

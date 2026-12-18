@@ -906,7 +906,7 @@ function DialogForm({ state, today, maxDate, saving, onClose, onCreate, onUpdate
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">तिथि</label>
               <input type="date" required value={date} min={editing ? undefined : today} max={maxDate} onChange={(e) => setDate(e.target.value)} className={fieldClass} />

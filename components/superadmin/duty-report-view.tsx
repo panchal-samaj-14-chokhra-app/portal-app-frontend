@@ -125,28 +125,28 @@ export default function DutyReportView() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1">
               <span className="text-xs text-gray-500 shrink-0">से</span>
-              <Input type="date" value={dateFrom} onChange={(e) => setParam("dateFrom", e.target.value)} className="w-36 h-8 text-xs" />
+              <Input type="date" value={dateFrom} onChange={(e) => setParam("dateFrom", e.target.value)} className="w-full sm:w-36 h-8 text-xs" />
             </div>
             <div className="flex items-center gap-1">
               <span className="text-xs text-gray-500 shrink-0">तक</span>
-              <Input type="date" value={dateTo} onChange={(e) => setParam("dateTo", e.target.value)} className="w-36 h-8 text-xs" />
+              <Input type="date" value={dateTo} onChange={(e) => setParam("dateTo", e.target.value)} className="w-full sm:w-36 h-8 text-xs" />
             </div>
             <Select value={dutyType} onValueChange={(v) => setParam("dutyType", v)}>
-              <SelectTrigger className="w-32 h-8 text-xs"><SelectValue placeholder="सभी स्थान" /></SelectTrigger>
+              <SelectTrigger className="w-full sm:w-32 h-8 text-xs"><SelectValue placeholder="सभी स्थान" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">सभी स्थान</SelectItem>
                 {dutyTypes.map((t) => <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={shift} onValueChange={(v) => setParam("shift", v)}>
-              <SelectTrigger className="w-28 h-8 text-xs"><SelectValue placeholder="सभी पाली" /></SelectTrigger>
+              <SelectTrigger className="w-full sm:w-28 h-8 text-xs"><SelectValue placeholder="सभी पाली" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">सभी पाली</SelectItem>
                 {shifts.map((s) => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={attendanceStatus} onValueChange={(v) => setParam("attendanceStatus", v)}>
-              <SelectTrigger className="w-32 h-8 text-xs"><SelectValue placeholder="सभी उपस्थिति" /></SelectTrigger>
+              <SelectTrigger className="w-full sm:w-32 h-8 text-xs"><SelectValue placeholder="सभी उपस्थिति" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">सभी उपस्थिति</SelectItem>
                 {attendanceStatuses.map((s) => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
@@ -154,7 +154,7 @@ export default function DutyReportView() {
             </Select>
             <Input
               value={search} onChange={(e) => setParam("search", e.target.value)}
-              placeholder="नाम / शीर्षक" className="w-36 h-8 text-xs"
+              placeholder="नाम / शीर्षक" className="w-full sm:w-36 h-8 text-xs"
             />
             {hasFilters && (
               <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 px-2">

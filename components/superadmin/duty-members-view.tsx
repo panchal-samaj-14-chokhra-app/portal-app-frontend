@@ -239,7 +239,7 @@ export default function DutyMembersView() {
       <Card>
         <CardContent className="p-4 flex flex-wrap items-center gap-2">
           <Select value={chokhlaId} onValueChange={(v) => setParam("chokhlaId", v, ["villageId"])}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger className="w-full sm:w-40">
               <SelectValue placeholder="सभी चोखरा" />
             </SelectTrigger>
             <SelectContent>
@@ -253,7 +253,7 @@ export default function DutyMembersView() {
           </Select>
 
           <Select value={villageId} onValueChange={(v) => setParam("villageId", v)} disabled={chokhlaId === "all"}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger className="w-full sm:w-40">
               <SelectValue placeholder="सभी गांव" />
             </SelectTrigger>
             <SelectContent>
@@ -267,7 +267,7 @@ export default function DutyMembersView() {
           </Select>
 
           <Select value={dutyType} onValueChange={(v) => setParam("dutyType", v)}>
-            <SelectTrigger className="w-36">
+            <SelectTrigger className="w-full sm:w-36">
               <SelectValue placeholder="सभी स्थान" />
             </SelectTrigger>
             <SelectContent>
@@ -284,7 +284,7 @@ export default function DutyMembersView() {
             value={search}
             onChange={(e) => setParam("search", e.target.value)}
             placeholder="नाम से खोजें"
-            className="w-48"
+            className="w-full sm:w-48"
           />
 
           {hasFilters && (

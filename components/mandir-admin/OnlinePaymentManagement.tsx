@@ -195,10 +195,10 @@ export default function OnlinePaymentManagement() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
           <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-gray-400" />
-          <Input value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} placeholder="खोजें..." className="pl-8 w-[180px] h-8 text-xs" />
+          <Input value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} placeholder="खोजें..." className="pl-8 w-full sm:w-[180px] h-8 text-xs" />
         </div>
         <Select value={sourceFilter || "ALL"} onValueChange={v => { setSourceFilter(v === "ALL" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[140px] h-8 text-xs"><SelectValue placeholder="सभी स्रोत" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[140px] h-8 text-xs"><SelectValue placeholder="सभी स्रोत" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">सभी स्रोत</SelectItem>
             <SelectItem value="DONATION">ऑनलाइन दान</SelectItem>
@@ -211,7 +211,7 @@ export default function OnlinePaymentManagement() {
           </SelectContent>
         </Select>
         <Select value={statusFilter || "ALL"} onValueChange={v => { setStatusFilter(v === "ALL" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[120px] h-8 text-xs"><SelectValue placeholder="सभी स्थिति" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[120px] h-8 text-xs"><SelectValue placeholder="सभी स्थिति" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">सभी स्थिति</SelectItem>
             <SelectItem value="PAID">सफल</SelectItem>
@@ -220,16 +220,16 @@ export default function OnlinePaymentManagement() {
           </SelectContent>
         </Select>
         <Select value={settleFilter || "ALL"} onValueChange={v => { setSettleFilter(v === "ALL" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[140px] h-8 text-xs"><SelectValue placeholder="सेटलमेंट" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[140px] h-8 text-xs"><SelectValue placeholder="सेटलमेंट" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">सभी</SelectItem>
             <SelectItem value="PENDING">सेटलमेंट लंबित</SelectItem>
             <SelectItem value="SETTLED">सेटल्ड</SelectItem>
           </SelectContent>
         </Select>
-        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-[130px] text-xs h-8" />
+        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-full sm:w-[130px] text-xs h-8" />
         <span className="text-xs text-gray-400">से</span>
-        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-[130px] text-xs h-8" />
+        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-full sm:w-[130px] text-xs h-8" />
         {hasFilter && (
           <Button variant="ghost" size="sm" className="h-8 text-xs text-gray-500" onClick={clearFilters}>
             <X className="h-3.5 w-3.5 mr-1" /> हटाएं

@@ -164,7 +164,7 @@ export default function FinancialLedger() {
             </button>
           )
         })}
-        <div className="ml-auto">
+        <div className="w-full sm:w-auto sm:ml-auto">
           <Button
             variant="outline" size="sm"
             onClick={handleBackfill}

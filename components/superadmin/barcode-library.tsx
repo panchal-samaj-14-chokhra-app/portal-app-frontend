@@ -716,7 +716,7 @@ export default function BarcodeLibrary() {
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2 items-center">
               <Select value={blankFilter} onValueChange={(v) => { setBlankFilter(v as any); setBlankPage(1) }}>
-                <SelectTrigger className="w-[150px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-full sm:w-[150px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">सभी</SelectItem>
                   <SelectItem value="available">उपलब्ध</SelectItem>

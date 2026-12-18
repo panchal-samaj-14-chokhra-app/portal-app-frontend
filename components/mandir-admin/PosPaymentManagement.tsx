@@ -113,9 +113,9 @@ export default function PosPaymentManagement() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2">
             <Monitor className="h-6 w-6 text-teal-600" /> POS भुगतान
           </h1>
           <p className="text-sm text-gray-500 mt-0.5">POS/कार्ड भुगतान, सेटलमेंट ट्रैकिंग</p>
@@ -174,26 +174,26 @@ export default function PosPaymentManagement() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
           <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-gray-400" />
-          <Input value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} placeholder="खोजें..." className="pl-8 w-[180px] h-8 text-xs" />
+          <Input value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} placeholder="खोजें..." className="pl-8 w-full sm:w-[180px] h-8 text-xs" />
         </div>
         <Select value={sourceFilter || "ALL"} onValueChange={v => { setSourceFilter(v === "ALL" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[130px] h-8 text-xs"><SelectValue placeholder="सभी स्रोत" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[130px] h-8 text-xs"><SelectValue placeholder="सभी स्रोत" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">सभी स्रोत</SelectItem>
             {Object.entries(SOURCE_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={settleFilter || "ALL"} onValueChange={v => { setSettleFilter(v === "ALL" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[140px] h-8 text-xs"><SelectValue placeholder="सेटलमेंट" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[140px] h-8 text-xs"><SelectValue placeholder="सेटलमेंट" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">सभी</SelectItem>
             <SelectItem value="PENDING">लंबित</SelectItem>
             <SelectItem value="SETTLED">सेटल्ड</SelectItem>
           </SelectContent>
         </Select>
-        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-[130px] text-xs h-8" />
+        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-full sm:w-[130px] text-xs h-8" />
         <span className="text-xs text-gray-400">से</span>
-        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-[130px] text-xs h-8" />
+        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-full sm:w-[130px] text-xs h-8" />
         {hasFilter && <Button variant="ghost" size="sm" className="h-8 text-xs text-gray-500" onClick={clearFilters}><X className="h-3.5 w-3.5 mr-1" /> हटाएं</Button>}
       </div>
 
@@ -210,7 +210,7 @@ export default function PosPaymentManagement() {
         <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
       ) : (
         <>
-          <div className="rounded-xl border overflow-hidden">
+          <div className="rounded-xl border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow className="bg-gray-50/80">
@@ -278,10 +278,10 @@ export default function PosPaymentManagement() {
 
       {/* Add POS Payment Dialog */}
       <Dialog open={showAdd} onOpenChange={setShowAdd}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle className="flex items-center gap-2 text-teal-700"><CreditCard className="h-5 w-5" /> नया POS भुगतान</DialogTitle></DialogHeader>
           <div className="grid gap-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs">स्रोत *</Label>
                 <Select value={addForm.source} onValueChange={v => setAddForm(p => ({ ...p, source: v }))}>
@@ -293,7 +293,7 @@ export default function PosPaymentManagement() {
               </div>
               <div><Label className="text-xs">राशि (₹) *</Label><Input type="number" value={addForm.amount} onChange={e => setAddForm(p => ({ ...p, amount: e.target.value }))} placeholder="0" /></div>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div><Label className="text-xs">दिनांक</Label><Input type="date" value={addForm.transactionDate} onChange={e => setAddForm(p => ({ ...p, transactionDate: e.target.value }))} /></div>
               <div>
                 <Label className="text-xs">कार्ड प्रकार</Label>
@@ -320,7 +320,7 @@ export default function PosPaymentManagement() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div><Label className="text-xs">अंतिम 4 अंक</Label><Input value={addForm.cardLastFour} onChange={e => setAddForm(p => ({ ...p, cardLastFour: e.target.value }))} placeholder="1234" maxLength={4} /></div>
               <div><Label className="text-xs">Approval Code</Label><Input value={addForm.approvalCode} onChange={e => setAddForm(p => ({ ...p, approvalCode: e.target.value }))} /></div>
               <div><Label className="text-xs">RRN</Label><Input value={addForm.rrn} onChange={e => setAddForm(p => ({ ...p, rrn: e.target.value }))} /></div>

@@ -77,7 +77,7 @@ function AssetListView({ config, qc, onSelect }: { config: AssetConfig; qc: Retu
           />
         </div>
         <Select value={catFilter} onValueChange={(v) => { setCatFilter(v === "all" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[160px]"><SelectValue placeholder="सभी श्रेणी" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[160px]"><SelectValue placeholder="सभी श्रेणी" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">सभी श्रेणी</SelectItem>
             {Object.entries(config.categories).map(([k, v]) => (
@@ -86,7 +86,7 @@ function AssetListView({ config, qc, onSelect }: { config: AssetConfig; qc: Retu
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v === "all" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[160px]"><SelectValue placeholder="सभी स्थिति" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[160px]"><SelectValue placeholder="सभी स्थिति" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">सभी स्थिति</SelectItem>
             {Object.entries(config.statuses).map(([k, v]) => (

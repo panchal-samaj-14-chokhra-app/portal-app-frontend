@@ -65,16 +65,16 @@ function DayRow({ day }: { day: CashBookDay }) {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="text-right">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="text-right hidden sm:block">
             <p className="text-[9px] text-gray-400 uppercase">नकद</p>
             <p className="text-xs font-bold text-orange-700">{fmt(day.closingCash || 0)}</p>
           </div>
-          <div className="text-right">
+          <div className="text-right hidden sm:block">
             <p className="text-[9px] text-gray-400 uppercase">बैंक</p>
             <p className="text-xs font-bold text-indigo-700">{fmt(day.closingBank || 0)}</p>
           </div>
-          <div className="text-right min-w-[80px]">
+          <div className="text-right min-w-[60px] sm:min-w-[80px]">
             <p className="text-[9px] text-gray-400 uppercase">कुल शेष</p>
             <p className="text-sm font-bold text-blue-700">{fmt(day.closingBalance)}</p>
           </div>

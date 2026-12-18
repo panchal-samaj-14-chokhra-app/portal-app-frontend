@@ -102,9 +102,9 @@ export default function SettlementManagement() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+          <h1 className="text-lg sm:text-2xl font-bold text-gray-900 flex items-center gap-2">
             <Landmark className="h-6 w-6 text-indigo-600" /> सेटलमेंट रिकंसिलिएशन
           </h1>
           <p className="text-sm text-gray-500 mt-0.5">POS एवं ऑनलाइन भुगतान सेटलमेंट ट्रैकिंग</p>
@@ -159,7 +159,7 @@ export default function SettlementManagement() {
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
         <Select value={channelFilter || "ALL"} onValueChange={v => { setChannelFilter(v === "ALL" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[160px] h-8 text-xs"><SelectValue placeholder="सभी चैनल" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[160px] h-8 text-xs"><SelectValue placeholder="सभी चैनल" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">सभी चैनल</SelectItem>
             <SelectItem value="POS">POS (कार्ड/UPI)</SelectItem>
@@ -167,7 +167,7 @@ export default function SettlementManagement() {
           </SelectContent>
         </Select>
         <Select value={statusFilter || "ALL"} onValueChange={v => { setStatusFilter(v === "ALL" ? "" : v); setPage(1) }}>
-          <SelectTrigger className="w-[130px] h-8 text-xs"><SelectValue placeholder="सभी स्थिति" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[130px] h-8 text-xs"><SelectValue placeholder="सभी स्थिति" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">सभी स्थिति</SelectItem>
             <SelectItem value="PENDING">लंबित</SelectItem>
@@ -175,9 +175,9 @@ export default function SettlementManagement() {
             <SelectItem value="MISMATCH">विसंगति</SelectItem>
           </SelectContent>
         </Select>
-        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-[130px] text-xs h-8" />
+        <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="w-full sm:w-[130px] text-xs h-8" />
         <span className="text-xs text-gray-400">से</span>
-        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-[130px] text-xs h-8" />
+        <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="w-full sm:w-[130px] text-xs h-8" />
         {hasFilter && <Button variant="ghost" size="sm" className="h-8 text-xs text-gray-500" onClick={clearFilters}><X className="h-3.5 w-3.5 mr-1" /> हटाएं</Button>}
       </div>
 
@@ -186,7 +186,7 @@ export default function SettlementManagement() {
         <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
       ) : (
         <>
-          <div className="rounded-xl border overflow-hidden">
+          <div className="rounded-xl border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow className="bg-gray-50/80">
@@ -325,7 +325,7 @@ export default function SettlementManagement() {
           ) : detail ? (
             <div className="space-y-4">
               {/* Summary */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="bg-gray-50 rounded-lg p-3">
                   <p className="text-[10px] text-gray-500 uppercase font-semibold">चैनल</p>
                   <p className="text-sm font-bold text-gray-800">{CHANNEL_LABELS[detail.channel] || detail.channel}</p>
