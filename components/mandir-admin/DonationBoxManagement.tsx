@@ -7,7 +7,7 @@ import { format } from "date-fns"
 import {
   Plus, Box, Loader2, Trash2, ChevronLeft, ChevronRight,
   Printer, Upload, FileCheck, MapPin, IndianRupee, CalendarDays,
-  ClipboardList, Eye,
+  ClipboardList,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -188,7 +188,6 @@ function RecordsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
   const [showAdd, setShowAdd] = useState(false)
   const [boxFilter, setBoxFilter] = useState("")
   const [page, setPage] = useState(1)
-  const [printData, setPrintData] = useState<BoxOpening | null>(null)
 
   const { data: dashboard } = useQuery({ queryKey: ["box-dashboard"], queryFn: getDashboard })
   const { data: boxes } = useQuery({ queryKey: ["donation-boxes"], queryFn: listBoxes })
@@ -260,7 +259,7 @@ function RecordsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
             </thead>
             <tbody>
               {data?.items.map((op) => (
-                <OpeningRow key={op.id} opening={op} qc={qc} onPrint={() => setPrintData(op)} />
+                <OpeningRow key={op.id} opening={op} qc={qc} onPrint={() => window.open("/forms/note-sikka-parchi.html", "_blank")} />
               ))}
               {!data?.items.length && (
                 <tr><td colSpan={8} className="text-center py-8 text-gray-400">कोई गिनती रिकॉर्ड नहीं</td></tr>
@@ -281,7 +280,6 @@ function RecordsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
       )}
 
       {showAdd && <AddOpeningDialog boxes={boxes || []} onClose={() => setShowAdd(false)} qc={qc} />}
-      {printData && <PrintableDocument opening={printData} onClose={() => setPrintData(null)} />}
     </>
   )
 }
@@ -578,177 +576,3 @@ function AddOpeningDialog({ boxes, onClose, qc }: { boxes: DonationBox[]; onClos
   )
 }
 
-// ── Printable Document ──────────────────────────────────────────
-function PrintableDocument({ opening: op, onClose }: { opening: BoxOpening; onClose: () => void }) {
-  const handlePrint = () => {
-    const el = document.getElementById("print-peti-form")
-    if (el) el.style.display = "block"
-    window.print()
-    setTimeout(() => { if (el) el.style.display = "none" }, 500)
-  }
-
-  const denominations = op.denominations || {}
-  const coinDenominations = op.coinDenominations || {}
-  const noteAmount = DENOMINATIONS.reduce((s, d) => s + d.value * (Number(denominations[String(d.value)]) || 0), 0)
-  const coinAmount = COIN_DENOMINATIONS.reduce((s, d) => s + d.value * (Number(coinDenominations[String(d.value)]) || 0), 0) + (Number(coinDenominations["mix"]) || 0)
-
-  const tbl: React.CSSProperties = { width: "100%", borderCollapse: "collapse" }
-  const cell: React.CSSProperties = { border: "1px solid #333", padding: "4px 8px" }
-  const hdr: React.CSSProperties = { ...cell, background: "#f5e6d0", fontWeight: "bold", textAlign: "center" }
-
-  return (
-    <>
-      <Dialog open onOpenChange={onClose}>
-        <DialogContent className="max-w-lg print:hidden">
-          <DialogHeader><DialogTitle>गिनती प्रपत्र — {op.openingNumber}</DialogTitle></DialogHeader>
-          <p className="text-sm text-gray-600">
-            प्रिंट बटन दबाएं, छपने के बाद अध्यक्ष व कोषाध्यक्ष के हस्ताक्षर लें, फिर स्कैन/फोटो करके अपलोड करें।
-          </p>
-          <DialogFooter>
-            <Button variant="outline" onClick={onClose}>बंद करें</Button>
-            <Button className="bg-orange-500 hover:bg-orange-600" onClick={handlePrint}>
-              <Printer className="h-4 w-4 mr-1" /> प्रिंट करें
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <div id="print-peti-form" style={{ display: "none", fontFamily: "serif", padding: "10mm", fontSize: "13px", lineHeight: 1.6 }}>
-        <style>{`
-          @media print {
-            body > * { display: none !important; }
-            #print-peti-form { display: block !important; position: absolute; top: 0; left: 0; width: 100%; background: white; }
-            @page { margin: 10mm; size: A4; }
-          }
-        `}</style>
-
-        {/* Header — matching physical form */}
-        <div style={{ textAlign: "center", background: "#8b4513", color: "white", padding: "10px 16px", marginBottom: "12px", fontSize: "16px", fontWeight: "bold" }}>
-          मंदिर श्री त्रिपुरासुंदरी व्यवस्थापक मंडल पंचाल समाज चौदह चोखरा
-        </div>
-
-        <table style={{ width: "100%", marginBottom: "12px", fontSize: "13px" }}>
-          <tbody>
-            <tr>
-              <td style={{ background: "#f5e6d0", padding: "4px 12px", fontWeight: "bold", border: "1px solid #333" }}>मासिक बैठक नोट सिक्का पर्ची</td>
-              <td style={{ border: "1px solid #333", padding: "4px 12px", textAlign: "right" }}>
-                <strong>दिनांक :</strong> {format(new Date(op.openingDate), "dd / MM / yyyy")}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div style={{ marginBottom: "4px", fontSize: "12px" }}>
-          <strong>पेटी:</strong> {op.box?.name || "—"} {op.box?.location ? `(${op.box.location})` : ""} &nbsp;&nbsp; <strong>क्रमांक:</strong> {op.openingNumber}
-        </div>
-
-        {/* नोट विवरण */}
-        <div style={{ background: "#f5e6d0", padding: "2px 8px", fontWeight: "bold", border: "1px solid #333", borderBottom: "none", fontSize: "12px" }}>नोट विवरण</div>
-        <table style={tbl}>
-          <thead>
-            <tr>
-              <th style={{ ...hdr, width: "10%" }}>क्रम स</th>
-              <th style={{ ...hdr, width: "25%" }}>नोट प्रकार</th>
-              <th style={{ ...hdr, width: "30%" }}>नग</th>
-              <th style={{ ...hdr, width: "35%" }}>टोटल राशि</th>
-            </tr>
-          </thead>
-          <tbody>
-            {DENOMINATIONS.map((d, i) => {
-              const count = Number(denominations[String(d.value)]) || 0
-              return (
-                <tr key={d.value}>
-                  <td style={{ ...cell, textAlign: "center" }}>{i + 1}</td>
-                  <td style={{ ...cell, fontWeight: "bold" }}>{d.value}</td>
-                  <td style={{ ...cell, textAlign: "center" }}>{count || ""}</td>
-                  <td style={{ ...cell, textAlign: "right" }}>{count ? `₹${(d.value * count).toLocaleString("en-IN")}` : ""}</td>
-                </tr>
-              )
-            })}
-            <tr>
-              <td colSpan={2} style={{ ...cell, textAlign: "center", fontWeight: "bold" }}>योग</td>
-              <td style={{ ...cell, textAlign: "center", fontWeight: "bold" }}>{op.totalNotes || ""}</td>
-              <td style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>₹{noteAmount.toLocaleString("en-IN")}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        {/* सिक्का विवरण */}
-        <div style={{ background: "#f5e6d0", padding: "2px 8px", fontWeight: "bold", border: "1px solid #333", borderBottom: "none", borderTop: "none", fontSize: "12px", marginTop: "8px" }}>सिक्का विवरण</div>
-        <table style={tbl}>
-          <thead>
-            <tr>
-              <th style={{ ...hdr, width: "20%" }}>सिक्का</th>
-              <th style={{ ...hdr, width: "30%" }}>नग</th>
-              <th style={{ ...hdr, width: "50%" }}>राशी</th>
-            </tr>
-          </thead>
-          <tbody>
-            {COIN_DENOMINATIONS.map((d) => {
-              const count = Number(coinDenominations[String(d.value)]) || 0
-              return (
-                <tr key={d.value}>
-                  <td style={{ ...cell, fontWeight: "bold" }}>{d.value}</td>
-                  <td style={{ ...cell, textAlign: "center" }}>{count || ""}</td>
-                  <td style={{ ...cell, textAlign: "right" }}>{count ? `₹${(d.value * count).toLocaleString("en-IN")}` : ""}</td>
-                </tr>
-              )
-            })}
-            <tr>
-              <td style={{ ...cell, fontWeight: "bold" }}>मिक्स</td>
-              <td style={{ ...cell, textAlign: "center" }}></td>
-              <td style={{ ...cell, textAlign: "right" }}>{(Number(coinDenominations["mix"]) || 0) > 0 ? `₹${Number(coinDenominations["mix"]).toLocaleString("en-IN")}` : ""}</td>
-            </tr>
-            <tr>
-              <td style={{ ...cell, textAlign: "center", fontWeight: "bold" }}>योग</td>
-              <td style={{ ...cell, textAlign: "center" }}></td>
-              <td style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>₹{coinAmount.toLocaleString("en-IN")}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        {/* कुल राशि */}
-        <table style={{ ...tbl, marginTop: "8px" }}>
-          <tbody>
-            <tr>
-              <td style={{ ...cell, fontWeight: "bold", fontSize: "14px" }}>कुल राशि (नोट + सिक्के)</td>
-              <td style={{ ...cell, textAlign: "right", fontWeight: "bold", fontSize: "16px" }}>₹{op.totalAmount.toLocaleString("en-IN")}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        {/* अन्य विदेशी मुद्रा / अन्य सामान */}
-        <div style={{ marginTop: "12px", fontSize: "12px" }}>
-          <div style={{ border: "1px solid #333", padding: "4px 8px", marginBottom: "4px" }}>
-            <strong>अन्य विदेशी मुद्रा :</strong> {op.foreignCurrency || "_______________________________________________"}
-          </div>
-          <div style={{ border: "1px solid #333", padding: "4px 8px" }}>
-            <strong>अन्य सामान :</strong> {op.otherItems || "_______________________________________________"}
-          </div>
-        </div>
-
-        {/* गिनने वाला / सत्यापनकर्ता */}
-        {(op.countedBy || op.verifiedBy) && (
-          <div style={{ marginTop: "10px", fontSize: "12px" }}>
-            {op.countedBy && <div><strong>गिनने वाला:</strong> {op.countedBy}</div>}
-            {op.verifiedBy && <div><strong>सत्यापनकर्ता:</strong> {op.verifiedBy}</div>}
-          </div>
-        )}
-
-        {/* Signatures — matching physical form: अध्यक्ष and कोषाध्यक्ष */}
-        <table style={{ width: "100%", marginTop: "40px", fontSize: "13px" }}>
-          <tbody>
-            <tr>
-              <td style={{ textAlign: "center", width: "50%" }}>
-                <div style={{ borderTop: "1px solid #333", width: "180px", paddingTop: "4px", margin: "0 auto" }}>हस्ताक्षर अध्यक्ष</div>
-              </td>
-              <td style={{ textAlign: "center", width: "50%" }}>
-                <div style={{ borderTop: "1px solid #333", width: "180px", paddingTop: "4px", margin: "0 auto" }}>हस्ताक्षर कोषाध्यक्ष</div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </>
-  )
-}
