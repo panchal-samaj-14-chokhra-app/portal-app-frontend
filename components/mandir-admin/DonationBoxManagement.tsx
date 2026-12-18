@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { format } from "date-fns"
 import {
-  Plus, Box, Loader2, Trash2, ChevronLeft, ChevronRight,
+  Plus, Box, Loader2, ChevronLeft, ChevronRight,
   Printer, Upload, FileCheck, MapPin, IndianRupee, CalendarDays,
   ClipboardList,
 } from "lucide-react"
@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/dialog"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
-  getDashboard, createBox, listBoxes, deleteBox,
+  getDashboard, createBox, listBoxes,
   createOpening, listOpenings, uploadSignedDoc,
   type DonationBox, type BoxOpening, type BoxDashboard,
 } from "@/data-hooks/requests/donationBox"
@@ -97,10 +97,6 @@ function BoxesTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
     onError: (e: any) => toast.error(e?.response?.data?.message || "पेटी नहीं बनी"),
   })
 
-  const delMut = useMutation({
-    mutationFn: deleteBox,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["donation-boxes"] }); toast.success("पेटी हटा दी गई") },
-  })
 
   return (
     <>
@@ -131,9 +127,6 @@ function BoxesTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
                       </p>
                     )}
                   </div>
-                  <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => delMut.mutate(box.id)}>
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
                 </div>
                 {box.lastOpening ? (
                   <div className="mt-3 pt-3 border-t border-orange-100 text-xs text-gray-600">

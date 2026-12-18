@@ -1,5 +1,5 @@
 "use client";
-import { useState, Suspense } from "react"
+import { useState, useMemo, Suspense } from "react"
 import { useSession, signOut } from "next-auth/react"
 import Image from "next/image"
 import Link from "next/link"
@@ -19,6 +19,11 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import ProfileDialog from "@/components/seva-counter/ProfileDialog"
+import { useSevaBookings } from "@/data-hooks/mutation-query/useSevaCounter"
+import { useShringarBookings } from "@/data-hooks/mutation-query/useShringar"
+import { useCashDonationList } from "@/data-hooks/mutation-query/useCashDonation"
+import { useDonationList } from "@/data-hooks/mutation-query/usePhysicalDonation"
+import { differenceInHours } from "date-fns"
 
 import {
   AlertDialog,
@@ -31,7 +36,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
-type NavItem = { href: string; label: string; icon: typeof Landmark }
+type NavItem = { href: string; label: string; icon: typeof Landmark; badge?: number }
 type NavGroup = { group: string; icon: typeof Building2; items: NavItem[] }
 type SidebarEntry = NavItem | NavGroup
 
@@ -240,6 +245,13 @@ function SidebarNav({
           >
             <Icon className={`w-4 h-4 flex-shrink-0 ${active ? "text-white/90" : "text-gray-500"}`} />
             {entry.label}
+            {entry.badge != null && entry.badge > 0 && (
+              <span className={`ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${
+                active ? "bg-white text-orange-600" : "bg-red-500 text-white animate-pulse"
+              }`}>
+                {entry.badge > 99 ? "99+" : entry.badge}
+              </span>
+            )}
           </Link>
         )
       })}
@@ -262,6 +274,31 @@ function MandirAdminLayout({ children }: { children: React.ReactNode }) {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
+
+  const { data: sevaData } = useSevaBookings({ page: 1, limit: 50 })
+  const { data: shringarData } = useShringarBookings()
+  const { data: cashData } = useCashDonationList({ page: 1, limit: 50 })
+  const { data: vastuData } = useDonationList({ page: 1, limit: 50 })
+
+  const newBookingCount = useMemo(() => {
+    let count = 0
+    const now = new Date()
+    const isRecent = (d: string | Date) => differenceInHours(now, new Date(d)) < 6
+    sevaData?.orders?.forEach((o: any) => { if (isRecent(o.createdAt)) count++ })
+    shringarData?.data?.filter((b: any) => b.status !== "blocked").forEach((b: any) => { if (isRecent(b.createdAt)) count++ })
+    cashData?.donations?.forEach((d: any) => { if (isRecent(d.createdAt)) count++ })
+    vastuData?.donations?.forEach((d: any) => { if (isRecent(d.createdAt)) count++ })
+    return count
+  }, [sevaData, shringarData, cashData, vastuData])
+
+  const sidebarWithBadges = useMemo(() => {
+    return SIDEBAR.map((entry) => {
+      if (!isGroup(entry) && entry.href === "/mandir-admin/bookings" && newBookingCount > 0) {
+        return { ...entry, badge: newBookingCount }
+      }
+      return entry
+    })
+  }, [newBookingCount])
 
   const isActive = (href: string) => {
     if (href.includes("?")) {
@@ -319,7 +356,7 @@ function MandirAdminLayout({ children }: { children: React.ReactNode }) {
                   </div>
                   <nav className="flex-1 p-4 overflow-y-auto">
                     <SidebarNav
-                      entries={SIDEBAR}
+                      entries={sidebarWithBadges}
                       isActive={isActive}
                       onLinkClick={() => setMobileMenuOpen(false)}
                     />
@@ -409,7 +446,7 @@ function MandirAdminLayout({ children }: { children: React.ReactNode }) {
         {/* Desktop Sidebar */}
         <aside className="hidden md:flex md:flex-col w-60 shrink-0 bg-white border-r shadow-sm sticky top-0 h-screen overflow-hidden">
           <nav className="flex-1 px-3 py-4 overflow-y-auto">
-            <SidebarNav entries={SIDEBAR} isActive={isActive} />
+            <SidebarNav entries={sidebarWithBadges} isActive={isActive} />
           </nav>
         </aside>
 

@@ -8,6 +8,7 @@ import {
   Plus, Search, Package, MapPin, ArrowDownToLine, ArrowUpFromLine,
   Loader2, Pencil, X, ChevronLeft, ChevronRight, Camera, ImageIcon,
   Navigation, Check, RotateCcw, Clock, CheckCircle2, AlertCircle, Shield,
+  ScanLine, BarChart3, ArrowRightLeft, ClipboardCheck, AlertTriangle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -29,12 +30,16 @@ import {
   listOutward, createOutward,
   getLocationPendingCounts, updateInwardLocation, approveInwardLocation, rejectInwardLocation,
   getStockSummary,
+  scanBarcode, getStockBalance, getLowStockAlerts,
+  createTransfer, listTransfers,
+  createAudit, listAudits, getAudit, scanAuditItem, completeAudit,
   type ItemMaster, type InventoryConfig, type StorageLocation,
   type LocationWithSummary, type LocationDetail, type LocationPendingCounts,
   type ItemCategory, type SourceType, type LocationStatus,
+  type StockBalanceItem, type LowStockAlert, type InventoryTransfer, type StockAudit,
 } from "@/data-hooks/requests/inventory"
 
-type Tab = "dashboard" | "items" | "inward" | "outward" | "locations" | "tracking"
+type Tab = "dashboard" | "items" | "inward" | "outward" | "locations" | "tracking" | "scan" | "stock" | "transfers" | "audit" | "alerts"
 
 const TAB_LABELS: Record<Tab, { label: string; icon: typeof Package }> = {
   dashboard: { label: "डैशबोर्ड", icon: Package },
@@ -42,7 +47,12 @@ const TAB_LABELS: Record<Tab, { label: string; icon: typeof Package }> = {
   inward: { label: "स्टॉक इन", icon: ArrowDownToLine },
   outward: { label: "स्टॉक आउट", icon: ArrowUpFromLine },
   locations: { label: "स्टोरेज", icon: MapPin },
-  tracking: { label: "स्थान ट्रैकिंग", icon: Navigation },
+  tracking: { label: "ट्रैकिंग", icon: Navigation },
+  scan: { label: "स्कैन", icon: ScanLine },
+  stock: { label: "स्टॉक बैलेंस", icon: BarChart3 },
+  transfers: { label: "ट्रांसफर", icon: ArrowRightLeft },
+  audit: { label: "ऑडिट", icon: ClipboardCheck },
+  alerts: { label: "अलर्ट", icon: AlertTriangle },
 }
 
 export default function InventoryManagement() {
@@ -57,14 +67,14 @@ export default function InventoryManagement() {
         <h1 className="text-xl font-bold text-orange-700">Inventory Management</h1>
       </div>
 
-      <div className="flex gap-1 bg-orange-50 p-1 rounded-lg">
+      <div className="flex gap-1 bg-orange-50 p-1 rounded-lg overflow-x-auto">
         {(Object.keys(TAB_LABELS) as Tab[]).map((t) => {
           const { label, icon: Icon } = TAB_LABELS[t]
           return (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+              className={`flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                 tab === t ? "bg-orange-500 text-white shadow-sm" : "text-gray-600 hover:bg-orange-100"
               }`}
             >
@@ -81,6 +91,11 @@ export default function InventoryManagement() {
       {tab === "outward" && config && <OutwardTab config={config} qc={qc} />}
       {tab === "locations" && <LocationsTab qc={qc} />}
       {tab === "tracking" && config && <LocationTrackingTab config={config} qc={qc} />}
+      {tab === "scan" && <ScanTab />}
+      {tab === "stock" && <StockBalanceTab />}
+      {tab === "transfers" && <TransferTab qc={qc} />}
+      {tab === "audit" && <AuditTab qc={qc} />}
+      {tab === "alerts" && <AlertsTab />}
     </div>
   )
 }
@@ -1259,6 +1274,571 @@ function Pagination({ page, total, limit, onPageChange }: { page: number; total:
           <ChevronRight className="w-4 h-4" />
         </Button>
       </div>
+    </div>
+  )
+}
+
+// ── Scan Tab ────────────────────────────────────────────────────
+
+function ScanTab() {
+  const [barcode, setBarcode] = useState("")
+  const [result, setResult] = useState<any>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
+
+  const handleScan = async () => {
+    if (!barcode.trim()) return
+    setLoading(true)
+    setError("")
+    setResult(null)
+    try {
+      const data = await scanBarcode(barcode.trim())
+      setResult(data)
+    } catch (e: any) {
+      setError(e?.response?.data?.message || "बारकोड नहीं मिला")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader><CardTitle className="text-orange-700 flex items-center gap-2"><ScanLine className="w-5 h-5" /> बारकोड स्कैन</CardTitle></CardHeader>
+        <CardContent>
+          <div className="flex gap-2">
+            <Input
+              placeholder="बारकोड नंबर दर्ज करें या स्कैन करें..."
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleScan()}
+              autoFocus
+            />
+            <Button onClick={handleScan} disabled={loading} className="bg-orange-500 hover:bg-orange-600">
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+            </Button>
+          </div>
+          {error && <p className="text-red-500 text-sm mt-2">{error}</p>}
+        </CardContent>
+      </Card>
+
+      {result && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">
+              {result.type === "inventory" && "इन्वेंटरी आइटम"}
+              {result.type === "asset" && "एसेट"}
+              {result.type === "location" && "स्टोरेज स्थान"}
+              {result.type === "blank_barcode" && "खाली बारकोड"}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {result.type === "inventory" && (
+              <div className="space-y-2 text-sm">
+                <div className="grid grid-cols-2 gap-2">
+                  <div><span className="text-gray-500">आइटम:</span> <strong>{result.data.item?.name}</strong></div>
+                  <div><span className="text-gray-500">इनवर्ड नं:</span> {result.data.inwardNumber}</div>
+                  <div><span className="text-gray-500">मात्रा:</span> {result.data.quantity}</div>
+                  <div><span className="text-gray-500">स्थिति:</span> {result.data.condition}</div>
+                  <div><span className="text-gray-500">स्थान:</span> {result.data.location?.name || "—"}</div>
+                  <div><span className="text-gray-500">जिम्मेदार:</span> {result.data.custodian || "—"}</div>
+                </div>
+                {result.data.weight && <div><span className="text-gray-500">वजन:</span> {result.data.weight} {result.data.weightUnit}</div>}
+              </div>
+            )}
+            {result.type === "asset" && (
+              <div className="space-y-2 text-sm">
+                <div className="grid grid-cols-2 gap-2">
+                  <div><span className="text-gray-500">नाम:</span> <strong>{result.data.name}</strong></div>
+                  <div><span className="text-gray-500">कोड:</span> {result.data.assetCode}</div>
+                  <div><span className="text-gray-500">श्रेणी:</span> {result.data.category}</div>
+                  <div><span className="text-gray-500">स्थिति:</span> {result.data.status}</div>
+                  <div><span className="text-gray-500">मूल्य:</span> {result.data.currentValue ? `₹${result.data.currentValue}` : "—"}</div>
+                  <div><span className="text-gray-500">जिम्मेदार:</span> {result.data.custodian || "—"}</div>
+                </div>
+              </div>
+            )}
+            {result.type === "location" && (
+              <div className="space-y-2 text-sm">
+                <div><span className="text-gray-500">स्थान:</span> <strong>{result.data.location?.name}</strong></div>
+                <div><span className="text-gray-500">कुल आइटम:</span> {result.data.totalItems}</div>
+                <div><span className="text-gray-500">कुल एंट्री:</span> {result.data.totalEntries}</div>
+                <div><span className="text-gray-500">कुल मूल्य:</span> ₹{result.data.totalValue?.toLocaleString("en-IN")}</div>
+              </div>
+            )}
+            {result.type === "blank_barcode" && (
+              <div className="text-sm">
+                <div><span className="text-gray-500">सीरियल:</span> {result.data.serialNumber}</div>
+                <div><span className="text-gray-500">स्थिति:</span> {result.data.status}</div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+// ── Stock Balance Tab ───────────────────────────────────────────
+
+function StockBalanceTab() {
+  const [locationId, setLocationId] = useState("")
+  const [category, setCategory] = useState("")
+
+  const { data: locations } = useQuery({ queryKey: ["inv-locations"], queryFn: listLocations })
+  const { data: balance, isLoading } = useQuery({
+    queryKey: ["stock-balance", locationId, category],
+    queryFn: () => getStockBalance({
+      locationId: locationId && locationId !== "all" ? locationId : undefined,
+      category: category && category !== "all" ? category : undefined,
+    }),
+  })
+
+  const totalValue = balance?.reduce((s, b) => s + b.totalValue, 0) || 0
+  const lowCount = balance?.filter(b => b.isLow).length || 0
+
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2 flex-wrap">
+        <Select value={locationId} onValueChange={setLocationId}>
+          <SelectTrigger className="w-48"><SelectValue placeholder="सभी स्थान" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">सभी स्थान</SelectItem>
+            {locations?.map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={category} onValueChange={setCategory}>
+          <SelectTrigger className="w-48"><SelectValue placeholder="सभी श्रेणी" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">सभी श्रेणी</SelectItem>
+            <SelectItem value="PRECIOUS">बहुमूल्य</SelectItem>
+            <SelectItem value="CONSUMABLE">उपभोग्य</SelectItem>
+            <SelectItem value="FIXED_ASSET">स्थायी संपत्ति</SelectItem>
+            <SelectItem value="DOCUMENT">दस्तावेज़</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        <Card><CardContent className="p-4 text-center">
+          <div className="text-2xl font-bold text-orange-600">{balance?.length || 0}</div>
+          <div className="text-xs text-gray-500">कुल आइटम</div>
+        </CardContent></Card>
+        <Card><CardContent className="p-4 text-center">
+          <div className="text-2xl font-bold text-green-600">₹{totalValue.toLocaleString("en-IN")}</div>
+          <div className="text-xs text-gray-500">कुल मूल्य</div>
+        </CardContent></Card>
+        <Card><CardContent className="p-4 text-center">
+          <div className={`text-2xl font-bold ${lowCount > 0 ? "text-red-600" : "text-green-600"}`}>{lowCount}</div>
+          <div className="text-xs text-gray-500">कम स्टॉक</div>
+        </CardContent></Card>
+      </div>
+
+      {isLoading ? (
+        <div className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto text-orange-400" /></div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm border">
+            <thead className="bg-orange-50">
+              <tr>
+                <th className="text-left p-2 border-b">आइटम</th>
+                <th className="text-left p-2 border-b">श्रेणी</th>
+                <th className="text-right p-2 border-b">इन</th>
+                <th className="text-right p-2 border-b">आउट</th>
+                <th className="text-right p-2 border-b">बैलेंस</th>
+                <th className="text-right p-2 border-b">मूल्य</th>
+                <th className="text-center p-2 border-b">स्थिति</th>
+              </tr>
+            </thead>
+            <tbody>
+              {balance?.map(b => (
+                <tr key={b.itemId} className={b.isLow ? "bg-red-50" : ""}>
+                  <td className="p-2 border-b font-medium">{b.itemName}</td>
+                  <td className="p-2 border-b text-gray-500">{CAT_LABELS[b.category] || b.category}</td>
+                  <td className="p-2 border-b text-right text-green-600">{b.inQty} {b.unit}</td>
+                  <td className="p-2 border-b text-right text-red-500">{b.outQty} {b.unit}</td>
+                  <td className="p-2 border-b text-right font-bold">{b.balance} {b.unit}</td>
+                  <td className="p-2 border-b text-right">₹{b.totalValue.toLocaleString("en-IN")}</td>
+                  <td className="p-2 border-b text-center">
+                    {b.isLow ? (
+                      <span className="text-red-600 text-xs font-medium flex items-center justify-center gap-1"><AlertTriangle className="w-3 h-3" /> कम (न्यूनतम: {b.minStock})</span>
+                    ) : (
+                      <span className="text-green-600 text-xs"><CheckCircle2 className="w-3 h-3 inline" /> ठीक</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {balance?.length === 0 && <tr><td colSpan={7} className="text-center p-4 text-gray-400">कोई स्टॉक नहीं</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Transfer Tab ────────────────────────────────────────────────
+
+function TransferTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
+  const [showForm, setShowForm] = useState(false)
+  const [selectedInward, setSelectedInward] = useState("")
+  const [toLocation, setToLocation] = useState("")
+  const [reason, setReason] = useState("")
+
+  const { data: locations } = useQuery({ queryKey: ["inv-locations"], queryFn: listLocations })
+  const { data: inwardData } = useQuery({ queryKey: ["inv-inward-all"], queryFn: () => listInward({ limit: 200 }) })
+  const { data: transfers, isLoading } = useQuery({ queryKey: ["inv-transfers"], queryFn: () => listTransfers() })
+
+  const itemsWithLocation = inwardData?.items?.filter(i => i.locationId) || []
+
+  const transferMut = useMutation({
+    mutationFn: () => createTransfer({ inwardId: selectedInward, toLocationId: toLocation, reason }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["inv-transfers"] })
+      qc.invalidateQueries({ queryKey: ["inv-inward-all"] })
+      setShowForm(false)
+      setSelectedInward("")
+      setToLocation("")
+      setReason("")
+      toast.success("ट्रांसफर हो गया")
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "ट्रांसफर नहीं हुआ"),
+  })
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <h3 className="text-sm font-medium text-gray-600">स्थानांतरण इतिहास</h3>
+        <Button onClick={() => setShowForm(true)} className="bg-orange-500 hover:bg-orange-600">
+          <ArrowRightLeft className="w-4 h-4 mr-1" /> नया ट्रांसफर
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <div className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto text-orange-400" /></div>
+      ) : (
+        <div className="space-y-2">
+          {transfers?.items?.map(t => (
+            <Card key={t.id}>
+              <CardContent className="p-3">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <div className="font-medium text-sm">{t.itemName}</div>
+                    <div className="text-xs text-gray-500 mt-1">
+                      {t.fromLocationName} <ArrowRightLeft className="w-3 h-3 inline mx-1" /> {t.toLocationName}
+                    </div>
+                    {t.reason && <div className="text-xs text-gray-400 mt-1">कारण: {t.reason}</div>}
+                  </div>
+                  <div className="text-right text-xs text-gray-500">
+                    <div>{t.transferNumber}</div>
+                    <div>{format(new Date(t.createdAt), "dd/MM/yyyy")}</div>
+                    {t.staffName && <div>{t.staffName}</div>}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+          {(!transfers?.items?.length) && <p className="text-center text-gray-400 py-4">कोई ट्रांसफर नहीं</p>}
+        </div>
+      )}
+
+      <Dialog open={showForm} onOpenChange={setShowForm}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>आइटम ट्रांसफर करें</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label>आइटम चुनें</Label>
+              <Select value={selectedInward} onValueChange={setSelectedInward}>
+                <SelectTrigger><SelectValue placeholder="आइटम चुनें" /></SelectTrigger>
+                <SelectContent>
+                  {itemsWithLocation.map(i => (
+                    <SelectItem key={i.id} value={i.id}>
+                      {i.item?.name} — {i.inwardNumber} ({i.location?.name})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>नया स्थान</Label>
+              <Select value={toLocation} onValueChange={setToLocation}>
+                <SelectTrigger><SelectValue placeholder="स्थान चुनें" /></SelectTrigger>
+                <SelectContent>
+                  {locations?.map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>कारण (वैकल्पिक)</Label>
+              <Input value={reason} onChange={e => setReason(e.target.value)} placeholder="ट्रांसफर का कारण" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowForm(false)}>रद्द करें</Button>
+            <Button onClick={() => transferMut.mutate()} disabled={!selectedInward || !toLocation || transferMut.isPending} className="bg-orange-500 hover:bg-orange-600">
+              {transferMut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "ट्रांसफर करें"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+// ── Audit Tab ────────────────────────────────────────────────────
+
+function AuditTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
+  const [showCreate, setShowCreate] = useState(false)
+  const [auditLocationId, setAuditLocationId] = useState("")
+  const [activeAuditId, setActiveAuditId] = useState("")
+  const [scanInput, setScanInput] = useState("")
+
+  const { data: locations } = useQuery({ queryKey: ["inv-locations"], queryFn: listLocations })
+  const { data: audits, isLoading } = useQuery({ queryKey: ["inv-audits"], queryFn: () => listAudits() })
+  const { data: activeAudit, refetch: refetchAudit } = useQuery({
+    queryKey: ["inv-audit", activeAuditId],
+    queryFn: () => getAudit(activeAuditId),
+    enabled: !!activeAuditId,
+  })
+
+  const createMut = useMutation({
+    mutationFn: () => createAudit({ locationId: auditLocationId }),
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["inv-audits"] })
+      setShowCreate(false)
+      setAuditLocationId("")
+      setActiveAuditId(data.id)
+      toast.success(`ऑडिट शुरू — ${data.totalExpected} आइटम`)
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "ऑडिट नहीं बना"),
+  })
+
+  const scanMut = useMutation({
+    mutationFn: (inwardId: string) => scanAuditItem(activeAuditId, { inwardId }),
+    onSuccess: () => {
+      refetchAudit()
+      setScanInput("")
+      toast.success("स्कैन हो गया")
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "स्कैन नहीं हुआ"),
+  })
+
+  const completeMut = useMutation({
+    mutationFn: () => completeAudit(activeAuditId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["inv-audits"] })
+      refetchAudit()
+      toast.success("ऑडिट पूर्ण")
+    },
+  })
+
+  const handleScanSubmit = async () => {
+    if (!scanInput.trim()) return
+    try {
+      const result = await scanBarcode(scanInput.trim())
+      if (result?.type === "inventory") {
+        scanMut.mutate(result.data.id)
+      } else {
+        toast.error("यह बारकोड इन्वेंटरी आइटम नहीं है")
+      }
+    } catch {
+      toast.error("बारकोड नहीं मिला")
+    }
+  }
+
+  if (activeAudit) {
+    const foundCount = activeAudit.items?.filter(i => i.status === "found").length || 0
+    const pendingCount = activeAudit.items?.filter(i => i.status === "pending").length || 0
+    return (
+      <div className="space-y-4">
+        <div className="flex justify-between items-center">
+          <div>
+            <h3 className="font-medium">{activeAudit.auditNumber} — {activeAudit.locationName}</h3>
+            <p className="text-xs text-gray-500">
+              {foundCount}/{activeAudit.totalExpected} स्कैन | {pendingCount} बाकी
+            </p>
+          </div>
+          <div className="flex gap-2">
+            {activeAudit.status === "in_progress" && (
+              <Button size="sm" onClick={() => completeMut.mutate()} disabled={completeMut.isPending} className="bg-green-600 hover:bg-green-700">
+                <CheckCircle2 className="w-4 h-4 mr-1" /> पूर्ण करें
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={() => setActiveAuditId("")}>
+              <X className="w-4 h-4 mr-1" /> बंद करें
+            </Button>
+          </div>
+        </div>
+
+        {activeAudit.status === "in_progress" && (
+          <Card>
+            <CardContent className="p-3">
+              <div className="flex gap-2">
+                <Input
+                  placeholder="बारकोड स्कैन करें..."
+                  value={scanInput}
+                  onChange={e => setScanInput(e.target.value)}
+                  onKeyDown={e => e.key === "Enter" && handleScanSubmit()}
+                  autoFocus
+                />
+                <Button onClick={handleScanSubmit} className="bg-orange-500 hover:bg-orange-600">
+                  <ScanLine className="w-4 h-4" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <div className="space-y-1">
+          {activeAudit.items?.map(item => (
+            <div key={item.id} className={`flex justify-between items-center p-2 rounded text-sm ${
+              item.status === "found" ? "bg-green-50" : "bg-gray-50"
+            }`}>
+              <div className="flex items-center gap-2">
+                {item.status === "found" ? (
+                  <CheckCircle2 className="w-4 h-4 text-green-500" />
+                ) : (
+                  <Clock className="w-4 h-4 text-gray-400" />
+                )}
+                <span>{item.itemName}</span>
+                <span className="text-gray-400">× {item.expectedQty}</span>
+              </div>
+              {item.status === "found" && item.scannedAt && (
+                <span className="text-xs text-gray-400">{format(new Date(item.scannedAt), "HH:mm")}</span>
+              )}
+              {item.status === "pending" && activeAudit.status === "in_progress" && (
+                <Button size="sm" variant="ghost" className="text-xs h-7" onClick={() => scanMut.mutate(item.inwardId)}>
+                  मिला
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {activeAudit.status === "completed" && (
+          <Card className="border-green-200 bg-green-50">
+            <CardContent className="p-4">
+              <h4 className="font-medium text-green-700 mb-2">ऑडिट रिपोर्ट</h4>
+              <div className="grid grid-cols-3 gap-4 text-sm">
+                <div><span className="text-gray-500">अपेक्षित:</span> <strong>{activeAudit.totalExpected}</strong></div>
+                <div><span className="text-gray-500">मिले:</span> <strong className="text-green-600">{activeAudit.totalFound}</strong></div>
+                <div><span className="text-gray-500">गायब:</span> <strong className="text-red-600">{activeAudit.totalMissing}</strong></div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <h3 className="text-sm font-medium text-gray-600">भौतिक सत्यापन (ऑडिट)</h3>
+        <Button onClick={() => setShowCreate(true)} className="bg-orange-500 hover:bg-orange-600">
+          <ClipboardCheck className="w-4 h-4 mr-1" /> नया ऑडिट
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <div className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto text-orange-400" /></div>
+      ) : (
+        <div className="space-y-2">
+          {audits?.items?.map(a => (
+            <Card key={a.id} className="cursor-pointer hover:border-orange-300" onClick={() => setActiveAuditId(a.id)}>
+              <CardContent className="p-3 flex justify-between items-center">
+                <div>
+                  <div className="font-medium text-sm">{a.auditNumber}</div>
+                  <div className="text-xs text-gray-500">{a.locationName} | {format(new Date(a.createdAt), "dd/MM/yyyy")}</div>
+                </div>
+                <div className="text-right">
+                  <span className={`text-xs px-2 py-1 rounded ${
+                    a.status === "completed" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"
+                  }`}>
+                    {a.status === "completed" ? "पूर्ण" : "चालू"}
+                  </span>
+                  <div className="text-xs text-gray-400 mt-1">
+                    {a.totalFound}/{a.totalExpected}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+          {(!audits?.items?.length) && <p className="text-center text-gray-400 py-4">कोई ऑडिट नहीं</p>}
+        </div>
+      )}
+
+      <Dialog open={showCreate} onOpenChange={setShowCreate}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>नया ऑडिट शुरू करें</DialogTitle></DialogHeader>
+          <div>
+            <Label>स्थान चुनें</Label>
+            <Select value={auditLocationId} onValueChange={setAuditLocationId}>
+              <SelectTrigger><SelectValue placeholder="स्थान चुनें" /></SelectTrigger>
+              <SelectContent>
+                {locations?.map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-gray-400 mt-2">इस स्थान पर रखी सभी चीजों की सूची बनेगी — फिर एक-एक स्कैन करके verify करें</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCreate(false)}>रद्द करें</Button>
+            <Button onClick={() => createMut.mutate()} disabled={!auditLocationId || createMut.isPending} className="bg-orange-500 hover:bg-orange-600">
+              {createMut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "शुरू करें"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+// ── Alerts Tab ──────────────────────────────────────────────────
+
+function AlertsTab() {
+  const { data: alerts, isLoading } = useQuery({
+    queryKey: ["low-stock-alerts"],
+    queryFn: getLowStockAlerts,
+  })
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-sm font-medium text-gray-600 flex items-center gap-2">
+        <AlertTriangle className="w-4 h-4 text-red-500" /> कम स्टॉक अलर्ट
+      </h3>
+
+      {isLoading ? (
+        <div className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto text-orange-400" /></div>
+      ) : alerts?.length === 0 ? (
+        <Card className="border-green-200">
+          <CardContent className="p-6 text-center">
+            <CheckCircle2 className="w-10 h-10 text-green-400 mx-auto mb-2" />
+            <p className="text-green-700 font-medium">सब ठीक है!</p>
+            <p className="text-sm text-gray-500">कोई आइटम न्यूनतम स्टॉक से नीचे नहीं है</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-2">
+          {alerts?.map(a => (
+            <Card key={a.itemId} className="border-red-200">
+              <CardContent className="p-3 flex justify-between items-center">
+                <div>
+                  <div className="font-medium text-sm flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-red-500" />
+                    {a.itemName}
+                  </div>
+                  <div className="text-xs text-gray-500 mt-1">{CAT_LABELS[a.category] || a.category}</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-red-600 font-bold">{a.currentStock} {a.unit}</div>
+                  <div className="text-xs text-gray-400">न्यूनतम: {a.minStock} {a.unit}</div>
+                  <div className="text-xs text-red-500">कमी: {a.deficit} {a.unit}</div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

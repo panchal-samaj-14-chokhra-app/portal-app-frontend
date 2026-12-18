@@ -312,3 +312,150 @@ export const getStockSummary = async () => {
   const { data } = await request.get("/inventory/dashboard")
   return data.data
 }
+
+// ── Scan ────────────────────────────────────────────────────────
+export type ScanResult = {
+  type: "location" | "inventory" | "asset" | "blank_barcode"
+  data: any
+}
+
+export const scanBarcode = async (barcode: string): Promise<ScanResult> => {
+  const { data } = await request.get(`/inventory/scan/${encodeURIComponent(barcode)}`)
+  return data.data
+}
+
+// ── Stock Balance ───────────────────────────────────────────────
+export type StockBalanceItem = {
+  itemId: string
+  itemName: string
+  category: string
+  unit: string
+  minStock: number
+  inQty: number
+  outQty: number
+  balance: number
+  totalValue: number
+  isLow: boolean
+}
+
+export const getStockBalance = async (filters?: { locationId?: string; category?: string }): Promise<StockBalanceItem[]> => {
+  const params = new URLSearchParams()
+  if (filters?.locationId) params.set("locationId", filters.locationId)
+  if (filters?.category) params.set("category", filters.category)
+  const { data } = await request.get(`/inventory/stock-balance?${params.toString()}`)
+  return data.data
+}
+
+// ── Low Stock Alerts ────────────────────────────────────────────
+export type LowStockAlert = {
+  itemId: string
+  itemName: string
+  category: string
+  unit: string
+  minStock: number
+  currentStock: number
+  deficit: number
+}
+
+export const getLowStockAlerts = async (): Promise<LowStockAlert[]> => {
+  const { data } = await request.get("/inventory/low-stock-alerts")
+  return data.data
+}
+
+// ── Transfers ───────────────────────────────────────────────────
+export type InventoryTransfer = {
+  id: string
+  transferNumber: string
+  inwardId: string
+  itemId: string
+  itemName: string
+  quantity: number
+  fromLocationId: string
+  fromLocationName: string
+  toLocationId: string
+  toLocationName: string
+  reason: string | null
+  staffName: string | null
+  transferDate: string
+  createdAt: string
+}
+
+export const createTransfer = async (payload: {
+  inwardId: string
+  toLocationId: string
+  quantity?: number
+  reason?: string
+}): Promise<InventoryTransfer> => {
+  const { data } = await request.post("/inventory/transfers", payload)
+  return data.data
+}
+
+export const listTransfers = async (filters?: { itemId?: string; locationId?: string; page?: number; limit?: number }): Promise<PaginatedResponse<InventoryTransfer>> => {
+  const params = new URLSearchParams()
+  if (filters?.itemId) params.set("itemId", filters.itemId)
+  if (filters?.locationId) params.set("locationId", filters.locationId)
+  if (filters?.page) params.set("page", String(filters.page))
+  if (filters?.limit) params.set("limit", String(filters.limit))
+  const { data } = await request.get(`/inventory/transfers?${params.toString()}`)
+  return data.data
+}
+
+// ── Stock Audit ─────────────────────────────────────────────────
+export type StockAuditItem = {
+  id: string
+  inwardId: string
+  itemId: string
+  itemName: string
+  expectedQty: number
+  foundQty: number
+  status: "pending" | "found" | "missing" | "extra"
+  scannedAt: string | null
+  note: string | null
+}
+
+export type StockAudit = {
+  id: string
+  auditNumber: string
+  locationId: string
+  locationName: string
+  status: "in_progress" | "completed"
+  totalExpected: number
+  totalFound: number
+  totalMissing: number
+  totalExtra: number
+  note: string | null
+  staffName: string | null
+  completedAt: string | null
+  createdAt: string
+  items: StockAuditItem[]
+}
+
+export const createAudit = async (payload: { locationId: string; note?: string }): Promise<StockAudit> => {
+  const { data } = await request.post("/inventory/audits", payload)
+  return data.data
+}
+
+export const listAudits = async (filters?: { locationId?: string; status?: string; page?: number; limit?: number }): Promise<PaginatedResponse<StockAudit>> => {
+  const params = new URLSearchParams()
+  if (filters?.locationId) params.set("locationId", filters.locationId)
+  if (filters?.status) params.set("status", filters.status)
+  if (filters?.page) params.set("page", String(filters.page))
+  if (filters?.limit) params.set("limit", String(filters.limit))
+  const { data } = await request.get(`/inventory/audits?${params.toString()}`)
+  return data.data
+}
+
+export const getAudit = async (id: string): Promise<StockAudit> => {
+  const { data } = await request.get(`/inventory/audits/${id}`)
+  return data.data
+}
+
+export const scanAuditItem = async (auditId: string, payload: { inwardId: string; foundQty?: number; note?: string }): Promise<StockAuditItem> => {
+  const { data } = await request.post(`/inventory/audits/${auditId}/scan`, payload)
+  return data.data
+}
+
+export const completeAudit = async (id: string): Promise<StockAudit> => {
+  const { data } = await request.post(`/inventory/audits/${id}/complete`)
+  return data.data
+}
