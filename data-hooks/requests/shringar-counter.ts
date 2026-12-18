@@ -28,11 +28,17 @@ export type ShringarCounterResponse = {
   transactionRef?: string | null
 }
 
+export type ShringarTypeInfo = {
+  label: string
+  amount: number
+}
+
 export type ShringarCounterInfo = {
   data: ShringarAvailability
   slots: ShringarSlot[]
   slotLabels: Record<string, string>
   amount: number
+  shringarTypes: Record<string, ShringarTypeInfo>
 }
 
 export const getCounterAvailability = async (): Promise<ShringarCounterInfo> => {
@@ -50,6 +56,7 @@ export const createCounterShringarBooking = async (payload: {
   paymentStatus: string
   transactionRef?: string
   note?: string
+  shringarType?: string
 }): Promise<ShringarCounterResponse> => {
   const { data } = await request.post("/shringar/counter/bookings", payload)
   return data.data

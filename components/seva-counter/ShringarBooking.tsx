@@ -23,6 +23,8 @@ import {
   FileText,
   Landmark,
   QrCode,
+  Shirt,
+  User,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -54,7 +56,7 @@ function longLabel(s: string) {
   return `${d} ${MONTHS[m - 1]} ${y} (${WEEKDAYS_LONG[wd]})`
 }
 
-type Step = "SELECT_DATE" | "SELECT_SLOT" | "DEVOTEE" | "PAYMENT" | "CONFIRMATION"
+type Step = "SELECT_DATE" | "SELECT_SLOT" | "SELECT_TYPE" | "DEVOTEE" | "PAYMENT" | "CONFIRMATION"
 type SlotKey = "pratah" | "madhyantar"
 
 const SLOT_INFO: Record<SlotKey, { label: string; icon: typeof Sun; time: string }> = {
@@ -92,8 +94,10 @@ export default function ShringarBooking() {
   const [instrumentDate, setInstrumentDate] = useState("")
   const [confirmedBooking, setConfirmedBooking] = useState<ShringarCounterResponse | null>(null)
   const [showQr, setShowQr] = useState(false)
+  const [shringarType, setShringarType] = useState("")
 
-  const amount = info?.amount || 2100
+  const shringarTypes = info?.shringarTypes || { with_sadi: { label: "साड़ी सहित श्रृंगार", amount: 2100 }, without_sadi: { label: "निजी साड़ी श्रृंगार", amount: 1100 } }
+  const amount = shringarType && shringarTypes[shringarType] ? shringarTypes[shringarType].amount : (info?.amount || 2100)
   const slotLabels = info?.slotLabels || { pratah: "प्रातः दर्शन श्रृंगार", madhyantar: "मध्यान्तर श्रृंगार" }
 
   const months = useMemo(() => {
@@ -123,7 +127,7 @@ export default function ShringarBooking() {
 
   const handleSlotSelect = (slot: SlotKey) => {
     setSelectedSlot(slot)
-    setStep("DEVOTEE")
+    setStep("SELECT_TYPE")
   }
 
   const handleDevoteeSubmit = () => {
@@ -168,6 +172,7 @@ export default function ShringarBooking() {
         paymentMethod,
         paymentStatus: paymentStatus || "PENDING",
         transactionRef: buildRef(),
+        shringarType: shringarType || undefined,
       })
       setConfirmedBooking(booking)
       setStep("CONFIRMATION")
@@ -181,6 +186,7 @@ export default function ShringarBooking() {
     setStep("SELECT_DATE")
     setSelectedDate("")
     setSelectedSlot("")
+    setShringarType("")
     setName("")
     setPhone("")
     setEmail("")
@@ -193,6 +199,7 @@ export default function ShringarBooking() {
   const handlePrint = () => {
     if (!confirmedBooking) return
     const { printShringarReceipt } = require("@/lib/thermalReceipt")
+    const typeLabel = shringarType && shringarTypes[shringarType] ? shringarTypes[shringarType].label : undefined
     printShringarReceipt({
       date: confirmedBooking.date,
       slot: confirmedBooking.slot,
@@ -205,6 +212,7 @@ export default function ShringarBooking() {
       transactionRef,
       staffName: confirmedBooking.staffName,
       createdAt: confirmedBooking.createdAt,
+      shringarTypeLabel: typeLabel,
     }, slotLabels[confirmedBooking.slot || ""] || confirmedBooking.slot)
   }
 
@@ -242,7 +250,7 @@ export default function ShringarBooking() {
           <div className="flex items-center gap-3">
             <CalendarDays className="h-6 w-6 text-orange-600" />
             <h1 className="text-2xl font-bold">श्रृंगार बुकिंग</h1>
-            <Badge className="bg-orange-100 text-orange-700 border-orange-300">₹{fmtCurrency(amount)}</Badge>
+            <Badge className="bg-orange-100 text-orange-700 border-orange-300">₹{fmtCurrency(shringarTypes.without_sadi?.amount || 1100)} — ₹{fmtCurrency(shringarTypes.with_sadi?.amount || 2100)}</Badge>
           </div>
 
           <Card className="overflow-hidden border-orange-200">
@@ -377,7 +385,7 @@ export default function ShringarBooking() {
 
           {/* Info footer */}
           <p className="text-center text-sm text-muted-foreground">
-            प्रतिदिन 2 स्लॉट — प्रातः दर्शन और मध्यान्तर श्रृंगार | शुल्क: ₹{fmtCurrency(amount)}
+            प्रतिदिन 2 स्लॉट — प्रातः दर्शन और मध्यान्तर श्रृंगार | शुल्क: ₹{fmtCurrency(shringarTypes.without_sadi?.amount || 1100)} / ₹{fmtCurrency(shringarTypes.with_sadi?.amount || 2100)}
           </p>
         </div>
       </div>
@@ -432,7 +440,7 @@ export default function ShringarBooking() {
                     </div>
                     {isFree && (
                       <Badge className="bg-green-100 text-green-700 border-green-300">
-                        ₹{fmtCurrency(amount)}
+                        ₹{fmtCurrency(shringarTypes.without_sadi?.amount || 1100)}+
                       </Badge>
                     )}
                   </button>
@@ -446,6 +454,64 @@ export default function ShringarBooking() {
               onClick={() => { setSelectedDate(""); setStep("SELECT_DATE") }}
             >
               <ArrowLeft className="w-4 h-4 mr-2" /> कैलेंडर पर वापस जाएं
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // ── Step 1c: Shringar Type Selection ──
+  if (step === "SELECT_TYPE") {
+    return (
+      <div className="flex justify-center py-6 px-4">
+        <Card className="w-full max-w-md border-orange-200">
+          <CardHeader className="bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-t-lg">
+            <CardTitle className="text-lg font-bold">श्रृंगार प्रकार चुनें</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 p-5">
+            <div className="rounded-lg bg-orange-50 px-4 py-3 text-center border border-orange-200">
+              <CalendarDays size={18} className="inline mr-2 text-orange-600" />
+              <span className="font-semibold text-orange-800">{longLabel(selectedDate)}</span>
+              <span className="mx-2 text-orange-400">·</span>
+              <span className="font-medium text-orange-700">{slotLabels[selectedSlot]}</span>
+            </div>
+
+            <div className="space-y-3">
+              <p className="text-center text-sm font-medium text-gray-600">साड़ी का विकल्प चुनें:</p>
+              {Object.entries(shringarTypes).map(([key, typeInfo]) => {
+                const isWithSadi = key === "with_sadi"
+                const Icon = isWithSadi ? Shirt : User
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => { setShringarType(key); setStep("DEVOTEE") }}
+                    className="flex w-full items-center gap-4 rounded-xl border-2 border-orange-200 bg-orange-50 p-4 text-left transition min-h-[80px] hover:border-orange-500 hover:bg-orange-100 cursor-pointer active:scale-[0.98]"
+                  >
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-orange-600 text-white">
+                      <Icon size={26} />
+                    </span>
+                    <div className="flex-1">
+                      <p className="font-semibold text-orange-800 text-base">{typeInfo.label}</p>
+                      <p className="text-xs text-gray-600 mt-0.5">
+                        {isWithSadi ? "मंदिर की साड़ी से श्रृंगार" : "भक्त अपनी साड़ी लेकर आएंगे"}
+                      </p>
+                    </div>
+                    <Badge className="bg-green-100 text-green-700 border-green-300 text-base px-3 py-1">
+                      ₹{fmtCurrency(typeInfo.amount)}
+                    </Badge>
+                  </button>
+                )
+              })}
+            </div>
+
+            <Button
+              variant="outline"
+              className="w-full min-h-[44px]"
+              onClick={() => setStep("SELECT_SLOT")}
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" /> स्लॉट पर वापस जाएं
             </Button>
           </CardContent>
         </Card>
@@ -467,6 +533,11 @@ export default function ShringarBooking() {
               <Badge className="bg-blue-100 text-blue-700 border-blue-300">
                 {slotLabels[selectedSlot]}
               </Badge>
+              {shringarType && shringarTypes[shringarType] && (
+                <Badge className="bg-purple-100 text-purple-700 border-purple-300">
+                  {shringarTypes[shringarType].label}
+                </Badge>
+              )}
               <Badge className="bg-green-100 text-green-700 border-green-300">₹{fmtCurrency(amount)}</Badge>
             </div>
           </CardHeader>
@@ -503,7 +574,7 @@ export default function ShringarBooking() {
               />
             </div>
             <div className="flex gap-3 pt-4">
-              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("SELECT_SLOT")}>
+              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setStep("SELECT_TYPE")}>
                 <ArrowLeft className="w-4 h-4 mr-2" /> पीछे जाएं
               </Button>
               <Button
@@ -529,7 +600,9 @@ export default function ShringarBooking() {
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="text-center py-3 bg-orange-50 rounded-lg border border-orange-200">
-              <p className="text-sm text-muted-foreground">श्रृंगार बुकिंग राशि</p>
+              <p className="text-sm text-muted-foreground">
+                {shringarType && shringarTypes[shringarType] ? shringarTypes[shringarType].label : "श्रृंगार बुकिंग राशि"}
+              </p>
               <p className="text-2xl font-bold text-orange-700">₹{fmtCurrency(amount)}</p>
               <p className="text-xs text-muted-foreground mt-1">
                 {longLabel(selectedDate)} — {slotLabels[selectedSlot]}
@@ -676,6 +749,7 @@ export default function ShringarBooking() {
                   email: email.trim() || undefined,
                   paymentMethod: "UPI", paymentStatus: "PAID",
                   transactionRef: `QR | ${data.orderId}`,
+                  shringarType: shringarType || undefined,
                 })
                 setConfirmedBooking(booking)
                 setStep("CONFIRMATION")
