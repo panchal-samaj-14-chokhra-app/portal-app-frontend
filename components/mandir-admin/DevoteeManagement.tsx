@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { format } from "date-fns"
 import {
-  Search, ChevronLeft, ChevronRight, Users, IndianRupee, Package, Phone, MapPin, ChevronDown, ChevronUp,
+  Search, ChevronLeft, ChevronRight, Users, IndianRupee, Package, Phone, MapPin, ChevronDown, ChevronUp, Globe,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -74,6 +74,7 @@ export default function DevoteeManagement() {
                     <th className="px-3 py-2 text-left">मोबाइल</th>
                     <th className="px-3 py-2 text-left">पता</th>
                     <th className="px-3 py-2 text-center">नकद दान</th>
+                    <th className="px-3 py-2 text-center">ऑनलाइन दान</th>
                     <th className="px-3 py-2 text-center">वस्तु दान</th>
                     <th className="px-3 py-2 text-right">कुल राशि</th>
                     <th className="px-3 py-2 text-center">विवरण</th>
@@ -91,7 +92,7 @@ export default function DevoteeManagement() {
                   ))}
                   {!data?.items.length && (
                     <tr>
-                      <td colSpan={8} className="text-center py-8 text-gray-400">
+                      <td colSpan={9} className="text-center py-8 text-gray-400">
                         कोई भक्त नहीं मिला
                       </td>
                     </tr>
@@ -123,7 +124,7 @@ export default function DevoteeManagement() {
 function DevoteeRow({ devotee: d, index, isExpanded, onToggle }: {
   devotee: Devotee; index: number; isExpanded: boolean; onToggle: () => void
 }) {
-  const totalDonations = d.cashDonations.length + d.physicalDonations.length
+  const grandTotal = (d.totalCash || 0) + (d.totalOnline || 0)
 
   return (
     <>
@@ -148,6 +149,13 @@ function DevoteeRow({ devotee: d, index, isExpanded, onToggle }: {
           ) : "—"}
         </td>
         <td className="px-3 py-2 text-center">
+          {d.onlineDonations?.length > 0 ? (
+            <Badge variant="outline" className="text-purple-700 border-purple-300">
+              {d.onlineDonations.length} बार
+            </Badge>
+          ) : "—"}
+        </td>
+        <td className="px-3 py-2 text-center">
           {d.physicalDonations.length > 0 ? (
             <Badge variant="outline" className="text-blue-700 border-blue-300">
               {d.physicalDonations.length} बार
@@ -155,7 +163,7 @@ function DevoteeRow({ devotee: d, index, isExpanded, onToggle }: {
           ) : "—"}
         </td>
         <td className="px-3 py-2 text-right font-semibold text-orange-700">
-          ₹{d.totalCash.toLocaleString("en-IN")}
+          ₹{grandTotal.toLocaleString("en-IN")}
         </td>
         <td className="px-3 py-2 text-center">
           <Button size="sm" variant="ghost" className="h-7 w-7 p-0">
@@ -165,8 +173,8 @@ function DevoteeRow({ devotee: d, index, isExpanded, onToggle }: {
       </tr>
       {isExpanded && (
         <tr>
-          <td colSpan={8} className="bg-orange-50/30 px-6 py-3">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <td colSpan={9} className="bg-orange-50/30 px-6 py-3">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {d.cashDonations.length > 0 && (
                 <div>
                   <h4 className="text-xs font-semibold text-green-700 mb-2 flex items-center gap-1">
@@ -184,6 +192,26 @@ function DevoteeRow({ devotee: d, index, isExpanded, onToggle }: {
                   </div>
                   <div className="text-xs text-right mt-1 font-semibold text-green-700">
                     कुल: ₹{d.totalCash.toLocaleString("en-IN")}
+                  </div>
+                </div>
+              )}
+              {d.onlineDonations?.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-semibold text-purple-700 mb-2 flex items-center gap-1">
+                    <Globe className="h-3 w-3" /> ऑनलाइन दान ({d.onlineDonations.length})
+                  </h4>
+                  <div className="space-y-1">
+                    {d.onlineDonations.map((o, i) => (
+                      <div key={i} className="flex justify-between text-xs bg-white rounded px-2 py-1 border border-purple-100">
+                        <span className="text-gray-600">
+                          {format(new Date(o.date), "dd/MM/yyyy")} — {o.source}
+                        </span>
+                        <span className="font-medium text-purple-700">₹{o.amount.toLocaleString("en-IN")}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="text-xs text-right mt-1 font-semibold text-purple-700">
+                    कुल: ₹{d.totalOnline.toLocaleString("en-IN")}
                   </div>
                 </div>
               )}

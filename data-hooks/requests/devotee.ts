@@ -7,6 +7,13 @@ export type CashDonationEntry = {
   receipt: string
 }
 
+export type OnlineDonationEntry = {
+  amount: number
+  date: string
+  orderId: string
+  source: string
+}
+
 export type PhysicalDonationEntry = {
   items: string
   quantity: number
@@ -19,8 +26,10 @@ export type Devotee = {
   phone: string
   address: string
   cashDonations: CashDonationEntry[]
+  onlineDonations: OnlineDonationEntry[]
   physicalDonations: PhysicalDonationEntry[]
   totalCash: number
+  totalOnline: number
   totalPhysicalItems: number
 }
 

@@ -1,19 +1,23 @@
 "use client";
-import { useState } from "react"
+import { useState, Suspense } from "react"
 import { useSession, signOut } from "next-auth/react"
 import Image from "next/image"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import {
   LogOut, Landmark, Menu, ClipboardList, Wallet, Building2, ChevronDown,
   ArrowRightLeft, UserCircle, LayoutDashboard, ShieldCheck, FileBarChart,
   IndianRupee, Calendar, ShoppingBag, Sparkles, UtensilsCrossed, CalendarDays,
   HandCoins, FileText, CreditCard, Package, ShoppingCart, QrCode, Users,
   Heart, Monitor, BarChart3, ScrollText, Bell, Globe, Camera, Settings, Archive,
-  Gift, Clock, BookOpen, Banknote,
+  Gift, Clock, BookOpen, Banknote, Radio, Megaphone, MessageSquare, Star,
+  Newspaper, PartyPopper, Image as ImageIcon, Eye, PenLine, AlertTriangle, Mail,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import ProfileDialog from "@/components/seva-counter/ProfileDialog"
 
 import {
@@ -33,6 +37,7 @@ type SidebarEntry = NavItem | NavGroup
 
 const SIDEBAR: SidebarEntry[] = [
   { href: "/mandir-admin/financial-dashboard", label: "डैशबोर्ड 360°", icon: LayoutDashboard },
+  { href: "/mandir-admin/bookings", label: "बुकिंग एक्टिविटी", icon: CalendarDays },
   {
     group: "दान प्रबंधन",
     icon: HandCoins,
@@ -60,7 +65,6 @@ const SIDEBAR: SidebarEntry[] = [
       { href: "/mandir-admin/vouchers", label: "वाउचर", icon: FileText },
     ],
   },
-  { href: "/mandir-admin/bookings", label: "बुकिंग हिस्ट्री", icon: CalendarDays },
   {
     group: "लेखा-जोखा",
     icon: BookOpen,
@@ -84,12 +88,42 @@ const SIDEBAR: SidebarEntry[] = [
     ],
   },
   {
-    group: "PEOPLE & COUNTERS",
+    group: "दर्शन",
+    icon: Eye,
+    items: [
+      { href: "/mandir-admin/mandir?section=live-darshan", label: "लाइव दर्शन", icon: Radio },
+      { href: "/mandir-admin/mandir?section=aaj-ke-darshan", label: "आज के दर्शन", icon: Camera },
+    ],
+  },
+  {
+    group: "संचार",
+    icon: Megaphone,
+    items: [
+      { href: "/mandir-admin/mandir?section=blogs", label: "ब्लॉग", icon: PenLine },
+      { href: "/mandir-admin/mandir?section=press-release", label: "प्रेस विज्ञप्ति", icon: Newspaper },
+      { href: "/mandir-admin/mandir?section=events", label: "कार्यक्रम", icon: CalendarDays },
+      { href: "/mandir-admin/mandir?section=festivals", label: "त्योहार", icon: PartyPopper },
+      { href: "/mandir-admin/mandir?section=aarti-stuti", label: "आरती एवं स्तुति", icon: BookOpen },
+      { href: "/mandir-admin/mandir?section=gallery", label: "गैलरी फ़ोटो", icon: ImageIcon },
+      { href: "/mandir-admin/mandir?section=recent-visits", label: "विशिष्ट अतिथि", icon: Star },
+    ],
+  },
+  {
+    group: "जन सम्पर्क",
+    icon: MessageSquare,
+    items: [
+      { href: "/mandir-admin/mandir?section=order-book", label: "आदेश पुस्तिका", icon: FileText },
+      { href: "/mandir-admin/mandir?section=grievances", label: "शिकायत निवारण", icon: AlertTriangle },
+      { href: "/mandir-admin/mandir?section=testimonials", label: "भक्तों के अनुभव", icon: Heart },
+      { href: "/mandir-admin/mandir?section=subscribers", label: "सदस्य / ईमेल", icon: Mail },
+    ],
+  },
+  {
+    group: "भक्त एवं कार्यकर्ता",
     icon: Users,
     items: [
       { href: "/mandir-admin/devotees", label: "भक्त सूची", icon: Heart },
-      { href: "/mandir-admin/duty-register", label: "Staff & Employee", icon: ClipboardList },
-      { href: "/mandir-admin/roles", label: "Roles & Permissions", icon: ShieldCheck },
+      { href: "/mandir-admin/duty-register", label: "कार्यकर्ता / कर्मचारी", icon: ClipboardList },
     ],
   },
   {
@@ -102,12 +136,11 @@ const SIDEBAR: SidebarEntry[] = [
     ],
   },
   {
-    group: "WEBSITE & SYSTEM",
+    group: "वेबसाइट एवं सिस्टम",
     icon: Globe,
     items: [
-      { href: "/mandir-admin/mandir", label: "Website Management", icon: Globe },
-      { href: "/mandir-admin/gallery", label: "Gallery & Darshan", icon: Camera },
-      { href: "/mandir-admin/settings", label: "System Settings", icon: Settings },
+      { href: "/mandir-admin/mandir", label: "वेबसाइट प्रबंधन", icon: Globe },
+      { href: "/mandir-admin/settings", label: "सिस्टम सेटिंग", icon: Settings },
     ],
   },
 ]
@@ -214,14 +247,34 @@ function SidebarNav({
   )
 }
 
-export default function MandirAdminLayout({ children }: { children: React.ReactNode }) {
+export default function MandirAdminLayoutWrapper({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense>
+      <MandirAdminLayout>{children}</MandirAdminLayout>
+    </Suspense>
+  )
+}
+
+function MandirAdminLayout({ children }: { children: React.ReactNode }) {
   const { data: userData } = useSession()
   const pathname = usePathname()
+  const searchParams = useSearchParams()
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
+  const isActive = (href: string) => {
+    if (href.includes("?")) {
+      const [path, qs] = href.split("?")
+      const params = new URLSearchParams(qs)
+      if (pathname !== path && !pathname.startsWith(`${path}/`)) return false
+      for (const [k, v] of params.entries()) {
+        if (searchParams.get(k) !== v) return false
+      }
+      return true
+    }
+    return pathname === href || pathname.startsWith(`${href}/`)
+  }
 
   const handleLogoutClick = () => setShowLogoutConfirm(true)
   const handleLogoutConfirm = () => {
@@ -233,125 +286,126 @@ export default function MandirAdminLayout({ children }: { children: React.ReactN
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-orange-100">
       {/* Header */}
-      <header className="bg-gradient-to-r from-orange-500 to-orange-600 shadow-lg">
-        <div className="w-full px-3 sm:px-4 lg:px-6 py-4 sm:py-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2 sm:space-x-4 min-w-0 flex-1">
-              {/* Mobile Menu Button */}
-              <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-                <SheetTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="md:hidden bg-white/10 border-white/20 text-white hover:bg-white/20 flex-shrink-0"
-                  >
-                    <Menu className="w-5 h-5" />
-                  </Button>
-                </SheetTrigger>
-                <SheetContent side="left" className="w-80 bg-white p-0">
-                  <div className="flex flex-col h-full">
-                    <div className="p-6 border-b bg-gradient-to-r from-orange-500 to-orange-600">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-3">
-                          <Image
-                            src="/images/main-logo.png"
-                            alt="Panchal Samaj Logo"
-                            width={40}
-                            height={40}
-                            className="rounded-full shadow-lg"
-                          />
-                          <div>
-                            <h2 className="text-white font-bold text-lg">श्री त्रिपुरा सुंदरी मंदिर</h2>
-                            <p className="text-orange-100 text-sm">मंदिर एडमिन पैनल</p>
-                          </div>
-                        </div>
+      <header className="bg-gradient-to-r from-orange-500 to-orange-600 shadow-md print:hidden">
+        <div className="flex h-14 items-center justify-between px-3 sm:px-4">
+          {/* Left: Mobile menu + Logo + Title */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <SheetTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="md:hidden bg-white/10 text-white hover:bg-white/20 flex-shrink-0"
+                >
+                  <Menu className="w-5 h-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-80 bg-white p-0">
+                <div className="flex flex-col h-full">
+                  <div className="p-5 border-b bg-gradient-to-r from-orange-500 to-orange-600">
+                    <div className="flex items-center gap-3">
+                      <Image
+                        src="/images/main-logo.png"
+                        alt="Logo"
+                        width={36}
+                        height={36}
+                        className="rounded-full shadow"
+                      />
+                      <div>
+                        <h2 className="text-white font-bold">श्री त्रिपुरा सुंदरी मंदिर</h2>
+                        <p className="text-orange-100 text-xs">मंदिर ERP</p>
                       </div>
                     </div>
-                    <nav className="flex-1 p-4">
-                      <SidebarNav
-                        entries={SIDEBAR}
-                        isActive={isActive}
-                        onLinkClick={() => setMobileMenuOpen(false)}
-                      />
-                    </nav>
-                    <div className="p-4 border-t space-y-2">
-                      <Button
-                        onClick={() => { setMobileMenuOpen(false); setShowProfile(true) }}
-                        variant="outline"
-                        className="w-full justify-start text-orange-700 border-orange-200 hover:bg-orange-50 bg-transparent"
-                      >
-                        <UserCircle className="w-4 h-4 mr-3" />
-                        मेरी प्रोफ़ाइल
-                      </Button>
-                      <Link href="/seva-counter" onClick={() => setMobileMenuOpen(false)}>
-                        <Button
-                          variant="outline"
-                          className="w-full justify-start text-orange-700 border-orange-200 hover:bg-orange-50 bg-transparent"
-                        >
-                          <ArrowRightLeft className="w-4 h-4 mr-3" />
-                          सेवा काउंटर पर जाएं
-                        </Button>
-                      </Link>
-                      <Button
-                        onClick={handleLogoutClick}
-                        variant="outline"
-                        className="w-full justify-start text-red-600 border-red-200 hover:bg-red-50 bg-transparent"
-                      >
-                        <LogOut className="w-4 h-4 mr-3" />
-                        लॉगआउट
-                      </Button>
-                    </div>
                   </div>
-                </SheetContent>
-              </Sheet>
+                  <nav className="flex-1 p-4 overflow-y-auto">
+                    <SidebarNav
+                      entries={SIDEBAR}
+                      isActive={isActive}
+                      onLinkClick={() => setMobileMenuOpen(false)}
+                    />
+                  </nav>
+                  <div className="p-4 border-t space-y-2">
+                    <Button
+                      onClick={() => { setMobileMenuOpen(false); setShowProfile(true) }}
+                      variant="outline"
+                      className="w-full justify-start text-orange-700 border-orange-200 hover:bg-orange-50 bg-transparent min-h-[44px]"
+                    >
+                      <UserCircle className="w-4 h-4 mr-3" />
+                      मेरी प्रोफ़ाइल
+                    </Button>
+                    <Link href="/seva-counter" onClick={() => setMobileMenuOpen(false)}>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start text-orange-700 border-orange-200 hover:bg-orange-50 bg-transparent min-h-[44px]"
+                      >
+                        <ArrowRightLeft className="w-4 h-4 mr-3" />
+                        सेवा काउंटर पर जाएं
+                      </Button>
+                    </Link>
+                    <Button
+                      onClick={handleLogoutClick}
+                      variant="outline"
+                      className="w-full justify-start text-red-600 border-red-200 hover:bg-red-50 bg-transparent min-h-[44px]"
+                    >
+                      <LogOut className="w-4 h-4 mr-3" />
+                      लॉगआउट
+                    </Button>
+                  </div>
+                </div>
+              </SheetContent>
+            </Sheet>
 
-              <Image
-                src="/images/main-logo.png"
-                alt="Panchal Samaj Logo"
-                width={40}
-                height={40}
-                className="sm:w-[50px] sm:h-[50px] rounded-full shadow-lg flex-shrink-0"
-              />
-              <div className="min-w-0 flex-1">
-                <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-white truncate">
-                  श्री त्रिपुरा सुंदरी मंदिर - मंदिर एडमिन
-                </h1>
-                <p className="text-orange-100 text-xs sm:text-sm truncate">स्वागत है, {userData?.user?.name}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <Link href="/seva-counter">
-                <Button
-                  variant="outline"
-                  className="bg-white/10 border-white/20 text-white hover:bg-white/20 flex text-sm"
-                >
-                  <ArrowRightLeft className="w-4 h-4 sm:mr-2" />
-                  <span className="hidden sm:inline">सेवा काउंटर</span>
-                </Button>
-              </Link>
-              <button
-                onClick={() => setShowProfile(true)}
-                className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-white hover:bg-white/20 transition"
-              >
-                <UserCircle className="w-4 h-4" />
-                <span className="hidden sm:inline text-sm truncate max-w-[120px]">
-                  {userData?.user?.name}
-                </span>
-              </button>
+            <Image
+              src="/images/main-logo.png"
+              alt="Logo"
+              width={36}
+              height={36}
+              className="rounded-full shadow flex-shrink-0"
+            />
+            <h1 className="text-white font-bold text-base sm:text-lg truncate">
+              श्री त्रिपुरा सुंदरी मंदिर — मंदिर ERP
+            </h1>
+          </div>
+
+          {/* Right: Seva counter + Profile dropdown */}
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <Link href="/seva-counter">
               <Button
-                onClick={handleLogoutClick}
                 variant="ghost"
-                size="icon"
-                className="bg-white/10 text-white hover:bg-white/20"
+                size="sm"
+                className="bg-white/10 text-white hover:bg-white/20 text-sm"
               >
-                <LogOut className="w-4 h-4" />
+                <ArrowRightLeft className="w-4 h-4 sm:mr-1.5" />
+                <span className="hidden sm:inline">सेवा काउंटर</span>
               </Button>
-            </div>
+            </Link>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-white hover:bg-white/20 transition">
+                  <UserCircle className="w-4 h-4" />
+                  <span className="hidden sm:inline text-sm truncate max-w-[120px]">
+                    {userData?.user?.name}
+                  </span>
+                  <ChevronDown className="w-3 h-3 opacity-70" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onClick={() => setShowProfile(true)} className="cursor-pointer">
+                  <UserCircle className="w-4 h-4 mr-2" />
+                  मेरी प्रोफ़ाइल
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleLogoutClick} className="cursor-pointer text-red-600 focus:text-red-600">
+                  <LogOut className="w-4 h-4 mr-2" />
+                  लॉगआउट
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </header>
 
-      <div className="flex min-h-[calc(100vh-5rem)]">
+      <div className="flex min-h-[calc(100vh-3.5rem)]">
         {/* Desktop Sidebar */}
         <aside className="hidden md:flex md:flex-col w-60 shrink-0 bg-white border-r shadow-sm sticky top-0 h-screen overflow-hidden">
           <nav className="flex-1 px-3 py-4 overflow-y-auto">

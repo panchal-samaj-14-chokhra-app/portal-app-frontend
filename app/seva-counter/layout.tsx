@@ -13,9 +13,13 @@ import {
   UserCircle,
   Wallet,
   ArrowRightLeft,
+  ChevronDown,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -127,7 +131,7 @@ export default function SevaCounterLayout({
                         className="w-full justify-start text-orange-700 border-orange-200 hover:bg-orange-50 bg-transparent min-h-[44px]"
                       >
                         <ArrowRightLeft className="h-4 w-4 mr-3" />
-                        मंदिर एडमिन पर जाएं
+                        मंदिर ERP पर जाएं
                       </Button>
                     </Link>
                     <Button
@@ -187,7 +191,7 @@ export default function SevaCounterLayout({
             })}
           </nav>
 
-          {/* Right: Switch + Profile + Logout */}
+          {/* Right: Switch + Profile dropdown */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <Link href="/mandir-admin/mandir">
               <Button
@@ -196,26 +200,31 @@ export default function SevaCounterLayout({
                 className="bg-white/10 text-white hover:bg-white/20 text-sm"
               >
                 <ArrowRightLeft className="h-4 w-4 sm:mr-1.5" />
-                <span className="hidden sm:inline">मंदिर एडमिन</span>
+                <span className="hidden sm:inline">मंदिर ERP</span>
               </Button>
             </Link>
-            <button
-              onClick={() => setShowProfile(true)}
-              className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-white hover:bg-white/20 transition"
-            >
-              <UserCircle className="h-4 w-4" />
-              <span className="hidden sm:inline text-sm truncate max-w-[120px]">
-                {session?.user?.name}
-              </span>
-            </button>
-            <Button
-              onClick={() => setShowLogoutConfirm(true)}
-              variant="ghost"
-              size="icon"
-              className="bg-white/10 text-white hover:bg-white/20"
-            >
-              <LogOut className="h-4 w-4" />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-white hover:bg-white/20 transition">
+                  <UserCircle className="h-4 w-4" />
+                  <span className="hidden sm:inline text-sm truncate max-w-[120px]">
+                    {session?.user?.name}
+                  </span>
+                  <ChevronDown className="w-3 h-3 opacity-70" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onClick={() => setShowProfile(true)} className="cursor-pointer">
+                  <UserCircle className="w-4 h-4 mr-2" />
+                  मेरी प्रोफ़ाइल
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setShowLogoutConfirm(true)} className="cursor-pointer text-red-600 focus:text-red-600">
+                  <LogOut className="w-4 h-4 mr-2" />
+                  लॉगआउट
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </header>
