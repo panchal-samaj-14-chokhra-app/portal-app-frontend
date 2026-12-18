@@ -581,7 +581,10 @@ function AddOpeningDialog({ boxes, onClose, qc }: { boxes: DonationBox[]; onClos
 // ── Printable Document ──────────────────────────────────────────
 function PrintableDocument({ opening: op, onClose }: { opening: BoxOpening; onClose: () => void }) {
   const handlePrint = () => {
+    const el = document.getElementById("print-peti-form")
+    if (el) el.style.display = "block"
     window.print()
+    setTimeout(() => { if (el) el.style.display = "none" }, 500)
   }
 
   const denominations = op.denominations || {}
@@ -610,12 +613,12 @@ function PrintableDocument({ opening: op, onClose }: { opening: BoxOpening; onCl
         </DialogContent>
       </Dialog>
 
-      <div className="hidden print:block print-document" style={{ fontFamily: "serif", padding: "15mm", fontSize: "13px", lineHeight: 1.6 }}>
+      <div id="print-peti-form" style={{ display: "none", fontFamily: "serif", padding: "10mm", fontSize: "13px", lineHeight: 1.6 }}>
         <style>{`
           @media print {
-            body > *:not(.print-document) { display: none !important; }
-            .print-document { display: block !important; position: fixed; top: 0; left: 0; width: 100%; z-index: 99999; background: white; }
-            @page { margin: 10mm; }
+            body > * { display: none !important; }
+            #print-peti-form { display: block !important; position: absolute; top: 0; left: 0; width: 100%; background: white; }
+            @page { margin: 10mm; size: A4; }
           }
         `}</style>
 
@@ -624,12 +627,16 @@ function PrintableDocument({ opening: op, onClose }: { opening: BoxOpening; onCl
           मंदिर श्री त्रिपुरासुंदरी व्यवस्थापक मंडल पंचाल समाज चौदह चोखरा
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px", fontSize: "13px" }}>
-          <div style={{ background: "#f5e6d0", padding: "4px 12px", fontWeight: "bold", border: "1px solid #333" }}>मासिक बैठक नोट सिक्का पर्ची</div>
-          <div style={{ border: "1px solid #333", padding: "4px 12px" }}>
-            <strong>दिनांक :</strong> {format(new Date(op.openingDate), "dd / MM / yyyy")}
-          </div>
-        </div>
+        <table style={{ width: "100%", marginBottom: "12px", fontSize: "13px" }}>
+          <tbody>
+            <tr>
+              <td style={{ background: "#f5e6d0", padding: "4px 12px", fontWeight: "bold", border: "1px solid #333" }}>मासिक बैठक नोट सिक्का पर्ची</td>
+              <td style={{ border: "1px solid #333", padding: "4px 12px", textAlign: "right" }}>
+                <strong>दिनांक :</strong> {format(new Date(op.openingDate), "dd / MM / yyyy")}
+              </td>
+            </tr>
+          </tbody>
+        </table>
 
         <div style={{ marginBottom: "4px", fontSize: "12px" }}>
           <strong>पेटी:</strong> {op.box?.name || "—"} {op.box?.location ? `(${op.box.location})` : ""} &nbsp;&nbsp; <strong>क्रमांक:</strong> {op.openingNumber}
@@ -729,14 +736,18 @@ function PrintableDocument({ opening: op, onClose }: { opening: BoxOpening; onCl
         )}
 
         {/* Signatures — matching physical form: अध्यक्ष and कोषाध्यक्ष */}
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: "40px", fontSize: "13px" }}>
-          <div style={{ textAlign: "center" }}>
-            <div style={{ borderTop: "1px solid #333", width: "180px", paddingTop: "4px" }}>हस्ताक्षर अध्यक्ष</div>
-          </div>
-          <div style={{ textAlign: "center" }}>
-            <div style={{ borderTop: "1px solid #333", width: "180px", paddingTop: "4px" }}>हस्ताक्षर कोषाध्यक्ष</div>
-          </div>
-        </div>
+        <table style={{ width: "100%", marginTop: "40px", fontSize: "13px" }}>
+          <tbody>
+            <tr>
+              <td style={{ textAlign: "center", width: "50%" }}>
+                <div style={{ borderTop: "1px solid #333", width: "180px", paddingTop: "4px", margin: "0 auto" }}>हस्ताक्षर अध्यक्ष</div>
+              </td>
+              <td style={{ textAlign: "center", width: "50%" }}>
+                <div style={{ borderTop: "1px solid #333", width: "180px", paddingTop: "4px", margin: "0 auto" }}>हस्ताक्षर कोषाध्यक्ष</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </>
   )
