@@ -104,6 +104,7 @@ export default function ShringarBookings() {
   const [statusFilter, setStatusFilter] = useState("active")
   const [scope, setScope] = useState<"upcoming" | "all">("upcoming")
   const [paymentFilter, setPaymentFilter] = useState<"all" | "paid" | "unpaid">("all")
+  const [sourceFilter, setSourceFilter] = useState<"all" | "website" | "admin" | "counter">("all")
   const [shringarDateFrom, setShringarDateFrom] = useState("")
   const [shringarDateTo, setShringarDateTo] = useState("")
   const [bookingDateFrom, setBookingDateFrom] = useState("")
@@ -146,6 +147,7 @@ export default function ShringarBookings() {
         if (paymentFilter === "unpaid") return b.paymentStatus !== "PAID" && b.status !== "blocked"
         return true
       })
+      .filter((b) => sourceFilter === "all" || b.source === sourceFilter)
       .filter((b) => {
         if (shringarDateFrom && b.date < shringarDateFrom) return false
         if (shringarDateTo && b.date > shringarDateTo) return false
@@ -158,7 +160,7 @@ export default function ShringarBookings() {
         if (bookingDateTo && created > bookingDateTo) return false
         return true
       })
-  }, [bookings, q, statusFilter, scope, today, paymentFilter, shringarDateFrom, shringarDateTo, bookingDateFrom, bookingDateTo])
+  }, [bookings, q, statusFilter, scope, today, paymentFilter, sourceFilter, shringarDateFrom, shringarDateTo, bookingDateFrom, bookingDateTo])
 
   const hasDateFilters = shringarDateFrom || shringarDateTo || bookingDateFrom || bookingDateTo
   const clearDateFilters = () => {
@@ -389,6 +391,12 @@ export default function ShringarBookings() {
                   <option value="all">सभी भुगतान</option>
                   <option value="paid">भुगतान सफल</option>
                   <option value="unpaid">भुगतान बाकी</option>
+                </select>
+                <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value as any)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="स्रोत">
+                  <option value="all">सभी स्रोत</option>
+                  <option value="website">वेबसाइट</option>
+                  <option value="admin">एडमिन</option>
+                  <option value="counter">सेवा काउंटर</option>
                 </select>
                 <select value={scope} onChange={(e) => setScope(e.target.value as "upcoming" | "all")} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="अवधि">
                   <option value="upcoming">आगामी तिथियाँ</option>
