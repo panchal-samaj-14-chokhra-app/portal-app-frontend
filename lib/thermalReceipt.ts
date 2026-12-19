@@ -91,7 +91,13 @@ function printThermalReceipt(title: string, body: string, staffName?: string, ex
   if (!win) return
   win.document.write(html)
   win.document.close()
-  setTimeout(() => { win.print(); win.close() }, 350)
+  setTimeout(() => {
+    const h = win.document.body.scrollHeight
+    const style = win.document.createElement("style")
+    style.textContent = `@page { size: 72mm ${h}px; margin: 0; }`
+    win.document.head.appendChild(style)
+    setTimeout(() => { win.print(); win.close() }, 100)
+  }, 350)
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
