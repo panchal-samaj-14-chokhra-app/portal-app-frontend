@@ -473,7 +473,7 @@ export default function ShringarBookings() {
                           <td className="p-2.5 font-medium">{b.amount ? `₹${Number(b.amount).toLocaleString("en-IN")}` : b.status !== "blocked" && b.source === "website" ? <span className="text-gray-400">भुगतान नहीं</span> : "—"}</td>
                           <td className="p-2.5">
                             <span className="text-xs text-gray-500">{SOURCE_LABELS[b.source] || b.source}</span>
-                            {b.source === "counter" && b.staffName && (
+                            {b.staffName && (
                               <span className="mt-0.5 block text-[11px] text-orange-600">{b.staffName}</span>
                             )}
                           </td>
@@ -648,7 +648,7 @@ function ReceiptDialog({ booking: b, onClose }: { booking: Booking; onClose: () 
       ${b.paidAt ? `<div class="row"><span class="label">भुगतान तिथि:</span><span class="value">${new Date(b.paidAt).toLocaleString("hi-IN")}</span></div>` : ""}
       <div class="divider"></div>
       <div class="row"><span class="label">स्रोत:</span><span class="value">${SOURCE_LABELS[b.source] || b.source}</span></div>
-      ${b.source === "counter" && b.staffName ? `<div class="row"><span class="label">काउंटर स्टाफ:</span><span class="value">${b.staffName}${b.staffId ? ` (${b.staffId.slice(-6)})` : ""}</span></div>` : ""}
+      ${b.staffName ? `<div class="row"><span class="label">बुकिंग कर्ता:</span><span class="value">${b.staffName}</span></div>` : ""}
       <div class="row"><span class="label">बुकिंग तिथि:</span><span class="value">${b.createdAt ? new Date(b.createdAt).toLocaleString("hi-IN") : "—"}</span></div>
       ${b.note ? `<div class="row"><span class="label">टिप्पणी:</span><span class="value">${b.note}</span></div>` : ""}
       <div class="signatures">
@@ -755,11 +755,10 @@ function ReceiptDialog({ booking: b, onClose }: { booking: Booking; onClose: () 
               <p className="text-xs text-gray-500">स्रोत</p>
               <p className="font-semibold">{SOURCE_LABELS[b.source] || b.source}</p>
             </div>
-            {b.source === "counter" && b.staffName && (
+            {b.staffName && (
               <div>
-                <p className="text-xs text-gray-500">काउंटर स्टाफ</p>
+                <p className="text-xs text-gray-500">बुकिंग कर्ता</p>
                 <p className="font-semibold">{b.staffName}</p>
-                {b.staffId && <p className="text-[11px] text-gray-400">ID: {b.staffId.slice(-8)}</p>}
               </div>
             )}
             <div>
