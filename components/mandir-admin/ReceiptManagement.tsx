@@ -1,133 +1,194 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
-import { useQuery } from "@tanstack/react-query"
-import { format } from "date-fns"
-import { Search, FileText, Printer, ChevronLeft, ChevronRight } from "lucide-react"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { fetchReceipts, type Receipt } from "@/data-hooks/requests/receipt"
+import { useState } from "react"
+import { Settings, FileText, Mail, Eye, Receipt, Printer } from "lucide-react"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
-const fmt = (n: number) => new Intl.NumberFormat("hi-IN").format(Math.round(n))
-
-const TYPE_OPTIONS = [
-  { value: "ALL", label: "सभी रसीदें" },
-  { value: "CASH_DONATION", label: "नकद दान" },
-  { value: "PHYSICAL_DONATION", label: "वस्तु दान" },
-  { value: "SEVA_BOOKING", label: "सेवा बुकिंग" },
-  { value: "SHRINGAR", label: "श्रृंगार" },
+const RECEIPT_FORMATS = [
+  {
+    id: "cash_donation",
+    title: "नकद दान रसीद",
+    description: "काउंटर से नकद/UPI/POS/चेक दान की रसीद",
+    fields: ["रसीद संख्या", "दिनांक", "दानकर्ता नाम", "मोबाइल", "पता", "उद्देश्य", "राशि", "भुगतान माध्यम", "संदर्भ नं", "काउंटर स्टाफ"],
+    source: "सेवा काउंटर → नकद दान",
+    format: "ND-YYYYMMDD-XXX",
+    auto: true,
+  },
+  {
+    id: "physical_donation",
+    title: "वस्तु दान रसीद",
+    description: "भौतिक वस्तुओं के दान की रसीद (कपड़े, अनाज, बर्तन आदि)",
+    fields: ["रसीद संख्या", "दिनांक", "दानकर्ता नाम", "मोबाइल", "पता", "वस्तुओं की सूची (नाम × मात्रा)", "काउंटर स्टाफ"],
+    source: "सेवा काउंटर → वस्तु दान",
+    format: "PD-YYYYMMDD-XXX",
+    auto: true,
+  },
+  {
+    id: "seva_booking",
+    title: "सेवा बुकिंग रसीद",
+    description: "पूजा सेवा बुकिंग की रसीद (अभिषेक, रुद्राभिषेक आदि)",
+    fields: ["बुकिंग नं / Order ID", "दिनांक", "भक्त नाम", "मोबाइल", "गोत्र", "पता", "सेवा सूची (नाम × मात्रा × राशि)", "कुल राशि", "भुगतान माध्यम", "स्थिति", "सेवा दिनांक", "काउंटर स्टाफ"],
+    source: "सेवा काउंटर → पूजा सेवा / ऑनलाइन बुकिंग",
+    format: "SVA-YYYYMMDD-XXX",
+    auto: true,
+  },
+  {
+    id: "shringar_booking",
+    title: "श्रृंगार बुकिंग रसीद",
+    description: "श्रृंगार सेवा बुकिंग की रसीद",
+    fields: ["Order ID", "दिनांक", "भक्त नाम", "मोबाइल", "स्लॉट", "राशि", "भुगतान माध्यम", "स्थिति"],
+    source: "सेवा काउंटर → श्रृंगार / ऑनलाइन बुकिंग",
+    format: "Order ID (UUID)",
+    auto: true,
+  },
+  {
+    id: "expense_voucher",
+    title: "खर्च वाउचर",
+    description: "मंदिर खर्चों का वाउचर",
+    fields: ["वाउचर नं", "दिनांक", "श्रेणी", "विवरण", "राशि", "भुगतान माध्यम", "स्वीकृतकर्ता"],
+    source: "सेवा काउंटर → खर्च प्रबंधन",
+    format: "EXP-YYYYMMDD-XXX",
+    auto: true,
+  },
 ]
 
-const PAYMENT_LABELS: Record<string, string> = {
-  CASH: "नकद", UPI: "UPI", POS_CARD: "कार्ड", CHEQUE: "चेक",
-  DD: "डिमांड ड्राफ्ट", ONLINE: "ऑनलाइन", "—": "—",
-}
+const EMAIL_FORMATS = [
+  {
+    id: "seva_booking_email",
+    title: "पूजा बुकिंग रसीद ईमेल",
+    description: "पूजा सेवा बुकिंग होने पर भक्त को ईमेल",
+    subject: "पूजा बुकिंग रसीद — ₹{राशि} — {Order ID} | श्री त्रिपुरा सुंदरी मंदिर",
+    recipients: ["भक्त (बुकिंग करने वाला)"],
+    trigger: "बुकिंग भुगतान सफल होने पर",
+    content: ["मंदिर हेडर", "बुकिंग विवरण", "सेवा सूची", "भुगतान जानकारी", "मंदिर फुटर"],
+  },
+  {
+    id: "donation_email",
+    title: "ऑनलाइन दान रसीद ईमेल",
+    description: "ऑनलाइन दान (Cashfree) होने पर दानकर्ता को ईमेल",
+    subject: "{दान प्रकार} रसीद — ₹{राशि} — {रसीद नं} | श्री त्रिपुरा सुंदरी मंदिर",
+    recipients: ["दानकर्ता"],
+    trigger: "ऑनलाइन दान सफल होने पर",
+    content: ["मंदिर हेडर", "दान विवरण", "राशि", "भुगतान जानकारी", "मंदिर फुटर"],
+  },
+  {
+    id: "shringar_booking_email",
+    title: "श्रृंगार बुकिंग सूचना ईमेल",
+    description: "नई श्रृंगार बुकिंग होने पर मंदिर टीम को ईमेल",
+    subject: "नई श्रृंगार बुकिंग — {दिनांक} ({स्लॉट}) — {स्रोत}",
+    recipients: ["maatripurasundarimandir@gmail.com", "lokesh (admin)", "shreetripur (admin)", "panchal samaj (admin)"],
+    trigger: "श्रृंगार बुकिंग कन्फर्म होने पर",
+    content: ["बुकिंग विवरण", "भक्त जानकारी", "स्लॉट", "राशि", "भुगतान स्थिति"],
+  },
+  {
+    id: "otp_email",
+    title: "OTP / लॉगिन ईमेल",
+    description: "लॉगिन और रजिस्ट्रेशन के लिए OTP ईमेल",
+    subject: "OTP — पंचाल समाज पोर्टल",
+    recipients: ["उपयोगकर्ता"],
+    trigger: "लॉगिन / रजिस्ट्रेशन अनुरोध पर",
+    content: ["OTP कोड", "समय सीमा"],
+  },
+  {
+    id: "subscriber_email",
+    title: "न्यूज़लेटर / सदस्यता ईमेल",
+    description: "नए सब्सक्राइबर को स्वागत ईमेल और न्यूज़लेटर",
+    subject: "विषय अनुसार बदलता है",
+    recipients: ["सभी सब्सक्राइबर"],
+    trigger: "सदस्यता / न्यूज़लेटर भेजने पर",
+    content: ["विषय", "मुख्य सामग्री", "अनसब्सक्राइब लिंक"],
+  },
+  {
+    id: "matrimonial_email",
+    title: "वैवाहिक प्रोफाइल ईमेल",
+    description: "वैवाहिक प्रोफाइल स्वीकृत/अस्वीकृत होने पर ईमेल",
+    subject: "प्रोफाइल स्थिति — पंचाल समाज",
+    recipients: ["प्रोफाइल बनाने वाला"],
+    trigger: "प्रोफाइल स्वीकृत/अस्वीकृत होने पर",
+    content: ["प्रोफाइल स्थिति", "विवरण"],
+  },
+]
 
-const TYPE_COLORS: Record<string, string> = {
-  CASH_DONATION: "bg-green-100 text-green-800",
-  PHYSICAL_DONATION: "bg-blue-100 text-blue-800",
-  SEVA_BOOKING: "bg-orange-100 text-orange-800",
-  SHRINGAR: "bg-purple-100 text-purple-800",
-}
-
-function ReceiptDetailDialog({ receipt, onClose }: { receipt: Receipt; onClose: () => void }) {
-  const printReceipt = () => {
-    const w = window.open("", "_blank", "width=420,height=600")
-    if (!w) return
-    w.document.write(`<!DOCTYPE html><html><head><title>रसीद — ${receipt.receiptNumber}</title>
-    <style>
-      body { font-family: sans-serif; max-width: 400px; margin: 20px auto; font-size: 14px; }
-      .header { text-align: center; margin-bottom: 12px; }
-      .header h2 { margin: 4px 0; font-size: 18px; }
-      .header p { margin: 2px 0; color: #666; font-size: 12px; }
-      .divider { border-top: 1px dashed #ccc; margin: 8px 0; }
-      .row { display: flex; justify-content: space-between; margin: 4px 0; }
-      .label { font-weight: 600; }
-      .amount { font-size: 22px; font-weight: bold; text-align: center; margin: 12px 0; }
-      .footer { text-align: center; font-size: 11px; color: #999; margin-top: 16px; }
-      @media print { body { margin: 0; } }
-    </style></head><body>
-      <div class="header">
-        <p style="color:#c2410c;">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
-        <h2>श्री त्रिपुरासुन्दरी मंदिर</h2>
-        <p>व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
-      </div>
-      <div class="divider"></div>
-      <div class="row"><span class="label">रसीद संख्या:</span><span>${receipt.receiptNumber}</span></div>
-      <div class="row"><span class="label">दिनांक:</span><span>${format(new Date(receipt.date), "dd/MM/yyyy hh:mm a")}</span></div>
-      <div class="divider"></div>
-      <div class="row"><span class="label">नाम:</span><span>${receipt.name}</span></div>
-      ${receipt.phone ? `<div class="row"><span class="label">मोबाइल:</span><span>${receipt.phone}</span></div>` : ""}
-      <div class="row"><span class="label">प्रकार:</span><span>${receipt.typeLabel}</span></div>
-      <div class="divider"></div>
-      ${receipt.amount > 0 ? `<div class="amount">₹${fmt(receipt.amount)}</div>` : `<div style="text-align:center;margin:12px 0;font-weight:600;">${receipt.note || "वस्तु दान"}</div>`}
-      <div class="divider"></div>
-      <div class="row"><span class="label">भुगतान:</span><span>${PAYMENT_LABELS[receipt.paymentMethod] || receipt.paymentMethod}</span></div>
-      ${receipt.staffName ? `<div class="row"><span class="label">काउंटर:</span><span>${receipt.staffName}</span></div>` : ""}
-      ${receipt.note && receipt.amount > 0 ? `<div class="row"><span class="label">विवरण:</span><span>${receipt.note}</span></div>` : ""}
-      <div class="divider"></div>
-      <div class="footer">
-        <p>यह कंप्यूटर जनित रसीद है</p>
-        <p>श्री त्रिपुरा सुंदरी मंदिर ट्रस्ट, बांसवाड़ा</p>
-      </div>
-    </body></html>`)
-    w.document.close()
-    setTimeout(() => { w.print() }, 300)
-  }
-
+function ReceiptPreview({ receipt }: { receipt: typeof RECEIPT_FORMATS[0] }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="p-6">
-          <div className="text-center mb-4">
-            <p className="text-sm text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
-            <h2 className="text-xl font-bold">श्री त्रिपुरासुन्दरी मंदिर</h2>
-            <p className="text-sm text-gray-500">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
-          </div>
+    <div className="border rounded-xl p-4 bg-white shadow-sm">
+      <div className="flex items-start justify-between mb-3">
+        <div>
+          <h3 className="font-bold text-gray-800">{receipt.title}</h3>
+          <p className="text-sm text-gray-500 mt-0.5">{receipt.description}</p>
+        </div>
+        <span className="bg-green-100 text-green-700 text-xs px-2 py-1 rounded-full font-medium flex items-center gap-1">
+          <Printer className="h-3 w-3" /> प्रिंट
+        </span>
+      </div>
 
-          <div className="border-t border-dashed border-gray-300 my-3" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+        <div>
+          <p className="text-gray-400 text-xs mb-1">स्रोत</p>
+          <p className="text-gray-700">{receipt.source}</p>
+        </div>
+        <div>
+          <p className="text-gray-400 text-xs mb-1">रसीद नं फॉर्मेट</p>
+          <p className="font-mono text-orange-700 text-xs bg-orange-50 px-2 py-1 rounded inline-block">{receipt.format}</p>
+        </div>
+      </div>
 
-          <div className="flex justify-between text-sm mb-2">
-            <span><span className="font-semibold">रसीद संख्या:</span> {receipt.receiptNumber}</span>
-            <span className="text-gray-500">{format(new Date(receipt.date), "dd/MM/yyyy")}</span>
-          </div>
+      <div className="mt-3">
+        <p className="text-gray-400 text-xs mb-1.5">रसीद में शामिल फील्ड</p>
+        <div className="flex flex-wrap gap-1.5">
+          {receipt.fields.map((f) => (
+            <span key={f} className="bg-gray-100 text-gray-600 text-xs px-2 py-0.5 rounded">{f}</span>
+          ))}
+        </div>
+      </div>
 
-          <div className="space-y-1 text-sm mb-3">
-            <p><span className="font-semibold">नाम:</span> {receipt.name}</p>
-            {receipt.phone && <p><span className="font-semibold">मोबाइल:</span> {receipt.phone}</p>}
-            <p><span className="font-semibold">प्रकार:</span> <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${TYPE_COLORS[receipt.type]}`}>{receipt.typeLabel}</span></p>
-          </div>
+      <div className="mt-3 pt-3 border-t border-dashed text-xs text-gray-400">
+        हेडर: ॥ श्री त्रिपुरासुन्दरी नमः ॥ — श्री त्रिपुरासुन्दरी मंदिर, बांसवाड़ा | फुटर: "यह कंप्यूटर जनित रसीद है"
+      </div>
+    </div>
+  )
+}
 
-          <div className="border-t border-dashed border-gray-300 my-3" />
+function EmailPreview({ email }: { email: typeof EMAIL_FORMATS[0] }) {
+  return (
+    <div className="border rounded-xl p-4 bg-white shadow-sm">
+      <div className="flex items-start justify-between mb-3">
+        <div>
+          <h3 className="font-bold text-gray-800">{email.title}</h3>
+          <p className="text-sm text-gray-500 mt-0.5">{email.description}</p>
+        </div>
+        <span className="bg-blue-100 text-blue-700 text-xs px-2 py-1 rounded-full font-medium flex items-center gap-1">
+          <Mail className="h-3 w-3" /> ईमेल
+        </span>
+      </div>
 
-          {receipt.amount > 0 ? (
-            <p className="text-center text-3xl font-extrabold text-gray-900 my-4">₹{fmt(receipt.amount)}</p>
-          ) : (
-            <p className="text-center text-lg font-semibold text-gray-700 my-4">{receipt.note || "वस्तु दान"}</p>
-          )}
+      <div className="space-y-2 text-sm">
+        <div>
+          <p className="text-gray-400 text-xs mb-0.5">विषय (Subject)</p>
+          <p className="font-mono text-xs bg-blue-50 text-blue-800 px-2 py-1 rounded">{email.subject}</p>
+        </div>
 
-          <div className="border-t border-dashed border-gray-300 my-3" />
-
-          <div className="space-y-1 text-sm">
-            <p><span className="font-semibold">भुगतान:</span> {PAYMENT_LABELS[receipt.paymentMethod] || receipt.paymentMethod}</p>
-            {receipt.staffName && <p><span className="font-semibold">काउंटर:</span> {receipt.staffName}</p>}
-            {receipt.note && receipt.amount > 0 && <p><span className="font-semibold">विवरण:</span> {receipt.note}</p>}
-          </div>
-
-          <div className="border-t border-dashed border-gray-300 my-3" />
-
-          <div className="text-center text-xs text-gray-400">
-            <p>यह कंप्यूटर जनित रसीद है</p>
-            <p>श्री त्रिपुरा सुंदरी मंदिर ट्रस्ट, बांसवाड़ा</p>
+        <div>
+          <p className="text-gray-400 text-xs mb-0.5">प्राप्तकर्ता</p>
+          <div className="flex flex-wrap gap-1.5">
+            {email.recipients.map((r) => (
+              <span key={r} className="bg-gray-100 text-gray-600 text-xs px-2 py-0.5 rounded">{r}</span>
+            ))}
           </div>
         </div>
 
-        <div className="flex gap-2 p-4 border-t">
-          <Button variant="outline" className="flex-1" onClick={onClose}>बंद करें</Button>
-          <Button className="flex-1 bg-orange-600 hover:bg-orange-700 gap-1" onClick={printReceipt}>
-            <Printer className="h-4 w-4" /> प्रिंट करें
-          </Button>
+        <div>
+          <p className="text-gray-400 text-xs mb-0.5">ट्रिगर</p>
+          <p className="text-gray-700 text-sm">{email.trigger}</p>
+        </div>
+
+        <div>
+          <p className="text-gray-400 text-xs mb-1">ईमेल में शामिल</p>
+          <div className="flex flex-wrap gap-1.5">
+            {email.content.map((c) => (
+              <span key={c} className="bg-blue-50 text-blue-700 text-xs px-2 py-0.5 rounded">{c}</span>
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -135,144 +196,133 @@ function ReceiptDetailDialog({ receipt, onClose }: { receipt: Receipt; onClose: 
 }
 
 export default function ReceiptManagement() {
-  const [type, setType] = useState("ALL")
-  const [search, setSearch] = useState("")
-  const [debouncedSearch, setDebouncedSearch] = useState("")
-  const [dateFrom, setDateFrom] = useState("")
-  const [dateTo, setDateTo] = useState("")
-  const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<Receipt | null>(null)
-  const limit = 30
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search), 400)
-    return () => clearTimeout(t)
-  }, [search])
-
-  useEffect(() => { setPage(1) }, [type, debouncedSearch, dateFrom, dateTo])
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["receipts", type, debouncedSearch, dateFrom, dateTo, page],
-    queryFn: () => fetchReceipts({
-      type: type === "ALL" ? undefined : type,
-      search: debouncedSearch || undefined,
-      from: dateFrom || undefined,
-      to: dateTo || undefined,
-      page,
-      limit,
-    }),
-  })
-
-  const receipts = data?.receipts || []
-  const total = data?.total || 0
-  const totalPages = Math.ceil(total / limit)
-
   return (
     <div className="p-3 sm:p-6 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl sm:text-2xl font-bold text-gray-800 flex items-center gap-2">
-          <FileText className="h-6 w-6 text-orange-600" />
-          रसीद रजिस्टर
-        </h1>
-        <span className="text-sm text-gray-500">कुल: {total} रसीदें</span>
+      <div className="flex items-center gap-2 mb-4">
+        <Settings className="h-6 w-6 text-orange-600" />
+        <h1 className="text-xl sm:text-2xl font-bold text-gray-800">सिस्टम सेटिंग्स</h1>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-2 flex-wrap">
-        <div className="relative w-full sm:w-[250px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <Input
-            placeholder="रसीद नं, नाम, मोबाइल..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
-        <Select value={type} onValueChange={setType}>
-          <SelectTrigger className="w-full sm:w-[180px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {TYPE_OPTIONS.map((o) => (
-              <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full sm:w-[160px]" />
-        <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full sm:w-[160px]" />
-      </div>
+      <Tabs defaultValue="receipts" className="w-full">
+        <TabsList className="w-full sm:w-auto overflow-x-auto">
+          <TabsTrigger value="receipts" className="gap-1.5">
+            <Receipt className="h-4 w-4" /> रसीद फॉर्मेट
+          </TabsTrigger>
+          <TabsTrigger value="emails" className="gap-1.5">
+            <Mail className="h-4 w-4" /> ईमेल फॉर्मेट
+          </TabsTrigger>
+          <TabsTrigger value="system" className="gap-1.5">
+            <Eye className="h-4 w-4" /> सिस्टम जानकारी
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Table */}
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-3 py-2 text-left font-medium text-gray-600">#</th>
-              <th className="px-3 py-2 text-left font-medium text-gray-600">रसीद नं</th>
-              <th className="px-3 py-2 text-left font-medium text-gray-600">प्रकार</th>
-              <th className="px-3 py-2 text-left font-medium text-gray-600">नाम</th>
-              <th className="px-3 py-2 text-left font-medium text-gray-600 hidden sm:table-cell">मोबाइल</th>
-              <th className="px-3 py-2 text-right font-medium text-gray-600">राशि</th>
-              <th className="px-3 py-2 text-left font-medium text-gray-600 hidden sm:table-cell">भुगतान</th>
-              <th className="px-3 py-2 text-left font-medium text-gray-600">दिनांक</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading ? (
-              <tr><td colSpan={8} className="text-center py-8 text-gray-400">लोड हो रहा है...</td></tr>
-            ) : receipts.length === 0 ? (
-              <tr><td colSpan={8} className="text-center py-8 text-gray-400">कोई रसीद नहीं मिली</td></tr>
-            ) : (
-              receipts.map((r, i) => (
-                <tr
-                  key={`${r.type}-${r.id}`}
-                  className="border-t hover:bg-orange-50 cursor-pointer transition-colors"
-                  onClick={() => setSelected(r)}
-                >
-                  <td className="px-3 py-2 text-gray-400">{(page - 1) * limit + i + 1}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{r.receiptNumber}</td>
-                  <td className="px-3 py-2">
-                    <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${TYPE_COLORS[r.type]}`}>
-                      {r.typeLabel}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 font-medium">{r.name}</td>
-                  <td className="px-3 py-2 hidden sm:table-cell text-gray-500">{r.phone}</td>
-                  <td className="px-3 py-2 text-right font-semibold">
-                    {r.amount > 0 ? `₹${fmt(r.amount)}` : "—"}
-                  </td>
-                  <td className="px-3 py-2 hidden sm:table-cell text-gray-500">
-                    {PAYMENT_LABELS[r.paymentMethod] || r.paymentMethod}
-                  </td>
-                  <td className="px-3 py-2 text-gray-500 text-xs">
-                    {format(new Date(r.date), "dd/MM/yy")}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-gray-500">
-            पृष्ठ {page} / {totalPages}
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
+        <TabsContent value="receipts" className="mt-4">
+          <div className="mb-3">
+            <p className="text-sm text-gray-500">सिस्टम में कुल <span className="font-bold text-orange-700">{RECEIPT_FORMATS.length}</span> प्रकार की रसीदें बनती हैं। सभी रसीदें स्वचालित रूप से बनती और प्रिंट होती हैं।</p>
           </div>
-        </div>
-      )}
+          <div className="grid gap-4">
+            {RECEIPT_FORMATS.map((r) => (
+              <ReceiptPreview key={r.id} receipt={r} />
+            ))}
+          </div>
+        </TabsContent>
 
-      {/* Detail Dialog */}
-      {selected && <ReceiptDetailDialog receipt={selected} onClose={() => setSelected(null)} />}
+        <TabsContent value="emails" className="mt-4">
+          <div className="mb-3">
+            <p className="text-sm text-gray-500">सिस्टम से कुल <span className="font-bold text-blue-700">{EMAIL_FORMATS.length}</span> प्रकार की ईमेल भेजी जाती हैं। सभी ईमेल <span className="font-mono text-xs bg-gray-100 px-1 rounded">mehulpanchal2410@gmail.com</span> से भेजी जाती हैं।</p>
+          </div>
+          <div className="grid gap-4">
+            {EMAIL_FORMATS.map((e) => (
+              <EmailPreview key={e.id} email={e} />
+            ))}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="system" className="mt-4">
+          <div className="grid gap-4">
+            <div className="border rounded-xl p-4 bg-white shadow-sm">
+              <h3 className="font-bold text-gray-800 mb-3">भुगतान गेटवे</h3>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between py-1 border-b border-gray-100">
+                  <span className="text-gray-600">प्रदाता</span>
+                  <span className="font-medium">Cashfree Payments</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-gray-100">
+                  <span className="text-gray-600">ऑनलाइन भुगतान</span>
+                  <span className="text-green-600 font-medium">सक्रिय</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-gray-100">
+                  <span className="text-gray-600">काउंटर UPI (SoftPOS)</span>
+                  <span className="text-green-600 font-medium">सक्रिय — Terminal #329750</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-gray-100">
+                  <span className="text-gray-600">वेबहुक</span>
+                  <span className="font-mono text-xs bg-gray-100 px-2 py-0.5 rounded">/donations/webhook, /estore-orders/webhook, /counter-qr/webhook</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="border rounded-xl p-4 bg-white shadow-sm">
+              <h3 className="font-bold text-gray-800 mb-3">भुगतान माध्यम (काउंटर)</h3>
+              <div className="flex flex-wrap gap-2">
+                {["नकद (CASH)", "UPI (QR Code)", "POS कार्ड", "चेक (CHEQUE)", "डिमांड ड्राफ्ट (DD)"].map((m) => (
+                  <span key={m} className="bg-green-50 text-green-700 text-sm px-3 py-1 rounded-full border border-green-200">{m}</span>
+                ))}
+              </div>
+            </div>
+
+            <div className="border rounded-xl p-4 bg-white shadow-sm">
+              <h3 className="font-bold text-gray-800 mb-3">सेवा काउंटर मॉड्यूल</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                {[
+                  "नकद दान (Cash Donation)",
+                  "वस्तु दान (Physical Donation)",
+                  "पूजा सेवा बुकिंग (Seva Booking)",
+                  "श्रृंगार बुकिंग (Shringar)",
+                  "खर्च प्रबंधन (Expense Manager)",
+                  "दान इतिहास (Donation History)",
+                  "बुकिंग इतिहास (Booking History)",
+                  "काउंटर डैशबोर्ड (Dashboard)",
+                ].map((m) => (
+                  <div key={m} className="flex items-center gap-2 py-1">
+                    <span className="h-2 w-2 rounded-full bg-green-500" />
+                    <span className="text-gray-700">{m}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="border rounded-xl p-4 bg-white shadow-sm">
+              <h3 className="font-bold text-gray-800 mb-3">एडमिन मॉड्यूल</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                {[
+                  "Dashboard 360°",
+                  "बैंक खाते (Bank Management)",
+                  "ऑनलाइन भुगतान (Online Payments)",
+                  "POS भुगतान (POS Payments)",
+                  "सेटलमेंट (Settlements)",
+                  "इन्वेंटरी (Inventory & Barcode)",
+                  "एसेट प्रबंधन (Asset Management)",
+                  "परचेस ऑर्डर (Purchase Orders)",
+                  "डॉक्यूमेंट (Document Management)",
+                  "दान पेटी (Donation Box)",
+                  "भक्त सूची (Devotee List)",
+                  "वित्तीय लेजर (Financial Ledger)",
+                  "कैश बुक (Cash Book)",
+                  "अनुमोदन केंद्र (Approval Center)",
+                  "दर्शन प्रबंधन (Darshan)",
+                  "ड्यूटी रजिस्टर (Duty Register)",
+                ].map((m) => (
+                  <div key={m} className="flex items-center gap-2 py-1">
+                    <span className="h-2 w-2 rounded-full bg-orange-500" />
+                    <span className="text-gray-700">{m}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }
