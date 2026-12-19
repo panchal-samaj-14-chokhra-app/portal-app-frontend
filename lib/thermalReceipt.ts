@@ -26,6 +26,7 @@ function templeFooter(staffName?: string, extraLine?: string) {
 const BASE_STYLES = `
   @page { size: 72mm auto; margin: 0; }
   * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height: auto !important; min-height: 0 !important; }
   body { font-family: 'Noto Sans Devanagari', sans-serif; width:72mm; padding:2mm 3mm; font-size:11px; color:#000; line-height:1.4; }
   .title { text-align:center; font-size:12px; font-weight:bold; color:#c2410c; margin:1mm 0 2mm; }
   .sep { border-top:1px dashed #000; margin:1.5mm 0; }
@@ -45,6 +46,7 @@ const BASE_STYLES = `
   .badge-green { background:#dcfce7; color:#166534; }
   .badge-amber { background:#fef3c7; color:#92400e; }
   .badge-red { background:#fee2e2; color:#991b1b; }
+  @media print { html, body { height: auto !important; } }
 `
 
 const fmtCurrency = (n: number) => `₹${new Intl.NumberFormat("hi-IN").format(Math.round(n))}`
@@ -85,7 +87,7 @@ function printThermalReceipt(title: string, body: string, staffName?: string, ex
     ${templeFooter(staffName, extraFooter)}
   </body></html>`
 
-  const win = window.open("", "_blank", "width=320,height=600")
+  const win = window.open("", "_blank", "width=320,height=400")
   if (!win) return
   win.document.write(html)
   win.document.close()
