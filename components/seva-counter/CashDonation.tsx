@@ -653,16 +653,50 @@ export default function CashDonation() {
 
   // ── Step 5: Receipt ──
   if (step === "RECEIPT" && confirmedDonation) {
+    const PAYMENT_LABELS: Record<string, string> = {
+      CASH: "नकद", UPI: "UPI", POS_CARD: "कार्ड", CHEQUE: "चेक", DD: "डिमांड ड्राफ्ट",
+    }
     return (
-      <div className="mx-auto max-w-xl space-y-6 py-4 px-4">
+      <div className="mx-auto max-w-xl space-y-4 py-4 px-4">
         <div className="flex flex-col items-center space-y-2">
-          <div className="animate-bounce">
-            <CheckCircle2 className="h-16 w-16 text-green-500" />
+          <CheckCircle2 className="h-12 w-12 text-green-500" />
+          <h2 className="text-xl font-bold text-orange-700">दान सफलतापूर्वक दर्ज!</h2>
+        </div>
+
+        {/* Receipt View */}
+        <div className="mx-auto max-w-[400px] border border-gray-300 bg-white p-6 text-sm">
+          <div className="mb-3 text-center">
+            <p className="text-sm text-orange-700">॥ श्री त्रिपुरासुन्दरी नमः ॥</p>
+            <h2 className="text-xl font-bold">श्री त्रिपुरासुन्दरी मंदिर</h2>
+            <p className="text-sm text-gray-600">व्यवस्थापक मण्डल, बांसवाड़ा (राज.)</p>
+            <div className="mt-2 border-t border-dashed border-gray-400" />
           </div>
-          <h2 className="text-2xl font-bold text-orange-700">दान सफलतापूर्वक दर्ज!</h2>
-          <p className="text-sm text-muted-foreground">
-            रसीद: {confirmedDonation.receiptNumber} — {formatCurrency(confirmedDonation.totalAmount)}
-          </p>
+          <div className="mb-2 flex justify-between text-xs">
+            <span><span className="font-semibold">रसीद संख्या:</span> {confirmedDonation.receiptNumber}</span>
+            <span>{confirmedDonation.createdAt ? new Date(confirmedDonation.createdAt).toLocaleDateString("hi-IN") : ""}</span>
+          </div>
+          <div className="mb-2 space-y-0.5">
+            <p><span className="font-semibold">दानकर्ता:</span> {confirmedDonation.donorName}</p>
+            {confirmedDonation.donorPhone && <p><span className="font-semibold">मोबाइल:</span> {confirmedDonation.donorPhone}</p>}
+            {confirmedDonation.donorAddress && <p><span className="font-semibold">पता:</span> {confirmedDonation.donorAddress}</p>}
+          </div>
+          <div className="border-t border-dashed border-gray-400" />
+          <div className="my-2">
+            <p><span className="font-semibold">उद्देश्य:</span> {PURPOSE_MAP[confirmedDonation.purpose] || confirmedDonation.customPurpose || confirmedDonation.purpose}</p>
+          </div>
+          <div className="border-t border-dashed border-gray-400" />
+          <p className="text-center text-2xl font-extrabold my-3">{formatCurrency(confirmedDonation.totalAmount)}</p>
+          <div className="border-t border-dashed border-gray-400" />
+          <div className="my-2 space-y-0.5">
+            <p><span className="font-semibold">भुगतान:</span> {PAYMENT_LABELS[confirmedDonation.paymentMethod] || confirmedDonation.paymentMethod}</p>
+            {confirmedDonation.transactionRef && <p><span className="font-semibold">संदर्भ:</span> {confirmedDonation.transactionRef}</p>}
+            {confirmedDonation.staffName && <p><span className="font-semibold">काउंटर:</span> {confirmedDonation.staffName}</p>}
+          </div>
+          <div className="border-t border-dashed border-gray-400" />
+          <div className="mt-2 text-center text-xs text-gray-500">
+            <p>यह कंप्यूटर जनित रसीद है</p>
+            <p>श्री त्रिपुरा सुंदरी मंदिर ट्रस्ट, बांसवाड़ा</p>
+          </div>
         </div>
 
         <div className="space-y-3">

@@ -4,6 +4,7 @@ import { CheckCircle2, Printer, PlusCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { printSevaReceipt } from "@/lib/thermalReceipt"
 import type { SevaBooking } from "@/data-hooks/requests/seva-counter"
+import ReceiptView from "./ReceiptView"
 
 interface BookingConfirmationProps {
   booking: SevaBooking
@@ -31,16 +32,13 @@ export default function BookingConfirmation({ booking, onNewBooking }: BookingCo
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-6 py-4">
+    <div className="mx-auto max-w-xl space-y-4 py-4">
       <div className="flex flex-col items-center space-y-2">
-        <div className="animate-bounce">
-          <CheckCircle2 className="h-16 w-16 text-green-500" />
-        </div>
-        <h2 className="text-2xl font-bold text-green-700">बुकिंग सफल!</h2>
-        <p className="text-sm text-muted-foreground">
-          रसीद संख्या: {booking.bookingNumber || booking.orderId}
-        </p>
+        <CheckCircle2 className="h-12 w-12 text-green-500" />
+        <h2 className="text-xl font-bold text-green-700">बुकिंग सफल!</h2>
       </div>
+
+      <ReceiptView booking={booking} />
 
       <div className="space-y-3">
         <Button
