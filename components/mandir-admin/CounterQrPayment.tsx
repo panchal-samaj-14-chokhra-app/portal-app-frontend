@@ -31,7 +31,7 @@ export default function CounterQrPayment({
 }: CounterQrPaymentProps) {
   const [orderId, setOrderId] = useState<string | null>(null)
   const [qrCode, setQrCode] = useState<string | null>(null)
-  const [qrType, setQrType] = useState<"upi_intent" | "link">("link")
+  const [qrType, setQrType] = useState<"upi_intent" | "link" | "qr_image">("link")
   const [status, setStatus] = useState<"idle" | "loading" | "waiting" | "paid" | "failed" | "expired">("idle")
   const [polling, setPolling] = useState(false)
   const [elapsed, setElapsed] = useState(0)
@@ -150,14 +150,18 @@ export default function CounterQrPayment({
           {status === "waiting" && qrCode && (
             <>
               <div className="bg-white p-4 rounded-2xl border-2 border-blue-100 shadow-lg">
-                <QRCodeSVG
-                  value={qrCode}
-                  size={220}
-                  level="M"
-                  includeMargin
-                  bgColor="#ffffff"
-                  fgColor="#1e293b"
-                />
+                {qrType === "qr_image" ? (
+                  <img src={qrCode} alt="UPI QR Code" width={220} height={220} className="rounded" />
+                ) : (
+                  <QRCodeSVG
+                    value={qrCode}
+                    size={220}
+                    level="M"
+                    includeMargin
+                    bgColor="#ffffff"
+                    fgColor="#1e293b"
+                  />
+                )}
               </div>
               <div className="flex items-center gap-2 text-sm">
                 <Loader2 className="h-4 w-4 text-blue-500 animate-spin" />
@@ -165,7 +169,7 @@ export default function CounterQrPayment({
                 <span className="text-gray-400 font-mono">{mins}:{String(secs).padStart(2, "0")}</span>
               </div>
               <p className="text-xs text-gray-400 text-center max-w-[250px]">
-                {qrType === "upi_intent"
+                {qrType === "upi_intent" || qrType === "qr_image"
                   ? "भक्त से यह QR स्कैन कराएं — किसी भी UPI ऐप से सीधे भुगतान हो जाएगा"
                   : "भक्त से यह QR स्कैन कराएं — Cashfree पेमेंट पेज खुलेगा"}
               </p>
