@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo, Suspense } from "react"
+import { useState, useMemo, useCallback, Suspense } from "react"
 import { useSession, signOut } from "next-auth/react"
 import Image from "next/image"
 import Link from "next/link"
@@ -158,10 +158,12 @@ function SidebarNav({
   entries,
   isActive,
   onLinkClick,
+  onBadgeDismiss,
 }: {
   entries: SidebarEntry[]
   isActive: (href: string) => boolean
   onLinkClick?: () => void
+  onBadgeDismiss?: () => void
 }) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {}
@@ -236,7 +238,10 @@ function SidebarNav({
           <Link
             key={entry.href}
             href={entry.href}
-            onClick={onLinkClick}
+            onClick={() => {
+              if (entry.badge && entry.badge > 0 && onBadgeDismiss) onBadgeDismiss()
+              onLinkClick?.()
+            }}
             className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150 ${
               active
                 ? "bg-orange-500 text-white shadow-sm"
@@ -280,16 +285,31 @@ function MandirAdminLayout({ children }: { children: React.ReactNode }) {
   const { data: cashData } = useCashDonationList({ page: 1, limit: 50 })
   const { data: vastuData } = useDonationList({ page: 1, limit: 50 })
 
+  const [dismissedAt, setDismissedAt] = useState<string>(() => {
+    if (typeof window === "undefined") return ""
+    return localStorage.getItem("booking_badge_dismissed") || ""
+  })
+
+  const dismissBadge = useCallback(() => {
+    const now = new Date().toISOString()
+    setDismissedAt(now)
+    localStorage.setItem("booking_badge_dismissed", now)
+  }, [])
+
   const newBookingCount = useMemo(() => {
     let count = 0
-    const now = new Date()
-    const isRecent = (d: string | Date) => differenceInHours(now, new Date(d)) < 6
-    sevaData?.orders?.forEach((o: any) => { if (isRecent(o.createdAt)) count++ })
-    shringarData?.data?.filter((b: any) => b.status !== "blocked").forEach((b: any) => { if (isRecent(b.createdAt)) count++ })
-    cashData?.donations?.forEach((d: any) => { if (isRecent(d.createdAt)) count++ })
-    vastuData?.donations?.forEach((d: any) => { if (isRecent(d.createdAt)) count++ })
+    const cutoff = dismissedAt ? new Date(dismissedAt) : null
+    const isNew = (d: string | Date) => {
+      const t = new Date(d)
+      if (cutoff && t <= cutoff) return false
+      return differenceInHours(new Date(), t) < 6
+    }
+    sevaData?.orders?.forEach((o: any) => { if (isNew(o.createdAt)) count++ })
+    shringarData?.data?.filter((b: any) => b.status !== "blocked").forEach((b: any) => { if (isNew(b.createdAt)) count++ })
+    cashData?.donations?.forEach((d: any) => { if (isNew(d.createdAt)) count++ })
+    vastuData?.donations?.forEach((d: any) => { if (isNew(d.createdAt)) count++ })
     return count
-  }, [sevaData, shringarData, cashData, vastuData])
+  }, [sevaData, shringarData, cashData, vastuData, dismissedAt])
 
   const sidebarWithBadges = useMemo(() => {
     return SIDEBAR.map((entry) => {
@@ -359,6 +379,7 @@ function MandirAdminLayout({ children }: { children: React.ReactNode }) {
                       entries={sidebarWithBadges}
                       isActive={isActive}
                       onLinkClick={() => setMobileMenuOpen(false)}
+                      onBadgeDismiss={dismissBadge}
                     />
                   </nav>
                   <div className="p-4 border-t space-y-2">
@@ -446,7 +467,7 @@ function MandirAdminLayout({ children }: { children: React.ReactNode }) {
         {/* Desktop Sidebar */}
         <aside className="hidden md:flex md:flex-col w-60 shrink-0 bg-white border-r shadow-sm sticky top-0 h-screen overflow-hidden">
           <nav className="flex-1 px-3 py-4 overflow-y-auto">
-            <SidebarNav entries={sidebarWithBadges} isActive={isActive} />
+            <SidebarNav entries={sidebarWithBadges} isActive={isActive} onBadgeDismiss={dismissBadge} />
           </nav>
         </aside>
 
