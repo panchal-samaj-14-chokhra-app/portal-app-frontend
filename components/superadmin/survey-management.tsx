@@ -20,6 +20,7 @@ import {
   saveSurveyQuestions, deleteSurveyForm, fetchFormResponses, deleteFormResponse,
   type SurveyForm, type SurveyQuestion,
 } from "@/data-hooks/requests/survey"
+import { Switch } from "@/components/ui/switch"
 import SurveyFormBuilder from "./survey-form-builder"
 
 const PAGE_SIZE = 20
@@ -79,6 +80,12 @@ export default function SurveyManagement() {
 
   const statusMut = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => updateSurveyForm(id, { status }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["survey-forms"] }),
+  })
+
+  const visibilityMut = useMutation({
+    mutationFn: ({ id, visibleToChokhla }: { id: string; visibleToChokhla: boolean }) =>
+      updateSurveyForm(id, { visibleToChokhla }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["survey-forms"] }),
   })
 
@@ -534,6 +541,16 @@ export default function SurveyManagement() {
                 <span>{form._count?.questions || 0} प्रश्न</span>
                 <span>·</span>
                 <span>{form._count?.responses || 0} प्रतिक्रियाएं</span>
+              </div>
+
+              <div className="flex items-center justify-between py-1.5 px-2 bg-amber-50 border border-amber-100 rounded-lg">
+                <span className="text-xs text-amber-800 font-medium">चोखला को दिखाएं</span>
+                <Switch
+                  checked={!!form.visibleToChokhla}
+                  onCheckedChange={(checked) => visibilityMut.mutate({ id: form.id, visibleToChokhla: checked })}
+                  disabled={visibilityMut.isPending}
+                  className="data-[state=checked]:bg-amber-600"
+                />
               </div>
 
               <div className="flex flex-wrap gap-1.5 pt-1 border-t border-gray-100">

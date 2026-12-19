@@ -34,6 +34,7 @@ export interface SurveyForm {
   description?: string | null
   eventName?: string | null
   status: "draft" | "published" | "closed"
+  visibleToChokhla?: boolean
   createdAt: string
   updatedAt: string
   questions?: SurveyQuestion[]
@@ -73,7 +74,7 @@ export const createSurveyForm = async (payload: { title: string; description?: s
   return data
 }
 
-export const updateSurveyForm = async (id: string, payload: Partial<{ title: string; description: string; eventName: string; status: string }>): Promise<SurveyForm> => {
+export const updateSurveyForm = async (id: string, payload: Partial<{ title: string; description: string; eventName: string; status: string; visibleToChokhla: boolean }>): Promise<SurveyForm> => {
   const { data } = await request.put(`/surveys/${id}`, payload)
   return data
 }
@@ -94,6 +95,18 @@ export const fetchFormResponses = async (id: string, params?: Record<string, str
 
 export const deleteFormResponse = async (formId: string, responseId: string): Promise<void> => {
   await request.delete(`/surveys/${formId}/responses/${responseId}`)
+}
+
+// ── Chokhla-member ────────────────────────────────────────────────────────────
+
+export const fetchChokhlaForms = async (): Promise<SurveyForm[]> => {
+  const { data } = await request.get("/surveys/chokhla")
+  return data
+}
+
+export const fetchChokhlaResponses = async (id: string, params?: Record<string, string>): Promise<any[]> => {
+  const { data } = await request.get(`/surveys/chokhla/${id}/responses`, { params })
+  return data
 }
 
 // ── Public ─────────────────────────────────────────────────────────────────────
