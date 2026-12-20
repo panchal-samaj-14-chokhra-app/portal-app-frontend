@@ -472,8 +472,8 @@ export default function ShringarBookings() {
                           </td>
                           <td className="p-2.5 font-medium">{b.amount ? `₹${Number(b.amount).toLocaleString("en-IN")}` : b.status !== "blocked" && b.source === "website" ? <span className="text-gray-400">भुगतान नहीं</span> : "—"}</td>
                           <td className="p-2.5">
-                            <span className="text-xs text-gray-500">{SOURCE_LABELS[b.source] || b.source}</span>
-                            {b.staffName && (
+                            <span className="text-xs text-gray-500">{b.staffName && b.source === "admin" ? b.staffName : (SOURCE_LABELS[b.source] || b.source)}</span>
+                            {b.staffName && b.source !== "admin" && (
                               <span className="mt-0.5 block text-[11px] text-orange-600">{b.staffName}</span>
                             )}
                           </td>
@@ -647,8 +647,8 @@ function ReceiptDialog({ booking: b, onClose }: { booking: Booking; onClose: () 
       ${b.orderId ? `<div class="row"><span class="label">रसीद नं:</span><span class="value">${receiptNo(b.orderId)}</span></div>` : ""}
       ${b.paidAt ? `<div class="row"><span class="label">भुगतान तिथि:</span><span class="value">${new Date(b.paidAt).toLocaleString("hi-IN")}</span></div>` : ""}
       <div class="divider"></div>
-      <div class="row"><span class="label">स्रोत:</span><span class="value">${SOURCE_LABELS[b.source] || b.source}</span></div>
-      ${b.staffName ? `<div class="row"><span class="label">बुकिंग कर्ता:</span><span class="value">${b.staffName}</span></div>` : ""}
+      <div class="row"><span class="label">स्रोत:</span><span class="value">${b.staffName && b.source === "admin" ? `एडमिन (${b.staffName})` : (SOURCE_LABELS[b.source] || b.source)}</span></div>
+      ${b.staffName && b.source !== "admin" ? `<div class="row"><span class="label">बुकिंग कर्ता:</span><span class="value">${b.staffName}</span></div>` : ""}
       <div class="row"><span class="label">बुकिंग तिथि:</span><span class="value">${b.createdAt ? new Date(b.createdAt).toLocaleString("hi-IN") : "—"}</span></div>
       ${b.note ? `<div class="row"><span class="label">टिप्पणी:</span><span class="value">${b.note}</span></div>` : ""}
       <div class="signatures">
@@ -753,9 +753,9 @@ function ReceiptDialog({ booking: b, onClose }: { booking: Booking; onClose: () 
           <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
             <div>
               <p className="text-xs text-gray-500">स्रोत</p>
-              <p className="font-semibold">{SOURCE_LABELS[b.source] || b.source}</p>
+              <p className="font-semibold">{b.staffName && b.source === "admin" ? `एडमिन (${b.staffName})` : (SOURCE_LABELS[b.source] || b.source)}</p>
             </div>
-            {b.staffName && (
+            {b.staffName && b.source !== "admin" && (
               <div>
                 <p className="text-xs text-gray-500">बुकिंग कर्ता</p>
                 <p className="font-semibold">{b.staffName}</p>
@@ -864,7 +864,7 @@ function DialogForm({ state, today, maxDate, saving, onClose, onCreate, onUpdate
       {editing && (
         <div className="space-y-2">
           <p className="text-xs text-gray-500">
-            {SOURCE_LABELS[editing.source] || editing.source}{editing.source === "counter" && editing.staffName ? ` (${editing.staffName})` : ""} · {new Date(editing.createdAt).toLocaleString("hi-IN")}
+            {editing.staffName ? `${SOURCE_LABELS[editing.source] || editing.source} (${editing.staffName})` : (SOURCE_LABELS[editing.source] || editing.source)} · {new Date(editing.createdAt).toLocaleString("hi-IN")}
             {editing.slot && <> · <span className="font-medium">{SLOT_LABELS[editing.slot] || editing.slot}</span></>}
           </p>
           {editing.paymentStatus && (
