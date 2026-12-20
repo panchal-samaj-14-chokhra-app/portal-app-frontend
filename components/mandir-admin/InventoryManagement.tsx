@@ -104,6 +104,7 @@ export default function InventoryManagement() {
 
 const WEIGHT_LABELS: Record<string, string> = { mg: "मि.ग्रा.", gram: "ग्राम", kg: "कि.ग्रा.", tola: "तोला", carat: "कैरेट" }
 const CAT_LABELS: Record<string, string> = { PRECIOUS: "बहुमूल्य", CONSUMABLE: "उपभोग्य", FIXED_ASSET: "स्थायी", DOCUMENT: "दस्तावेज़" }
+const MAT_LABELS: Record<string, string> = { GOLD: "सोना", SILVER: "चाँदी", DIAMOND: "हीरा", OTHER_PRECIOUS: "अन्य", FURNITURE: "फर्नीचर", ELECTRICAL: "इलेक्ट्रिकल", VEHICLE: "वाहन", UTENSIL: "बर्तन", OTHER_ASSET: "अन्य" }
 
 function DashboardTab({ config }: { config: InventoryConfig }) {
   const { data, isLoading } = useQuery({ queryKey: ["inv-dashboard"], queryFn: getStockSummary })
@@ -111,93 +112,79 @@ function DashboardTab({ config }: { config: InventoryConfig }) {
   if (isLoading) return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-orange-500" /></div>
   if (!data) return null
 
-  const totals = (data.totals || []) as { category: string; weightUnit: string | null; pieces: number; totalWeight: number; totalValue: number }[]
-  const totalPieces = totals.reduce((s, t) => s + t.pieces, 0)
-  const totalValue = totals.reduce((s, t) => s + t.totalValue, 0)
+  const precious = (data.precious || []) as { materialType: string; purity: string | null; pieces: number; totalWeight: number; weightUnit: string; totalValue: number }[]
+  const fixedAssets = (data.fixedAssets || []) as { materialType: string; pieces: number; totalValue: number }[]
+  const consumables = (data.consumables || []) as { itemId: string; itemName: string; unit: string; totalIn: number; totalOut: number; balance: number; totalValue: number }[]
 
-  const byCat: Record<string, { pieces: number; weights: { unit: string; weight: number }[]; value: number }> = {}
-  for (const t of totals) {
-    if (!byCat[t.category]) byCat[t.category] = { pieces: 0, weights: [], value: 0 }
-    byCat[t.category].pieces += t.pieces
-    byCat[t.category].value += t.totalValue
-    if (t.weightUnit && t.totalWeight > 0) byCat[t.category].weights.push({ unit: t.weightUnit, weight: t.totalWeight })
-  }
-
-  const stockItems = (data.stockByItem || []) as { itemId: string; itemName: string; category: string; unit: string; inQty: number; outQty: number; balance: number }[]
+  const preciousTotal = { pieces: precious.reduce((s, p) => s + p.pieces, 0), value: precious.reduce((s, p) => s + p.totalValue, 0) }
+  const fixedTotal = { pieces: fixedAssets.reduce((s, f) => s + f.pieces, 0), value: fixedAssets.reduce((s, f) => s + f.totalValue, 0) }
+  const consumableTotal = { value: consumables.reduce((s, c) => s + c.totalValue, 0) }
+  const grandTotal = preciousTotal.value + fixedTotal.value + consumableTotal.value
 
   return (
     <div className="space-y-4">
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card className="border-orange-200 bg-orange-50">
+        <Card className="border-yellow-200 bg-yellow-50">
           <CardContent className="p-4">
-            <p className="text-xs text-gray-500">कुल आइटम (पीस)</p>
-            <p className="text-2xl font-bold text-orange-700">{totalPieces}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-green-200 bg-green-50">
-          <CardContent className="p-4">
-            <p className="text-xs text-gray-500">कुल मूल्य</p>
-            <p className="text-2xl font-bold text-green-700">₹{totalValue.toLocaleString()}</p>
+            <p className="text-xs text-gray-500">बहुमूल्य वस्तुएं</p>
+            <p className="text-2xl font-bold text-yellow-700">{preciousTotal.pieces} पीस</p>
+            <p className="text-xs text-yellow-600">₹{preciousTotal.value.toLocaleString()}</p>
           </CardContent>
         </Card>
         <Card className="border-blue-200 bg-blue-50">
           <CardContent className="p-4">
-            <p className="text-xs text-gray-500">आइटम प्रकार</p>
-            <p className="text-2xl font-bold text-blue-700">{stockItems.length}</p>
+            <p className="text-xs text-gray-500">स्थायी संपत्ति</p>
+            <p className="text-2xl font-bold text-blue-700">{fixedTotal.pieces} पीस</p>
+            <p className="text-xs text-blue-600">₹{fixedTotal.value.toLocaleString()}</p>
           </CardContent>
         </Card>
-        <Card className="border-purple-200 bg-purple-50">
+        <Card className="border-green-200 bg-green-50">
           <CardContent className="p-4">
-            <p className="text-xs text-gray-500">श्रेणियां</p>
-            <p className="text-2xl font-bold text-purple-700">{Object.keys(byCat).length}</p>
+            <p className="text-xs text-gray-500">उपभोग्य सामग्री</p>
+            <p className="text-2xl font-bold text-green-700">{consumables.length} आइटम</p>
+            <p className="text-xs text-green-600">₹{consumableTotal.value.toLocaleString()}</p>
+          </CardContent>
+        </Card>
+        <Card className="border-orange-200 bg-orange-50">
+          <CardContent className="p-4">
+            <p className="text-xs text-gray-500">कुल मूल्य</p>
+            <p className="text-2xl font-bold text-orange-700">₹{grandTotal.toLocaleString()}</p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Category-wise Summary */}
-      {Object.keys(byCat).length > 0 && (
+      {/* Precious Summary — material + purity wise */}
+      {precious.length > 0 && (
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base text-orange-700">श्रेणी-वार स्टॉक सारांश</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-base text-yellow-700">🏆 बहुमूल्य वस्तुएं</CardTitle></CardHeader>
           <CardContent>
             <div className="border rounded-lg overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-orange-50">
+                <thead className="bg-yellow-50">
                   <tr>
-                    <th className="text-left px-3 py-2 font-medium">श्रेणी</th>
+                    <th className="text-left px-3 py-2 font-medium">धातु</th>
+                    <th className="text-left px-3 py-2 font-medium">शुद्धता</th>
                     <th className="text-right px-3 py-2 font-medium">पीस</th>
-                    <th className="text-right px-3 py-2 font-medium">वजन</th>
+                    <th className="text-right px-3 py-2 font-medium">कुल वज़न</th>
                     <th className="text-right px-3 py-2 font-medium">मूल्य</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {Object.entries(byCat).map(([cat, info]) => (
-                    <tr key={cat} className="border-t hover:bg-gray-50">
-                      <td className="px-3 py-2 font-medium">
-                        <span className={`text-xs px-2 py-0.5 rounded-full ${
-                          cat === "PRECIOUS" ? "bg-yellow-100 text-yellow-800" :
-                          cat === "CONSUMABLE" ? "bg-green-100 text-green-700" :
-                          cat === "FIXED_ASSET" ? "bg-blue-100 text-blue-700" :
-                          "bg-gray-100 text-gray-700"
-                        }`}>
-                          {CAT_LABELS[cat] || cat}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-right font-medium">{info.pieces}</td>
-                      <td className="px-3 py-2 text-right">
-                        {info.weights.length > 0
-                          ? info.weights.map((w, i) => <span key={i} className="block">{w.weight.toFixed(2)} {WEIGHT_LABELS[w.unit] || w.unit}</span>)
-                          : "—"
-                        }
-                      </td>
-                      <td className="px-3 py-2 text-right font-medium">₹{info.value.toLocaleString()}</td>
+                  {precious.map((p, i) => (
+                    <tr key={i} className="border-t hover:bg-gray-50">
+                      <td className="px-3 py-2 font-medium">{MAT_LABELS[p.materialType] || p.materialType}</td>
+                      <td className="px-3 py-2">{p.purity || "—"}</td>
+                      <td className="px-3 py-2 text-right">{p.pieces}</td>
+                      <td className="px-3 py-2 text-right">{p.totalWeight > 0 ? `${p.totalWeight.toFixed(2)} ${WEIGHT_LABELS[p.weightUnit] || p.weightUnit}` : "—"}</td>
+                      <td className="px-3 py-2 text-right font-medium">₹{p.totalValue.toLocaleString()}</td>
                     </tr>
                   ))}
-                  <tr className="border-t bg-orange-50 font-bold">
-                    <td className="px-3 py-2">कुल</td>
-                    <td className="px-3 py-2 text-right">{totalPieces}</td>
+                  <tr className="border-t bg-yellow-50 font-bold">
+                    <td className="px-3 py-2" colSpan={2}>कुल</td>
+                    <td className="px-3 py-2 text-right">{preciousTotal.pieces}</td>
                     <td className="px-3 py-2 text-right">—</td>
-                    <td className="px-3 py-2 text-right">₹{totalValue.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-right">₹{preciousTotal.value.toLocaleString()}</td>
                   </tr>
                 </tbody>
               </table>
@@ -206,42 +193,33 @@ function DashboardTab({ config }: { config: InventoryConfig }) {
         </Card>
       )}
 
-      {/* Item-wise Stock Balance */}
-      {stockItems.length > 0 && (
+      {/* Fixed Asset Summary — by type */}
+      {fixedAssets.length > 0 && (
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base text-orange-700">आइटम-वार स्टॉक बैलेंस</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-base text-blue-700">🏢 स्थायी संपत्ति</CardTitle></CardHeader>
           <CardContent>
             <div className="border rounded-lg overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-orange-50">
+                <thead className="bg-blue-50">
                   <tr>
-                    <th className="text-left px-3 py-2 font-medium">#</th>
-                    <th className="text-left px-3 py-2 font-medium">आइटम</th>
-                    <th className="text-left px-3 py-2 font-medium">श्रेणी</th>
-                    <th className="text-right px-3 py-2 font-medium">इन</th>
-                    <th className="text-right px-3 py-2 font-medium">आउट</th>
-                    <th className="text-right px-3 py-2 font-medium">बैलेंस</th>
+                    <th className="text-left px-3 py-2 font-medium">प्रकार</th>
+                    <th className="text-right px-3 py-2 font-medium">पीस</th>
+                    <th className="text-right px-3 py-2 font-medium">मूल्य</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {stockItems.map((item, idx) => (
-                    <tr key={item.itemId} className="border-t hover:bg-gray-50">
-                      <td className="px-3 py-2 text-gray-400 text-xs">{idx + 1}</td>
-                      <td className="px-3 py-2 font-medium">{item.itemName}</td>
-                      <td className="px-3 py-2">
-                        <span className={`text-xs px-2 py-0.5 rounded-full ${
-                          item.category === "PRECIOUS" ? "bg-yellow-100 text-yellow-800" :
-                          item.category === "CONSUMABLE" ? "bg-green-100 text-green-700" :
-                          "bg-gray-100 text-gray-700"
-                        }`}>
-                          {CAT_LABELS[item.category] || item.category}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-right text-green-600">{item.inQty}</td>
-                      <td className="px-3 py-2 text-right text-red-600">{item.outQty}</td>
-                      <td className="px-3 py-2 text-right font-bold">{item.balance} {config.units[item.unit] || item.unit}</td>
+                  {fixedAssets.map((f, i) => (
+                    <tr key={i} className="border-t hover:bg-gray-50">
+                      <td className="px-3 py-2 font-medium">{MAT_LABELS[f.materialType] || f.materialType}</td>
+                      <td className="px-3 py-2 text-right">{f.pieces}</td>
+                      <td className="px-3 py-2 text-right font-medium">₹{f.totalValue.toLocaleString()}</td>
                     </tr>
                   ))}
+                  <tr className="border-t bg-blue-50 font-bold">
+                    <td className="px-3 py-2">कुल</td>
+                    <td className="px-3 py-2 text-right">{fixedTotal.pieces}</td>
+                    <td className="px-3 py-2 text-right">₹{fixedTotal.value.toLocaleString()}</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -249,7 +227,45 @@ function DashboardTab({ config }: { config: InventoryConfig }) {
         </Card>
       )}
 
-      {stockItems.length === 0 && totals.length === 0 && (
+      {/* Consumable Summary — item-wise stock balance */}
+      {consumables.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-base text-green-700">📦 उपभोग्य सामग्री</CardTitle></CardHeader>
+          <CardContent>
+            <div className="border rounded-lg overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-green-50">
+                  <tr>
+                    <th className="text-left px-3 py-2 font-medium">आइटम</th>
+                    <th className="text-right px-3 py-2 font-medium">इन</th>
+                    <th className="text-right px-3 py-2 font-medium">आउट</th>
+                    <th className="text-right px-3 py-2 font-medium">बैलेंस</th>
+                    <th className="text-right px-3 py-2 font-medium">मूल्य</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {consumables.map((c) => (
+                    <tr key={c.itemId} className="border-t hover:bg-gray-50">
+                      <td className="px-3 py-2 font-medium">{c.itemName}</td>
+                      <td className="px-3 py-2 text-right text-green-600">{c.totalIn}</td>
+                      <td className="px-3 py-2 text-right text-red-600">{c.totalOut}</td>
+                      <td className="px-3 py-2 text-right font-bold">{c.balance} {config.units[c.unit] || c.unit}</td>
+                      <td className="px-3 py-2 text-right">₹{c.totalValue.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t bg-green-50 font-bold">
+                    <td className="px-3 py-2" colSpan={3}>कुल</td>
+                    <td className="px-3 py-2 text-right">—</td>
+                    <td className="px-3 py-2 text-right">₹{consumableTotal.value.toLocaleString()}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {precious.length === 0 && fixedAssets.length === 0 && consumables.length === 0 && (
         <Card>
           <CardContent className="py-12 text-center text-gray-400">
             <Package className="w-12 h-12 mx-auto mb-3 opacity-30" />
@@ -408,7 +424,8 @@ function EditItemDialog({ config, item, onClose, qc }: { config: InventoryConfig
 }
 
 function AddItemDialog({ config, onClose, qc }: { config: InventoryConfig; onClose: () => void; qc: ReturnType<typeof useQueryClient> }) {
-  const [form, setForm] = useState({ name: "", category: "CONSUMABLE" as ItemCategory, unit: "pcs", description: "", isDurable: false })
+  const [form, setForm] = useState({ name: "", category: "CONSUMABLE" as ItemCategory, materialType: "", unit: "pcs", description: "", isDurable: false })
+  const matOptions = config.materialTypes?.[form.category] || {}
   const mut = useMutation({
     mutationFn: createItem,
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-items"] }); toast.success("नया आइटम जोड़ा गया"); onClose() },
@@ -426,7 +443,7 @@ function AddItemDialog({ config, onClose, qc }: { config: InventoryConfig; onClo
           </div>
           <div>
             <Label>श्रेणी *</Label>
-            <Select value={form.category} onValueChange={(v) => setForm((p) => ({ ...p, category: v as ItemCategory }))}>
+            <Select value={form.category} onValueChange={(v) => setForm((p) => ({ ...p, category: v as ItemCategory, materialType: "", isDurable: v === "PRECIOUS" || v === "FIXED_ASSET" }))}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(config.itemCategories).map(([k, v]) => (
@@ -435,6 +452,19 @@ function AddItemDialog({ config, onClose, qc }: { config: InventoryConfig; onClo
               </SelectContent>
             </Select>
           </div>
+          {Object.keys(matOptions).length > 0 && (
+            <div>
+              <Label>{form.category === "PRECIOUS" ? "धातु *" : "प्रकार *"}</Label>
+              <Select value={form.materialType} onValueChange={(v) => setForm((p) => ({ ...p, materialType: v }))}>
+                <SelectTrigger><SelectValue placeholder="चुनें..." /></SelectTrigger>
+                <SelectContent>
+                  {Object.entries(matOptions).map(([k, v]) => (
+                    <SelectItem key={k} value={k}>{v}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div>
             <Label>इकाई</Label>
             <Select value={form.unit} onValueChange={(v) => setForm((p) => ({ ...p, unit: v }))}>
@@ -457,7 +487,15 @@ function AddItemDialog({ config, onClose, qc }: { config: InventoryConfig; onClo
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>रद्द करें</Button>
-          <Button onClick={() => mut.mutate(form)} disabled={!form.name.trim() || mut.isPending} className="bg-orange-500 hover:bg-orange-600">
+          <Button
+            onClick={() => {
+              const payload: any = { ...form }
+              if (!payload.materialType) delete payload.materialType
+              mut.mutate(payload)
+            }}
+            disabled={!form.name.trim() || (Object.keys(matOptions).length > 0 && !form.materialType) || mut.isPending}
+            className="bg-orange-500 hover:bg-orange-600"
+          >
             {mut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "जोड़ें"}
           </Button>
         </DialogFooter>
@@ -682,25 +720,42 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
             </div>
           </div>
           {totalValue > 0 && <p className="text-sm text-orange-600 font-medium">कुल मूल्य: ₹{totalValue.toLocaleString()}</p>}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div>
-              <Label>वजन</Label>
-              <Input type="number" value={form.weight} onChange={(e) => setForm((p) => ({ ...p, weight: e.target.value }))} />
-            </div>
-            <div>
-              <Label>वजन इकाई</Label>
-              <Select value={form.weightUnit} onValueChange={(v) => setForm((p) => ({ ...p, weightUnit: v }))}>
-                <SelectTrigger><SelectValue placeholder="चुनें" /></SelectTrigger>
-                <SelectContent>
-                  {["mg", "gram", "kg", "tola", "carat"].map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>शुद्धता</Label>
-              <Input placeholder="22K, 24K..." value={form.purity} onChange={(e) => setForm((p) => ({ ...p, purity: e.target.value }))} />
-            </div>
-          </div>
+          {(() => {
+            const selectedItem = items?.items.find((i) => i.id === form.itemId)
+            const isPrecious = selectedItem?.category === "PRECIOUS"
+            const matType = selectedItem?.materialType || ""
+            const purityOpts = config.purityOptions?.[matType] || []
+            return (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div>
+                  <Label>वजन{isPrecious ? " *" : ""}</Label>
+                  <Input type="number" value={form.weight} onChange={(e) => setForm((p) => ({ ...p, weight: e.target.value }))} />
+                </div>
+                <div>
+                  <Label>वजन इकाई</Label>
+                  <Select value={form.weightUnit} onValueChange={(v) => setForm((p) => ({ ...p, weightUnit: v }))}>
+                    <SelectTrigger><SelectValue placeholder="चुनें" /></SelectTrigger>
+                    <SelectContent>
+                      {["mg", "gram", "kg", "tola", "carat"].map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>शुद्धता{isPrecious ? " *" : ""}</Label>
+                  {purityOpts.length > 0 ? (
+                    <Select value={form.purity} onValueChange={(v) => setForm((p) => ({ ...p, purity: v }))}>
+                      <SelectTrigger><SelectValue placeholder="चुनें" /></SelectTrigger>
+                      <SelectContent>
+                        {purityOpts.map((p: string) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input placeholder="22K, 24K..." value={form.purity} onChange={(e) => setForm((p) => ({ ...p, purity: e.target.value }))} />
+                  )}
+                </div>
+              </div>
+            )
+          })()}
           <div>
             <Label>स्टोरेज स्थान</Label>
             <Select value={form.locationId} onValueChange={(v) => setForm((p) => ({ ...p, locationId: v }))}>
@@ -834,7 +889,7 @@ function OutwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<ty
 
 function AddOutwardDialog({ config, onClose, qc }: { config: InventoryConfig; onClose: () => void; qc: ReturnType<typeof useQueryClient> }) {
   const [form, setForm] = useState({ itemId: "", quantity: 1, purpose: "consumed", issuedTo: "", note: "", outwardDate: "" })
-  const { data: items } = useQuery({ queryKey: ["inv-items-all"], queryFn: () => listItems({ limit: 500 }) })
+  const { data: items } = useQuery({ queryKey: ["inv-items-consumable"], queryFn: () => listItems({ category: "CONSUMABLE", limit: 500 }) })
 
   const mut = useMutation({
     mutationFn: createOutward,
@@ -845,7 +900,7 @@ function AddOutwardDialog({ config, onClose, qc }: { config: InventoryConfig; on
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle>नया स्टॉक आउटवर्ड</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>नया स्टॉक आउटवर्ड (उपभोग्य)</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div>
             <Label>आइटम *</Label>

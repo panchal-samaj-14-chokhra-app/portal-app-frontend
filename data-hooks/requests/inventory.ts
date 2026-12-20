@@ -7,6 +7,7 @@ export type ItemMaster = {
   id: string
   name: string
   category: ItemCategory
+  materialType: string | null
   unit: string
   hsnCode: string | null
   description: string | null
@@ -88,6 +89,8 @@ export type InventoryConfig = {
   units: Record<string, string>
   conditions: Record<string, string>
   outwardPurposes: Record<string, string>
+  materialTypes: Record<string, Record<string, string>>
+  purityOptions: Record<string, string[]>
 }
 
 export type PaginatedResponse<T> = {
