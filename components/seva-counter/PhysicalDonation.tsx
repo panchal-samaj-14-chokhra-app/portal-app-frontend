@@ -198,7 +198,10 @@ export default function PhysicalDonationFlow() {
     scanProcessingRef.current = true
     setScanLoading(true)
     try {
-      const barcode = await getBlankBarcode(serial.trim())
+      const trimmedSerial = serial.trim()
+      const alreadyUsed = Object.values(assignedSerials).includes(trimmedSerial)
+      if (alreadyUsed) { toast.error("यह बारकोड इसी दान में पहले से लगा है"); return }
+      const barcode = await getBlankBarcode(trimmedSerial)
       if (!barcode) { toast.error("बारकोड नहीं मिला"); return }
       if (barcode.status === "assigned") { toast.error("यह बारकोड पहले से उपयोग हो चुका है"); return }
 
