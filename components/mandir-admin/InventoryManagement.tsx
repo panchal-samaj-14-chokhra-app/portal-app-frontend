@@ -740,6 +740,17 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
     mutationFn: async (payload: any) => {
       const qty = payload.quantity || 1
       const unitPrice = payload.unitPrice || 0
+      const selectedItem = items?.items.find(i => i.id === payload.itemId)
+      const isPieces = selectedItem?.unit === "pcs"
+
+      if (!isPieces) {
+        return await createInward({
+          ...payload,
+          quantity: qty,
+          unitPrice,
+          totalValue: unitPrice * qty,
+        })
+      }
       let firstRecord: any = null
       for (let p = 0; p < qty; p++) {
         const rec = await createInward({
