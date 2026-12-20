@@ -1478,6 +1478,7 @@ function ScanTab() {
 function StockBalanceTab() {
   const [locationId, setLocationId] = useState("")
   const [category, setCategory] = useState("")
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
 
   const { data: locations } = useQuery({ queryKey: ["inv-locations"], queryFn: listLocations })
   const { data: balance, isLoading } = useQuery({
@@ -1488,8 +1489,39 @@ function StockBalanceTab() {
     }),
   })
 
+  const toggleGroup = (key: string) => {
+    setExpandedGroups(prev => {
+      const next = new Set(prev)
+      next.has(key) ? next.delete(key) : next.add(key)
+      return next
+    })
+  }
+
+  type BalanceItem = { itemId: string; itemName: string; category: string; materialType?: string | null; unit: string; inQty: number; outQty: number; balance: number; totalWeight?: number; totalValue: number; isLow: boolean; minStock: number }
+
+  const grouped = (balance || []).reduce<Record<string, { label: string; color: string; bg: string; items: BalanceItem[]; totalPieces: number; totalWeight: number; totalValue: number; unit: string }>>((acc, b) => {
+    const key = b.materialType || b.category || "OTHER"
+    if (!acc[key]) {
+      const label = MAT_LABELS[key] || CAT_LABELS[key] || key
+      const colorMap: Record<string, { color: string; bg: string }> = {
+        GOLD: { color: "text-yellow-700", bg: "bg-yellow-50" },
+        SILVER: { color: "text-gray-700", bg: "bg-gray-50" },
+        DIAMOND: { color: "text-blue-700", bg: "bg-blue-50" },
+        CONSUMABLE: { color: "text-green-700", bg: "bg-green-50" },
+        FIXED_ASSET: { color: "text-blue-700", bg: "bg-blue-50" },
+      }
+      const c = colorMap[key] || { color: "text-orange-700", bg: "bg-orange-50" }
+      acc[key] = { label, ...c, items: [], totalPieces: 0, totalWeight: 0, totalValue: 0, unit: b.unit }
+    }
+    acc[key].items.push(b)
+    acc[key].totalPieces += b.balance
+    acc[key].totalWeight += b.totalWeight || 0
+    acc[key].totalValue += b.totalValue
+    return acc
+  }, {})
+
   const totalValue = balance?.reduce((s, b) => s + b.totalValue, 0) || 0
-  const lowCount = balance?.filter(b => b.isLow).length || 0
+  const totalPieces = balance?.reduce((s, b) => s + b.balance, 0) || 0
 
   return (
     <div className="space-y-4">
@@ -1515,56 +1547,81 @@ function StockBalanceTab() {
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Card><CardContent className="p-3 sm:p-4 text-center">
-          <div className="text-lg sm:text-2xl font-bold text-orange-600">{balance?.length || 0}</div>
-          <div className="text-[10px] sm:text-xs text-gray-500">कुल आइटम</div>
+          <div className="text-lg sm:text-2xl font-bold text-orange-600">{totalPieces}</div>
+          <div className="text-[10px] sm:text-xs text-gray-500">कुल पीस</div>
         </CardContent></Card>
         <Card><CardContent className="p-3 sm:p-4 text-center">
           <div className="text-lg sm:text-2xl font-bold text-green-600">₹{totalValue.toLocaleString("en-IN")}</div>
           <div className="text-[10px] sm:text-xs text-gray-500">कुल मूल्य</div>
         </CardContent></Card>
         <Card><CardContent className="p-3 sm:p-4 text-center">
-          <div className={`text-lg sm:text-2xl font-bold ${lowCount > 0 ? "text-red-600" : "text-green-600"}`}>{lowCount}</div>
-          <div className="text-[10px] sm:text-xs text-gray-500">कम स्टॉक</div>
+          <div className="text-lg sm:text-2xl font-bold text-orange-600">{Object.keys(grouped).length}</div>
+          <div className="text-[10px] sm:text-xs text-gray-500">प्रकार</div>
         </CardContent></Card>
       </div>
 
       {isLoading ? (
         <div className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto text-orange-400" /></div>
+      ) : Object.keys(grouped).length === 0 ? (
+        <Card><CardContent className="py-8 text-center text-gray-400">कोई स्टॉक नहीं</CardContent></Card>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border">
-            <thead className="bg-orange-50">
-              <tr>
-                <th className="text-left p-2 border-b">आइटम</th>
-                <th className="text-left p-2 border-b">श्रेणी</th>
-                <th className="text-right p-2 border-b">इन</th>
-                <th className="text-right p-2 border-b">आउट</th>
-                <th className="text-right p-2 border-b">बैलेंस</th>
-                <th className="text-right p-2 border-b">मूल्य</th>
-                <th className="text-center p-2 border-b">स्थिति</th>
-              </tr>
-            </thead>
-            <tbody>
-              {balance?.map(b => (
-                <tr key={b.itemId} className={b.isLow ? "bg-red-50" : ""}>
-                  <td className="p-2 border-b font-medium">{b.itemName}</td>
-                  <td className="p-2 border-b text-gray-500">{CAT_LABELS[b.category] || b.category}</td>
-                  <td className="p-2 border-b text-right text-green-600">{b.inQty} {b.unit}</td>
-                  <td className="p-2 border-b text-right text-red-500">{b.outQty} {b.unit}</td>
-                  <td className="p-2 border-b text-right font-bold">{b.balance} {b.unit}</td>
-                  <td className="p-2 border-b text-right">₹{b.totalValue.toLocaleString("en-IN")}</td>
-                  <td className="p-2 border-b text-center">
-                    {b.isLow ? (
-                      <span className="text-red-600 text-xs font-medium flex items-center justify-center gap-1"><AlertTriangle className="w-3 h-3" /> कम (न्यूनतम: {b.minStock})</span>
-                    ) : (
-                      <span className="text-green-600 text-xs"><CheckCircle2 className="w-3 h-3 inline" /> ठीक</span>
+        <div className="space-y-3">
+          {Object.entries(grouped).map(([key, group]) => {
+            const isOpen = expandedGroups.has(key)
+            return (
+              <Card key={key} className="overflow-hidden">
+                <button
+                  onClick={() => toggleGroup(key)}
+                  className={`w-full flex items-center justify-between p-3 sm:p-4 ${group.bg} hover:opacity-90 transition-opacity`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className={`text-base sm:text-lg font-bold ${group.color}`}>{group.label}</span>
+                    <span className="text-xs text-gray-500">({group.items.length} आइटम)</span>
+                  </div>
+                  <div className="flex items-center gap-4 text-sm">
+                    <span className="font-bold">{group.totalPieces} पीस</span>
+                    {group.totalWeight > 0 && (
+                      <span className="text-gray-600">{group.totalWeight.toFixed(2)} {group.unit}</span>
                     )}
-                  </td>
-                </tr>
-              ))}
-              {balance?.length === 0 && <tr><td colSpan={7} className="text-center p-4 text-gray-400">कोई स्टॉक नहीं</td></tr>}
-            </tbody>
-          </table>
+                    <span className="font-medium text-green-700">₹{group.totalValue.toLocaleString("en-IN")}</span>
+                    <ChevronRight className={`w-4 h-4 text-gray-400 transition-transform ${isOpen ? "rotate-90" : ""}`} />
+                  </div>
+                </button>
+                {isOpen && (
+                  <div className="border-t">
+                    <table className="w-full text-sm">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th className="text-left p-2 font-medium">आइटम</th>
+                          <th className="text-right p-2 font-medium">पीस</th>
+                          <th className="text-right p-2 font-medium">वज़न</th>
+                          <th className="text-right p-2 font-medium">मूल्य</th>
+                          <th className="text-center p-2 font-medium">स्थिति</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {group.items.map(b => (
+                          <tr key={b.itemId} className={`border-t ${b.isLow ? "bg-red-50" : "hover:bg-gray-50"}`}>
+                            <td className="p-2 font-medium">{b.itemName}</td>
+                            <td className="p-2 text-right font-bold">{b.balance}</td>
+                            <td className="p-2 text-right text-gray-600">{b.totalWeight ? `${b.totalWeight.toFixed(2)} ${b.unit}` : "—"}</td>
+                            <td className="p-2 text-right">₹{b.totalValue.toLocaleString("en-IN")}</td>
+                            <td className="p-2 text-center">
+                              {b.isLow ? (
+                                <span className="text-red-600 text-xs font-medium flex items-center justify-center gap-1"><AlertTriangle className="w-3 h-3" /> कम</span>
+                              ) : (
+                                <span className="text-green-600 text-xs"><CheckCircle2 className="w-3 h-3 inline" /> ठीक</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            )
+          })}
         </div>
       )}
     </div>
