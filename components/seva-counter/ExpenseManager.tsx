@@ -586,34 +586,36 @@ function AddExpenseView({
               </div>
 
               {expenseType === "PURCHASE" && (
-                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <Label className="text-xs text-gray-600">आइटम चुनें *</Label>
-                    <Select value={inventoryItemId} onValueChange={setInventoryItemId}>
-                      <SelectTrigger><SelectValue placeholder="आइटम खोजें..." /></SelectTrigger>
-                      <SelectContent>
-                        {inventoryItems?.items.map((item) => (
-                          <SelectItem key={item.id} value={item.id}>
-                            {item.name} ({item.category})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                <>
+                  <div className="mt-3 flex gap-3 items-end">
+                    <div className="flex-1">
+                      <Label className="text-xs text-gray-600">आइटम चुनें *</Label>
+                      <Select value={inventoryItemId} onValueChange={setInventoryItemId}>
+                        <SelectTrigger><SelectValue placeholder="आइटम खोजें..." /></SelectTrigger>
+                        <SelectContent>
+                          {inventoryItems?.items.map((item) => (
+                            <SelectItem key={item.id} value={item.id}>
+                              {item.name} ({item.category})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="w-20">
+                      <Label className="text-xs text-gray-600">मात्रा *</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        value={inventoryQty}
+                        onChange={(e) => setInventoryQty(e.target.value)}
+                        placeholder="1"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <Label className="text-xs text-gray-600">मात्रा *</Label>
-                    <Input
-                      type="number"
-                      min={1}
-                      value={inventoryQty}
-                      onChange={(e) => setInventoryQty(e.target.value)}
-                      placeholder="1"
-                    />
-                  </div>
-                  <p className="text-xs text-orange-600 col-span-full">
+                  <p className="text-xs text-orange-600 mt-1">
                     स्वीकृत होने पर यह आइटम अपने आप इन्वेंटरी स्टॉक में जुड़ जाएगा
                   </p>
-                </div>
+                </>
               )}
 
               {expenseType === "MAINTENANCE" && (
