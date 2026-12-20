@@ -326,7 +326,7 @@ function MandirAdminLayout({ children }: { children: React.ReactNode }) {
       const params = new URLSearchParams(qs)
       if (pathname !== path && !pathname.startsWith(`${path}/`)) return false
       for (const [k, v] of params.entries()) {
-        if (searchParams.get(k) !== v) return false
+        if (searchParams?.get(k) !== v) return false
       }
       return true
     }

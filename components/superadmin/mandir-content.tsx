@@ -226,18 +226,18 @@ export default function MandirContent() {
   const router = useRouter()
   const pathname = usePathname()
 
-  const sectionKey = searchParams.get("section")
+  const sectionKey = searchParams?.get("section") ?? null
   const activeCms: SectionDef | null = sectionKey ? MANDIR_SECTIONS.find((s) => s.key === sectionKey) || null : null
   const activeSpecial = !activeCms && sectionKey ? (SPECIAL_SECTIONS.find((s) => s.key === sectionKey) || ESTORE_SPECIAL.find((s) => s.key === sectionKey) || null) : null
 
   const openSection = (key: string) => {
-    const params = new URLSearchParams(searchParams.toString())
+    const params = new URLSearchParams(searchParams?.toString() || "")
     params.set("section", key)
     router.push(`${pathname}?${params.toString()}`, { scroll: false })
   }
 
   const closeSection = () => {
-    const params = new URLSearchParams(searchParams.toString())
+    const params = new URLSearchParams(searchParams?.toString() || "")
     params.delete("section")
     router.push(`${pathname}?${params.toString()}`, { scroll: false })
   }
