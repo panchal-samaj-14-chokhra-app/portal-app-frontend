@@ -44,7 +44,7 @@ type Tab = "dashboard" | "items" | "inward" | "outward" | "locations" | "trackin
 const TAB_LABELS: Record<Tab, { label: string; icon: typeof Package }> = {
   dashboard: { label: "डैशबोर्ड", icon: Package },
   items: { label: "आइटम मास्टर", icon: Package },
-  inward: { label: "स्टॉक इन", icon: ArrowDownToLine },
+  inward: { label: "स्टॉक रजिस्टर", icon: ArrowDownToLine },
   outward: { label: "स्टॉक आउट", icon: ArrowUpFromLine },
   locations: { label: "स्टोरेज", icon: MapPin },
   tracking: { label: "ट्रैकिंग", icon: Navigation },
@@ -551,7 +551,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
           </SelectContent>
         </Select>
         <Button onClick={() => setShowAdd(true)} className="bg-orange-500 hover:bg-orange-600">
-          <Plus className="w-4 h-4 mr-1" /> नया इनवर्ड
+          <Plus className="w-4 h-4 mr-1" /> प्रारंभिक स्टॉक जोड़ें
         </Button>
       </div>
 
@@ -659,13 +659,28 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
   const { data: locations } = useQuery({ queryKey: ["inv-locations"], queryFn: listLocations })
 
   const mut = useMutation({
-    mutationFn: createInward,
+    mutationFn: async (payload: any) => {
+      const qty = payload.quantity || 1
+      const unitPrice = payload.unitPrice || 0
+      let firstRecord: any = null
+      for (let p = 0; p < qty; p++) {
+        const rec = await createInward({
+          ...payload,
+          quantity: 1,
+          unitPrice,
+          totalValue: unitPrice,
+          note: qty > 1 ? `${payload.note || "प्रारंभिक स्टॉक"} (${p + 1}/${qty})` : (payload.note || undefined),
+        })
+        if (!firstRecord) firstRecord = rec
+      }
+      return firstRecord
+    },
     onSuccess: async (data) => {
       if (photo && data?.id) {
         try { await uploadInwardPhoto(data.id, photo) } catch { toast.error("फ़ोटो अपलोड नहीं हो पाई, लेकिन एंट्री दर्ज हो गई") }
       }
       qc.invalidateQueries({ queryKey: ["inv-inward"] })
-      toast.success("स्टॉक इनवर्ड दर्ज हो गया")
+      toast.success("प्रारंभिक स्टॉक दर्ज हो गया")
       onClose()
     },
     onError: (e: any) => toast.error(e?.response?.data?.message || "स्टॉक इनवर्ड नहीं हो पाया"),
@@ -687,7 +702,7 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>नया स्टॉक इनवर्ड</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>प्रारंभिक स्टॉक जोड़ें</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div>
             <Label>आइटम *</Label>
@@ -698,17 +713,7 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
               </SelectContent>
             </Select>
           </div>
-          <div>
-            <Label>स्रोत *</Label>
-            <Select value={form.sourceType} onValueChange={(v) => setForm((p) => ({ ...p, sourceType: v as SourceType }))}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {Object.entries(config.sourceTypes).map(([k, v]) => (
-                  <SelectItem key={k} value={k}>{v}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <p className="text-xs text-orange-600 bg-orange-50 rounded p-2">स्रोत: प्रारंभिक स्टॉक — पहले से मौजूद सामान यहाँ जोड़ें</p>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>मात्रा *</Label>
@@ -798,8 +803,10 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
           <Button variant="outline" onClick={onClose}>रद्द करें</Button>
           <Button
             onClick={() => mut.mutate({
-              ...form,
-              totalValue,
+              itemId: form.itemId,
+              sourceType: "OPENING_STOCK",
+              quantity: form.quantity,
+              unitPrice: form.unitPrice,
               weight: form.weight ? Number(form.weight) : undefined,
               weightUnit: form.weightUnit || undefined,
               purity: form.purity || undefined,

@@ -13,6 +13,8 @@ export type DonationItem = {
   quantity?: number
   color?: string
   note?: string
+  purity?: string
+  photos?: string[]
 }
 
 export type BarcodeItem = DonationItem & {

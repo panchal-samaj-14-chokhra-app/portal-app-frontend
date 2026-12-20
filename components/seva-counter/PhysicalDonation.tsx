@@ -57,6 +57,12 @@ const WEIGHT_UNITS: Record<string, string[]> = {
   food: ["gram", "kg", "quintal", "litre", "bag"],
 }
 
+const PURITY_OPTIONS: Record<string, string[]> = {
+  "सोना": ["24K", "22K", "18K", "14K"],
+  "चांदी": ["999", "925", "900", "800"],
+  "हीरा": ["VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2"],
+}
+
 const UNIT_LABELS: Record<string, string> = {
   mg: "मिलीग्राम", gram: "ग्राम", kg: "किलोग्राम", carat: "कैरेट",
   quintal: "क्विंटल", litre: "लीटर", piece: "पीस", bag: "बोरी",
@@ -139,7 +145,8 @@ export default function PhysicalDonationFlow() {
 
   const capturePhoto = useCallback(() => {
     if (!videoRef.current || !canvasRef.current) return
-    if (photos.length >= 3) { toast.error("अधिकतम 3 फ़ोटो ही ले सकते हैं"); return }
+    const maxPhotos = Math.max(items.length, 3)
+    if (photos.length >= maxPhotos) { toast.error(`अधिकतम ${maxPhotos} फ़ोटो ही ले सकते हैं`); return }
     const video = videoRef.current
     const canvas = canvasRef.current
     const size = Math.min(video.videoWidth, video.videoHeight)
@@ -605,6 +612,17 @@ export default function PhysicalDonationFlow() {
                         </SelectContent>
                       </Select>
                     </div>
+                    {PURITY_OPTIONS[item.itemType] && (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">शुद्धता</Label>
+                        <Select value={item.purity || ""} onValueChange={(v) => updateItem(item._id, "purity", v)}>
+                          <SelectTrigger className="min-h-[44px]"><SelectValue placeholder="शुद्धता चुनें" /></SelectTrigger>
+                          <SelectContent>
+                            {PURITY_OPTIONS[item.itemType].map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -736,12 +754,27 @@ export default function PhysicalDonationFlow() {
         <Card className="w-full max-w-lg border-orange-200">
           <CardHeader>
             <CardTitle className="text-xl text-orange-700">फ़ोटो कैप्चर करें</CardTitle>
-            <p className="text-sm text-muted-foreground">दान की वस्तुओं की फ़ोटो लें (वैकल्पिक, अधिकतम 3)</p>
+            <p className="text-sm text-muted-foreground">हर वस्तु की फ़ोटो लें (वैकल्पिक, क्रम में — पहली फ़ोटो पहली वस्तु की)</p>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Inline camera preview */}
-            {photos.length < 3 && (
+            {/* Item-wise photo guide */}
+            {items.length > 1 && (
+              <div className="bg-orange-50 rounded-lg p-3 text-sm space-y-1">
+                <p className="font-medium text-orange-700">वस्तु क्रम:</p>
+                {items.map((it, i) => (
+                  <p key={it._id} className={`text-xs ${i < photos.length ? "text-green-700" : "text-gray-600"}`}>
+                    {i < photos.length ? "✅" : `📷`} फ़ोटो {i + 1}: {it.description || it.itemType}{it.quantity && it.quantity > 1 ? ` (×${it.quantity})` : ""}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {photos.length < items.length && (
               <div className="space-y-3">
+                <p className="text-sm text-center text-orange-600 font-medium">
+                  अभी: {items[photos.length]?.description || items[photos.length]?.itemType} की फ़ोटो लें
+                </p>
                 <div className="relative aspect-square w-full max-w-[320px] mx-auto rounded-xl overflow-hidden border-2 border-orange-300 bg-black">
                   <video
                     ref={videoRef}
@@ -757,25 +790,30 @@ export default function PhysicalDonationFlow() {
                   onClick={capturePhoto}
                 >
                   <Camera className="h-5 w-5 mr-2" />
-                  फ़ोटो खींचें ({photos.length}/3)
+                  फ़ोटो खींचें ({photos.length}/{items.length})
                 </Button>
               </div>
             )}
 
-            {photos.length >= 3 && (
+            {photos.length >= items.length && photos.length > 0 && (
               <div className="text-center py-3">
                 <Badge className="bg-green-100 text-green-700 border-green-300 text-sm px-3 py-1">
-                  <CheckCircle2 className="h-4 w-4 mr-1.5" /> 3/3 फ़ोटो ली गईं
+                  <CheckCircle2 className="h-4 w-4 mr-1.5" /> सभी वस्तुओं की फ़ोटो ली गईं
                 </Badge>
               </div>
             )}
 
-            {/* Photo previews */}
+            {/* Photo previews with item labels */}
             {photoPreviewUrls.length > 0 && (
               <div className="grid grid-cols-3 gap-2">
                 {photoPreviewUrls.map((url, i) => (
-                  <div key={i} className="relative aspect-square rounded-lg overflow-hidden border">
-                    <img src={url} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
+                  <div key={i} className="relative rounded-lg overflow-hidden border">
+                    <div className="aspect-square">
+                      <img src={url} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
+                    </div>
+                    <p className="text-[10px] text-center py-0.5 bg-gray-100 truncate px-1">
+                      {items[i]?.description || items[i]?.itemType || `फ़ोटो ${i + 1}`}
+                    </p>
                     <button
                       type="button"
                       onClick={() => removePhoto(i)}
