@@ -8,7 +8,7 @@ import {
   Plus, Search, Package, MapPin, ArrowDownToLine, ArrowUpFromLine,
   Loader2, Pencil, X, ChevronLeft, ChevronRight, Camera, ImageIcon,
   Navigation, Check, RotateCcw, Clock, CheckCircle2, AlertCircle, Shield,
-  ScanLine, BarChart3, ArrowRightLeft, ClipboardCheck, AlertTriangle,
+  ScanLine, BarChart3, ArrowRightLeft, ClipboardCheck, AlertTriangle, Printer,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -98,6 +98,47 @@ export default function InventoryManagement() {
       {tab === "alerts" && <AlertsTab />}
     </div>
   )
+}
+
+// ── Barcode Print Helper ────────────────────────────────────────
+
+function printBarcodeLabels(items: { serial: string; itemName: string; date: string }[]) {
+  const w = window.open("", "_blank", "width=400,height=600")
+  if (!w) { toast.error("पॉपअप ब्लॉक है — कृपया अनुमति दें"); return }
+  w.document.write(`<!DOCTYPE html><html><head>
+    <title>बारकोड प्रिंट</title>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"><\/script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body { font-family: sans-serif; }
+      .label { display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+        width: 50mm; height: 25mm; border: 1px dashed #ccc; padding: 2mm; page-break-inside: avoid; }
+      .label svg { max-width: 100%; max-height: 16mm; }
+      .label .name { font-size: 7px; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+      .label .date { font-size: 6px; color: #888; }
+      @media print { body { margin: 0; } .no-print { display: none !important; } }
+    </style>
+  </head><body>
+    <div class="no-print" style="padding:12px;text-align:center;border-bottom:1px solid #eee;margin-bottom:8px">
+      <button onclick="window.print()" style="padding:8px 24px;background:#f97316;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer">
+        🖨️ प्रिंट करें
+      </button>
+      <span style="margin-left:12px;color:#888;font-size:13px">${items.length} लेबल</span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;padding:4px;justify-content:center">
+      ${items.map((it, i) => `
+        <div class="label">
+          <svg id="bc-${i}"></svg>
+          <div class="name">${it.itemName}</div>
+          <div class="date">${it.date}</div>
+        </div>
+      `).join("")}
+    </div>
+    <script>
+      ${items.map((it, i) => `try { JsBarcode("#bc-${i}", "${it.serial}", { format: "CODE128", width: 2, height: 50, displayValue: true, fontSize: 12, font: "monospace", fontOptions: "bold", margin: 4, textMargin: 2 }); } catch(e) {}`).join("\n")}
+    <\/script>
+  </body></html>`)
+  w.document.close()
 }
 
 // ── Dashboard Tab ───────────────────────────────────────────────
@@ -553,6 +594,22 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
         <Button onClick={() => setShowAdd(true)} className="bg-orange-500 hover:bg-orange-600">
           <Plus className="w-4 h-4 mr-1" /> प्रारंभिक स्टॉक जोड़ें
         </Button>
+        {data?.items && data.items.filter(i => i.barcodeSerial).length > 0 && (
+          <Button
+            variant="outline"
+            className="border-orange-300 text-orange-700"
+            onClick={() => {
+              const labels = data.items.filter(i => i.barcodeSerial).map(i => ({
+                serial: i.barcodeSerial!,
+                itemName: i.item?.name || "—",
+                date: format(new Date(i.receivedDate), "dd/MM/yy"),
+              }))
+              printBarcodeLabels(labels)
+            }}
+          >
+            <Printer className="w-4 h-4 mr-1" /> सभी प्रिंट
+          </Button>
+        )}
       </div>
 
       {isLoading ? (
@@ -580,7 +637,24 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                 {data?.items.map((inv) => (
                   <tr key={inv.id} className="border-t hover:bg-gray-50">
                     <td className="px-3 py-2 font-mono text-xs">{inv.inwardNumber}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-blue-600">{inv.barcodeSerial || "—"}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-blue-600">
+                      <span className="inline-flex items-center gap-1">
+                        {inv.barcodeSerial || "—"}
+                        {inv.barcodeSerial && (
+                          <button
+                            title="बारकोड प्रिंट करें"
+                            className="text-gray-400 hover:text-orange-600 transition-colors p-0.5"
+                            onClick={() => printBarcodeLabels([{
+                              serial: inv.barcodeSerial!,
+                              itemName: inv.item?.name || "—",
+                              date: format(new Date(inv.receivedDate), "dd/MM/yy"),
+                            }])}
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </span>
+                    </td>
                     <td className="px-3 py-2 text-center">
                       {inv.photoUrl ? (
                         <a href={inv.photoUrl} target="_blank" rel="noopener noreferrer" title="फोटो देखें">
