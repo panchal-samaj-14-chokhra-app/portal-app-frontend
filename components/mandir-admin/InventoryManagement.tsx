@@ -569,6 +569,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                   <th className="text-left px-3 py-2 font-medium">आइटम</th>
                   <th className="text-left px-3 py-2 font-medium">स्रोत</th>
                   <th className="text-right px-3 py-2 font-medium">मात्रा</th>
+                  <th className="text-right px-3 py-2 font-medium">वज़न</th>
                   <th className="text-right px-3 py-2 font-medium">मूल्य</th>
                   <th className="text-left px-3 py-2 font-medium">स्थान</th>
                   <th className="text-left px-3 py-2 font-medium">तिथि</th>
@@ -600,6 +601,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                       </span>
                     </td>
                     <td className="px-3 py-2 text-right">{inv.quantity}</td>
+                    <td className="px-3 py-2 text-right text-gray-600">{inv.weight ? `${inv.weight} ${inv.weightUnit || ""}` : "—"}</td>
                     <td className="px-3 py-2 text-right">{inv.totalValue ? `₹${inv.totalValue.toLocaleString()}` : "—"}</td>
                     <td className="px-3 py-2 text-gray-600">
                       <div className="flex items-center gap-1.5">
@@ -633,7 +635,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                   </tr>
                 ))}
                 {!data?.items.length && (
-                  <tr><td colSpan={10} className="text-center py-8 text-gray-400">कोई इनवर्ड रिकॉर्ड नहीं</td></tr>
+                  <tr><td colSpan={11} className="text-center py-8 text-gray-400">कोई इनवर्ड रिकॉर्ड नहीं</td></tr>
                 )}
               </tbody>
             </table>
