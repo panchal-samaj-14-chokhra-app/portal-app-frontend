@@ -352,7 +352,8 @@ function EditItemDialog({ config, item, onClose, qc }: { config: InventoryConfig
   const [form, setForm] = useState({ name: item.name, category: item.category as ItemCategory, unit: item.unit, description: item.description || "", isDurable: item.isDurable })
   const mut = useMutation({
     mutationFn: (payload: Record<string, unknown>) => updateItem(item.id, payload),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-items"] }); onClose() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-items"] }); toast.success("आइटम अपडेट हो गया"); onClose() },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "आइटम अपडेट नहीं हुआ"),
   })
 
   return (
@@ -410,7 +411,8 @@ function AddItemDialog({ config, onClose, qc }: { config: InventoryConfig; onClo
   const [form, setForm] = useState({ name: "", category: "CONSUMABLE" as ItemCategory, unit: "pcs", description: "", isDurable: false })
   const mut = useMutation({
     mutationFn: createItem,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-items"] }); onClose() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-items"] }); toast.success("नया आइटम जोड़ा गया"); onClose() },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "आइटम नहीं बन पाया"),
   })
 
   return (
@@ -615,8 +617,10 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
         try { await uploadInwardPhoto(data.id, photo) } catch { toast.error("फ़ोटो अपलोड नहीं हो पाई, लेकिन एंट्री दर्ज हो गई") }
       }
       qc.invalidateQueries({ queryKey: ["inv-inward"] })
+      toast.success("स्टॉक इनवर्ड दर्ज हो गया")
       onClose()
     },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "स्टॉक इनवर्ड नहीं हो पाया"),
   })
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -814,7 +818,8 @@ function AddOutwardDialog({ config, onClose, qc }: { config: InventoryConfig; on
 
   const mut = useMutation({
     mutationFn: createOutward,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-outward"] }); onClose() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-outward"] }); toast.success("स्टॉक आउटवर्ड दर्ज हो गया"); onClose() },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "स्टॉक आउटवर्ड नहीं हो पाया"),
   })
 
   return (
@@ -1018,7 +1023,8 @@ function AddLocationDialog({ onClose, qc }: { onClose: () => void; qc: ReturnTyp
   const [form, setForm] = useState({ name: "", type: "", description: "" })
   const mut = useMutation({
     mutationFn: createLocation,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-locations-summary"] }); qc.invalidateQueries({ queryKey: ["inv-locations"] }); onClose() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-locations-summary"] }); qc.invalidateQueries({ queryKey: ["inv-locations"] }); toast.success("नया स्थान जोड़ा गया"); onClose() },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "स्थान नहीं बन पाया"),
   })
 
   const LOCATION_TYPES = [
@@ -1079,12 +1085,14 @@ function LocationTrackingTab({ config, qc }: { config: InventoryConfig; qc: Retu
 
   const approveMut = useMutation({
     mutationFn: approveInwardLocation,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] }); qc.invalidateQueries({ queryKey: ["inv-location-counts"] }); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] }); qc.invalidateQueries({ queryKey: ["inv-location-counts"] }); qc.invalidateQueries({ queryKey: ["inv-inward"] }); toast.success("स्थान स्वीकृत हो गया") },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "स्वीकृति नहीं हो पाई"),
   })
 
   const rejectMut = useMutation({
     mutationFn: rejectInwardLocation,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] }); qc.invalidateQueries({ queryKey: ["inv-location-counts"] }); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] }); qc.invalidateQueries({ queryKey: ["inv-location-counts"] }); qc.invalidateQueries({ queryKey: ["inv-inward"] }); toast.success("स्थान अस्वीकृत किया गया") },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "अस्वीकृति नहीं हो पाई"),
   })
 
   const SUMMARY_CARDS: { key: string; label: string; color: string; bgColor: string; icon: typeof Clock }[] = [
@@ -1229,8 +1237,10 @@ function UpdateLocationDialog({ inwardId, onClose, qc }: { inwardId: string; onC
       qc.invalidateQueries({ queryKey: ["inv-inward-tracking"] })
       qc.invalidateQueries({ queryKey: ["inv-location-counts"] })
       qc.invalidateQueries({ queryKey: ["inv-inward"] })
+      toast.success("स्थान अपडेट हो गया")
       onClose()
     },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "स्थान अपडेट नहीं हुआ"),
   })
 
   return (
