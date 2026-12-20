@@ -536,7 +536,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <Input
             className="pl-9"
-            placeholder="इनवर्ड नं., आइटम, नोट से खोजें..."
+            placeholder="बारकोड, इनवर्ड नं., आइटम से खोजें..."
             value={searchQ}
             onChange={(e) => { setSearchQ(e.target.value); setPage(1) }}
           />
@@ -564,6 +564,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
               <thead className="bg-orange-50">
                 <tr>
                   <th className="text-left px-3 py-2 font-medium">इनवर्ड नं.</th>
+                  <th className="text-left px-3 py-2 font-medium">बारकोड</th>
                   <th className="text-center px-3 py-2 font-medium w-10">फोटो</th>
                   <th className="text-left px-3 py-2 font-medium">आइटम</th>
                   <th className="text-left px-3 py-2 font-medium">स्रोत</th>
@@ -578,6 +579,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                 {data?.items.map((inv) => (
                   <tr key={inv.id} className="border-t hover:bg-gray-50">
                     <td className="px-3 py-2 font-mono text-xs">{inv.inwardNumber}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-blue-600">{inv.barcodeSerial || "—"}</td>
                     <td className="px-3 py-2 text-center">
                       {inv.photoUrl ? (
                         <a href={inv.photoUrl} target="_blank" rel="noopener noreferrer" title="फोटो देखें">
@@ -631,7 +633,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                   </tr>
                 ))}
                 {!data?.items.length && (
-                  <tr><td colSpan={9} className="text-center py-8 text-gray-400">कोई इनवर्ड रिकॉर्ड नहीं</td></tr>
+                  <tr><td colSpan={10} className="text-center py-8 text-gray-400">कोई इनवर्ड रिकॉर्ड नहीं</td></tr>
                 )}
               </tbody>
             </table>
