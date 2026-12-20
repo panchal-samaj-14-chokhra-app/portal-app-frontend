@@ -201,12 +201,13 @@ export const deleteItem = async (id: string): Promise<void> => {
 }
 
 // Inward
-export const listInward = async (filters?: { itemId?: string; sourceType?: string; locationId?: string; locationStatus?: string; page?: number; limit?: number }): Promise<PaginatedResponse<InventoryInward>> => {
+export const listInward = async (filters?: { itemId?: string; sourceType?: string; locationId?: string; locationStatus?: string; q?: string; page?: number; limit?: number }): Promise<PaginatedResponse<InventoryInward>> => {
   const params = new URLSearchParams()
   if (filters?.itemId) params.set("itemId", filters.itemId)
   if (filters?.sourceType) params.set("sourceType", filters.sourceType)
   if (filters?.locationId) params.set("locationId", filters.locationId)
   if (filters?.locationStatus) params.set("locationStatus", filters.locationStatus)
+  if (filters?.q) params.set("q", filters.q)
   if (filters?.page) params.set("page", String(filters.page))
   if (filters?.limit) params.set("limit", String(filters.limit))
   const { data } = await request.get(`/inventory/inward?${params.toString()}`)
@@ -245,10 +246,11 @@ export const deleteInward = async (id: string): Promise<void> => {
 }
 
 // Outward
-export const listOutward = async (filters?: { itemId?: string; purpose?: string; page?: number; limit?: number }): Promise<PaginatedResponse<InventoryOutward>> => {
+export const listOutward = async (filters?: { itemId?: string; purpose?: string; q?: string; page?: number; limit?: number }): Promise<PaginatedResponse<InventoryOutward>> => {
   const params = new URLSearchParams()
   if (filters?.itemId) params.set("itemId", filters.itemId)
   if (filters?.purpose) params.set("purpose", filters.purpose)
+  if (filters?.q) params.set("q", filters.q)
   if (filters?.page) params.set("page", String(filters.page))
   if (filters?.limit) params.set("limit", String(filters.limit))
   const { data } = await request.get(`/inventory/outward?${params.toString()}`)

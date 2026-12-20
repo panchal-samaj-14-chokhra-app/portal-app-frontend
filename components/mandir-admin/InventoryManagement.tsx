@@ -470,12 +470,13 @@ function AddItemDialog({ config, onClose, qc }: { config: InventoryConfig; onClo
 
 function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typeof useQueryClient> }) {
   const [sourceFilter, setSourceFilter] = useState("")
+  const [searchQ, setSearchQ] = useState("")
   const [page, setPage] = useState(1)
   const [showAdd, setShowAdd] = useState(false)
 
   const { data, isLoading } = useQuery({
-    queryKey: ["inv-inward", sourceFilter, page],
-    queryFn: () => listInward({ sourceType: sourceFilter || undefined, page, limit: 20 }),
+    queryKey: ["inv-inward", sourceFilter, searchQ, page],
+    queryFn: () => listInward({ sourceType: sourceFilter || undefined, q: searchQ || undefined, page, limit: 20 }),
   })
 
   const [justConverted, setJustConverted] = useState<Record<string, string>>({})
@@ -493,6 +494,15 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
   return (
     <>
       <div className="flex flex-wrap gap-2 items-end">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Input
+            className="pl-9"
+            placeholder="इनवर्ड नं., आइटम, नोट से खोजें..."
+            value={searchQ}
+            onChange={(e) => { setSearchQ(e.target.value); setPage(1) }}
+          />
+        </div>
         <Select value={sourceFilter} onValueChange={(v) => { setSourceFilter(v === "all" ? "" : v); setPage(1) }}>
           <SelectTrigger className="w-full sm:w-[200px]"><SelectValue placeholder="सभी स्रोत" /></SelectTrigger>
           <SelectContent>
@@ -758,16 +768,26 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
 
 function OutwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typeof useQueryClient> }) {
   const [page, setPage] = useState(1)
+  const [searchQ, setSearchQ] = useState("")
   const [showAdd, setShowAdd] = useState(false)
 
   const { data, isLoading } = useQuery({
-    queryKey: ["inv-outward", page],
-    queryFn: () => listOutward({ page, limit: 20 }),
+    queryKey: ["inv-outward", searchQ, page],
+    queryFn: () => listOutward({ q: searchQ || undefined, page, limit: 20 }),
   })
 
   return (
     <>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap gap-2 items-end">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Input
+            className="pl-9"
+            placeholder="आउटवर्ड नं., आइटम, जारी किसको से खोजें..."
+            value={searchQ}
+            onChange={(e) => { setSearchQ(e.target.value); setPage(1) }}
+          />
+        </div>
         <Button onClick={() => setShowAdd(true)} className="bg-orange-500 hover:bg-orange-600">
           <Plus className="w-4 h-4 mr-1" /> नया आउटवर्ड
         </Button>
