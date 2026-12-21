@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, Check,
-  Eye, FileSpreadsheet, Loader2, RefreshCw, Search, ShoppingBag, X,
+  Eye, FileSpreadsheet, Loader2, Mail, RefreshCw, Search, ShoppingBag, X,
 } from "lucide-react"
 import { getAccessToken } from "@/lib/auth/client"
 import * as XLSX from "xlsx"
@@ -235,6 +235,28 @@ export default function EstoreOrderManagement() {
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [viewOrder, setViewOrder] = useState<EstoreOrder | null>(null)
   const [expandedRow, setExpandedRow] = useState<string | null>(null)
+  const [sendingReceiptId, setSendingReceiptId] = useState<string | null>(null)
+
+  const handleSendReceipt = async (order: EstoreOrder) => {
+    setSendingReceiptId(order.id)
+    try {
+      const token = await getAccessToken()
+      const res = await fetch(`${API_URL}/estore-orders/admin/orders/${order.id}/send-receipt`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const json = await res.json()
+      if (json.success) {
+        alert(json.message || "रसीद ईमेल भेज दी गई")
+      } else {
+        alert(json.message || "रसीद भेजने में त्रुटि")
+      }
+    } catch {
+      alert("रसीद भेजने में त्रुटि")
+    } finally {
+      setSendingReceiptId(null)
+    }
+  }
 
   useEffect(() => {
     const t = setTimeout(() => { setDebouncedSearch(searchQuery); setPage(1) }, 400)
@@ -489,6 +511,11 @@ export default function EstoreOrderManagement() {
                           <Button variant="ghost" size="sm" onClick={() => setViewOrder(o)} className="text-orange-600 hover:text-orange-700 hover:bg-orange-50 h-8 w-8 p-0" title="विवरण देखें">
                             <Eye className="w-4 h-4" />
                           </Button>
+                          {o.customerEmail && o.status === "PAID" && (
+                            <Button variant="ghost" size="sm" onClick={() => handleSendReceipt(o)} disabled={sendingReceiptId === o.id} className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 h-8 w-8 p-0" title="रसीद भेजें">
+                              {sendingReceiptId === o.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
+                            </Button>
+                          )}
                         </td>
                       </tr>
                       {isExpanded && o.items && o.items.length > 0 && (
@@ -577,6 +604,11 @@ export default function EstoreOrderManagement() {
                         <button onClick={() => setViewOrder(o)} className="text-orange-600 hover:text-orange-700 p-1" title="विवरण देखें">
                           <Eye className="w-4 h-4" />
                         </button>
+                        {o.customerEmail && o.status === "PAID" && (
+                          <button onClick={() => handleSendReceipt(o)} disabled={sendingReceiptId === o.id} className="text-emerald-600 hover:text-emerald-700 p-1" title="रसीद भेजें">
+                            {sendingReceiptId === o.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
+                          </button>
+                        )}
                       </div>
                     </div>
                   </CardContent>

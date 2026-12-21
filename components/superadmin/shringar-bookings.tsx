@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { signOut } from "next-auth/react"
-import { Ban, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, CreditCard, Download, Eye, List, Loader2, Pencil, Search, Trash2, X } from "lucide-react"
+import { Ban, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, CreditCard, Download, Eye, List, Loader2, Mail, Pencil, Search, Trash2, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
-import { SessionExpiredError, type Booking } from "@/data-hooks/requests/shringar"
+import { SessionExpiredError, sendReceiptMail as sendShringarReceipt, type Booking } from "@/data-hooks/requests/shringar"
 import {
   useBlockDates,
   useCreateBooking,
@@ -206,6 +206,19 @@ export default function ShringarBookings() {
         onError: (e: any) => toast({ title: "त्रुटि", description: e?.message, variant: "destructive" }),
       },
     )
+
+  const [sendingReceiptId, setSendingReceiptId] = useState<string | null>(null)
+  const handleSendReceipt = async (b: Booking) => {
+    setSendingReceiptId(b.id)
+    try {
+      const res = await sendShringarReceipt(b.id)
+      toast({ title: "रसीद भेजी गई", description: res?.message || "ईमेल सफलतापूर्वक भेजा गया", variant: "success" })
+    } catch (e: any) {
+      toast({ title: "त्रुटि", description: e?.message || "रसीद भेजने में त्रुटि", variant: "destructive" })
+    } finally {
+      setSendingReceiptId(null)
+    }
+  }
 
   if (error instanceof SessionExpiredError) {
     return (
@@ -482,6 +495,11 @@ export default function ShringarBookings() {
                             <Button size="sm" variant="ghost" className="h-7 px-2 text-blue-600" onClick={() => setDlg({ mode: "receipt", booking: b })} aria-label="रसीद देखें" title="रसीद देखें">
                               <Eye className="h-4 w-4" />
                             </Button>
+                            {b.email && b.paymentStatus === "PAID" && (
+                              <Button size="sm" variant="ghost" className="h-7 px-2 text-emerald-600" onClick={() => handleSendReceipt(b)} disabled={sendingReceiptId === b.id} aria-label="रसीद भेजें" title="रसीद भेजें">
+                                {sendingReceiptId === b.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+                              </Button>
+                            )}
                             {b.status === "pending" && !b.paymentStatus && (
                               <Button size="sm" variant="outline" className="mr-1 h-7 border-green-300 px-2 text-green-700" onClick={() => quickStatus(b, "confirmed")}>
                                 पुष्टि

@@ -51,3 +51,4 @@ export const updateBooking = (id: string, payload: Partial<Booking>) => call("PU
 export const deleteBooking = (id: string) => call("DELETE", `/bookings/${id}`)
 export const blockDates = (payload: { dates: string[]; note?: string }) =>
   call("POST", "/block", payload) as Promise<{ data: { created: string[]; skipped: string[] } }>
+export const sendReceiptMail = (id: string) => call("POST", `/bookings/${id}/send-receipt`)
