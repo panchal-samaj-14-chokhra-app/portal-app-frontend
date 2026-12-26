@@ -46,8 +46,8 @@ const COMING_SOON = [
   },
 ]
 
-const PORTAL_URL = "https://panchalpragati.panchalsamaj.online"
-const PORTAL_REGISTER_URL = "https://panchalpragati.panchalsamaj.online/"
+const PORTAL_URL = "https://pragati.panchalsamaj.online"
+const PORTAL_REGISTER_URL = "https://pragati.panchalsamaj.online/"
 
 export default function EducationPage() {
   return (
@@ -204,7 +204,7 @@ export default function EducationPage() {
             </Link>
           </div>
           <p className="mt-4 text-xs text-gray-400">
-            panchalpragati.panchalsamaj.online
+            pragati.panchalsamaj.online
           </p>
         </div>
 
