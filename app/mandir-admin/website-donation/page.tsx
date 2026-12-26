@@ -1,5 +1,7 @@
-import ComingSoon from "@/components/mandir-admin/ComingSoon"
+import { redirect } from "next/navigation"
 
+// Online donations now live under Website Management → Donations.
+// Keep this route so old links and bookmarks still work.
 export default function Page() {
-  return <ComingSoon title="वेबसाइट दान" description="ऑनलाइन दान प्रबंधन - UPI, बैंक ट्रांसफर" />
+  redirect("/mandir-admin/mandir?section=donations")
 }

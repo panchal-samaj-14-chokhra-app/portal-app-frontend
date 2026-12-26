@@ -282,7 +282,7 @@ export default function Dashboard360() {
         </Link>
         <SourceCard label="नकद दान" count={t.cashDonations.count} amount={t.cashDonations.amount} icon={Banknote} link="/mandir-admin/nakad-daan"
           cardCls="border-orange-100 hover:border-orange-300" iconBg="bg-orange-50" iconCls="text-orange-500" badgeCls="border-orange-200 text-orange-600" />
-        <SourceCard label="ऑनलाइन दान" count={t.onlineDonations.count} amount={t.onlineDonations.amount} icon={Globe} link="/mandir-admin/website-donation"
+        <SourceCard label="ऑनलाइन दान" count={t.onlineDonations.count} amount={t.onlineDonations.amount} icon={Globe} link="/mandir-admin/mandir?section=donations"
           cardCls="border-purple-100 hover:border-purple-300" iconBg="bg-purple-50" iconCls="text-purple-500" badgeCls="border-purple-200 text-purple-600" />
         <SourceCard label="दान पेटी" count={t.donationBox.count} amount={t.donationBox.amount} icon={Archive} link="/mandir-admin/donation-box"
           cardCls="border-amber-100 hover:border-amber-300" iconBg="bg-amber-50" iconCls="text-amber-500" badgeCls="border-amber-200 text-amber-600" />
