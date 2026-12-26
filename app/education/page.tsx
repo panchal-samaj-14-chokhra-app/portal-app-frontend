@@ -1,35 +1,8 @@
 "use client"
 
-import { GraduationCap, BookOpen, Laptop, Trophy, Users, BriefcaseBusiness, ChevronRight, LogIn, UserPlus, ArrowLeft } from "lucide-react"
+import { Trophy, BriefcaseBusiness, ChevronRight, LogIn, UserPlus, ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
-
-const PLATFORM_FEATURES = [
-  {
-    icon: Laptop,
-    title: "ऑनलाइन लर्निंग",
-    desc: "कक्षा 5 से कॉलेज तक के सभी विषयों के कोर्स — कहीं भी, कभी भी पढ़ें।",
-    color: "bg-purple-100 text-purple-600",
-  },
-  {
-    icon: GraduationCap,
-    title: "कॉम्पिटिशन टेस्ट सीरीज",
-    desc: "SSC, IBPS, Railway जैसी सरकारी परीक्षाओं के लिए प्रैक्टिस टेस्ट और मॉक।",
-    color: "bg-blue-100 text-blue-600",
-  },
-  {
-    icon: BookOpen,
-    title: "स्किल कोर्सेज",
-    desc: "Tally, Computer, Digital Marketing जैसे प्रोफेशनल स्किल कोर्स।",
-    color: "bg-green-100 text-green-600",
-  },
-  {
-    icon: Users,
-    title: "एलुमनाई ग्रुप",
-    desc: "कॉलेज और जॉब करने वालों का नेटवर्क — जॉब सपोर्ट और मेंटरशिप के लिए।",
-    color: "bg-orange-100 text-orange-600",
-  },
-]
 
 const COMING_SOON = [
   {
@@ -126,28 +99,6 @@ export default function EducationPage() {
               <UserPlus className="w-4 h-4" />
               Register करें
             </Link>
-          </div>
-        </div>
-
-        {/* Platform Features */}
-        <div>
-          <h2 className="text-lg font-bold text-gray-800 mb-1">क्या मिलेगा Panchal Pragati पर?</h2>
-          <p className="text-sm text-gray-500 mb-5">समाज के युवाओं के लिए बनाया गया एक पूर्ण शिक्षा मंच</p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {PLATFORM_FEATURES.map((f) => (
-              <div
-                key={f.title}
-                className="flex items-start gap-4 bg-white rounded-2xl p-5 border border-purple-100 shadow-sm hover:shadow-md transition-shadow"
-              >
-                <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${f.color}`}>
-                  <f.icon className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="font-semibold text-gray-800 text-sm">{f.title}</div>
-                  <div className="text-xs text-gray-500 mt-1 leading-relaxed">{f.desc}</div>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
 
