@@ -24,6 +24,9 @@ export type StorageLocation = {
   type: string | null
   description: string | null
   barcodeCode: string | null
+  parentId: string | null
+  parent?: { id: string; name: string } | null
+  children?: { id: string; name: string }[]
   isActive: boolean
   createdAt: string
 }
@@ -77,6 +80,10 @@ export type InventoryOutward = {
   issuedTo: string | null
   note: string | null
   outwardDate: string
+  approvalRequired: boolean
+  outwardStatus: string
+  approvedBy: string | null
+  approvedAt: string | null
   staffId: string | null
   staffName: string | null
   createdAt: string
@@ -112,7 +119,7 @@ export const listLocations = async (): Promise<StorageLocation[]> => {
   return data.data
 }
 
-export const createLocation = async (payload: { name: string; type?: string; description?: string }): Promise<StorageLocation> => {
+export const createLocation = async (payload: { name: string; type?: string; description?: string; parentId?: string }): Promise<StorageLocation> => {
   const { data } = await request.post("/inventory/locations", payload)
   return data.data
 }
@@ -276,6 +283,16 @@ export const deleteOutward = async (id: string): Promise<void> => {
   await request.delete(`/inventory/outward/${id}`)
 }
 
+export const approveOutward = async (id: string): Promise<InventoryOutward> => {
+  const { data } = await request.patch(`/inventory/outward/${id}/approve`)
+  return data.data
+}
+
+export const rejectOutward = async (id: string): Promise<InventoryOutward> => {
+  const { data } = await request.patch(`/inventory/outward/${id}/reject`)
+  return data.data
+}
+
 // Upload photo for inward entry
 export const uploadInwardPhoto = async (inwardId: string, photo: File): Promise<InventoryInward> => {
   const form = new FormData()
@@ -334,11 +351,13 @@ export type StockBalanceItem = {
   itemId: string
   itemName: string
   category: string
+  materialType: string | null
   unit: string
   minStock: number
   inQty: number
   outQty: number
   balance: number
+  totalWeight: number
   totalValue: number
   isLow: boolean
 }
@@ -413,7 +432,9 @@ export type StockAuditItem = {
   itemName: string
   expectedQty: number
   foundQty: number
-  status: "pending" | "found" | "missing" | "extra"
+  status: "pending" | "found" | "missing" | "extra" | "damaged" | "quantity_mismatch"
+  condition: string | null
+  remarks: string | null
   scannedAt: string | null
   note: string | null
 }
@@ -428,6 +449,7 @@ export type StockAudit = {
   totalFound: number
   totalMissing: number
   totalExtra: number
+  totalDamaged: number
   note: string | null
   staffName: string | null
   completedAt: string | null
@@ -455,7 +477,7 @@ export const getAudit = async (id: string): Promise<StockAudit> => {
   return data.data
 }
 
-export const scanAuditItem = async (auditId: string, payload: { inwardId: string; foundQty?: number; note?: string }): Promise<StockAuditItem> => {
+export const scanAuditItem = async (auditId: string, payload: { inwardId: string; foundQty?: number; note?: string; condition?: string; remarks?: string; status?: string }): Promise<StockAuditItem> => {
   const { data } = await request.post(`/inventory/audits/${auditId}/scan`, payload)
   return data.data
 }

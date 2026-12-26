@@ -27,7 +27,7 @@ import {
   listLocations, createLocation,
   listLocationsWithSummary, getLocationDetail,
   listInward, createInward, uploadInwardPhoto, convertToAsset,
-  listOutward, createOutward,
+  listOutward, createOutward, approveOutward, rejectOutward,
   getLocationPendingCounts, updateInwardLocation, approveInwardLocation, rejectInwardLocation,
   getStockSummary,
   scanBarcode, getStockBalance, getLowStockAlerts,
@@ -769,7 +769,17 @@ function AddInwardDialog({ config, onClose, qc }: { config: InventoryConfig; onC
         try { await uploadInwardPhoto(data.id, photo) } catch { toast.error("फ़ोटो अपलोड नहीं हो पाई, लेकिन एंट्री दर्ज हो गई") }
       }
       qc.invalidateQueries({ queryKey: ["inv-inward"] })
-      toast.success("प्रारंभिक स्टॉक दर्ज हो गया")
+      if (data?.barcodeSerial) {
+        toast.success("स्टॉक दर्ज हो गया — बारकोड प्रिंट हो रहा है", { duration: 3000 })
+        const selItem = items?.items.find(i => i.id === data.itemId)
+        printBarcodeLabels([{
+          serial: data.barcodeSerial,
+          itemName: selItem?.name || data.item?.name || "—",
+          date: format(new Date(), "dd/MM/yy"),
+        }])
+      } else {
+        toast.success("प्रारंभिक स्टॉक दर्ज हो गया")
+      }
       onClose()
     },
     onError: (e: any) => toast.error(e?.response?.data?.message || "स्टॉक इनवर्ड नहीं हो पाया"),
@@ -927,6 +937,18 @@ function OutwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<ty
     queryFn: () => listOutward({ q: searchQ || undefined, page, limit: 20 }),
   })
 
+  const approveMut = useMutation({
+    mutationFn: approveOutward,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-outward"] }); toast.success("स्वीकृत हो गया") },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "स्वीकृति विफल"),
+  })
+
+  const rejectMut = useMutation({
+    mutationFn: rejectOutward,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-outward"] }); toast.success("अस्वीकृत किया गया") },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "अस्वीकृति विफल"),
+  })
+
   return (
     <>
       <div className="flex flex-wrap gap-2 items-end">
@@ -956,6 +978,7 @@ function OutwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<ty
                 <th className="text-right px-3 py-2 font-medium">मात्रा</th>
                 <th className="text-left px-3 py-2 font-medium">उद्देश्य</th>
                 <th className="text-left px-3 py-2 font-medium">जारी किसको</th>
+                <th className="text-left px-3 py-2 font-medium">स्थिति</th>
                 <th className="text-left px-3 py-2 font-medium">तिथि</th>
               </tr>
             </thead>
@@ -967,11 +990,38 @@ function OutwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<ty
                   <td className="px-3 py-2 text-right">{out.quantity}</td>
                   <td className="px-3 py-2">{config.outwardPurposes[out.purpose] || out.purpose}</td>
                   <td className="px-3 py-2 text-gray-600">{out.issuedTo || "—"}</td>
+                  <td className="px-3 py-2">
+                    {out.outwardStatus === "pending_approval" ? (
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">स्वीकृति हेतु</span>
+                        <button
+                          className="text-green-600 hover:bg-green-50 rounded p-0.5"
+                          title="स्वीकृत करें"
+                          disabled={approveMut.isPending}
+                          onClick={() => approveMut.mutate(out.id)}
+                        >
+                          <Check className="w-4 h-4" />
+                        </button>
+                        <button
+                          className="text-red-600 hover:bg-red-50 rounded p-0.5"
+                          title="अस्वीकृत करें"
+                          disabled={rejectMut.isPending}
+                          onClick={() => rejectMut.mutate(out.id)}
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : out.outwardStatus === "rejected" ? (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700">अस्वीकृत</span>
+                    ) : (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">स्वीकृत</span>
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-gray-600">{format(new Date(out.outwardDate), "dd/MM/yyyy")}</td>
                 </tr>
               ))}
               {!data?.items.length && (
-                <tr><td colSpan={6} className="text-center py-8 text-gray-400">कोई आउटवर्ड रिकॉर्ड नहीं</td></tr>
+                <tr><td colSpan={7} className="text-center py-8 text-gray-400">कोई आउटवर्ड रिकॉर्ड नहीं</td></tr>
               )}
             </tbody>
           </table>
@@ -985,7 +1035,7 @@ function OutwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<ty
 
 function AddOutwardDialog({ config, onClose, qc }: { config: InventoryConfig; onClose: () => void; qc: ReturnType<typeof useQueryClient> }) {
   const [form, setForm] = useState({ itemId: "", quantity: 1, purpose: "consumed", issuedTo: "", note: "", outwardDate: "" })
-  const { data: items } = useQuery({ queryKey: ["inv-items-consumable"], queryFn: () => listItems({ category: "CONSUMABLE", limit: 500 }) })
+  const { data: items } = useQuery({ queryKey: ["inv-items-outward"], queryFn: () => listItems({ limit: 500 }) })
 
   const mut = useMutation({
     mutationFn: createOutward,
@@ -996,16 +1046,26 @@ function AddOutwardDialog({ config, onClose, qc }: { config: InventoryConfig; on
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle>नया स्टॉक आउटवर्ड (उपभोग्य)</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>नया स्टॉक आउटवर्ड</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div>
             <Label>आइटम *</Label>
             <Select value={form.itemId} onValueChange={(v) => setForm((p) => ({ ...p, itemId: v }))}>
               <SelectTrigger><SelectValue placeholder="आइटम चुनें" /></SelectTrigger>
               <SelectContent>
-                {items?.items.map((i) => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}
+                {items?.items.filter(i => i.category !== "DOCUMENT").map((i) => (
+                  <SelectItem key={i.id} value={i.id}>
+                    {i.name}
+                    {i.category === "PRECIOUS" && " 🔒"}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
+            {(() => {
+              const sel = items?.items.find(i => i.id === form.itemId)
+              if (sel?.category === "PRECIOUS") return <p className="text-xs text-amber-600 bg-amber-50 rounded p-2 mt-1">बहुमूल्य वस्तु — स्वीकृति आवश्यक होगी</p>
+              return null
+            })()}
           </div>
           <div>
             <Label>मात्रा *</Label>
@@ -1083,10 +1143,16 @@ function LocationsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
                       <span className="font-medium">{loc.name}</span>
                     </div>
                     {loc.type && <p className="text-xs text-gray-500 mt-1 ml-8">{loc.type}</p>}
+                    {(loc as any).parent && (
+                      <p className="text-xs text-purple-600 mt-0.5 ml-8">↳ {(loc as any).parent.name} के अंदर</p>
+                    )}
                     {(loc as any).barcodeCode && (
                       <p className="text-xs font-mono text-orange-600 mt-0.5 ml-8">📋 {(loc as any).barcodeCode}</p>
                     )}
                     {loc.description && <p className="text-xs text-gray-400 mt-0.5 ml-8">{loc.description}</p>}
+                    {(loc as any).children?.length > 0 && (
+                      <p className="text-xs text-blue-600 mt-0.5 ml-8">{(loc as any).children.length} उप-स्थान</p>
+                    )}
                     <div className="mt-2 ml-8 flex flex-wrap gap-2">
                       <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">{loc.entryCount} एंट्री</span>
                       <span className="text-xs bg-green-50 text-green-700 px-2 py-0.5 rounded-full">मात्रा: {loc.totalQty}</span>
@@ -1191,7 +1257,8 @@ function LocationDetailView({ locationId, config, onClose }: { locationId: strin
 }
 
 function AddLocationDialog({ onClose, qc }: { onClose: () => void; qc: ReturnType<typeof useQueryClient> }) {
-  const [form, setForm] = useState({ name: "", type: "", description: "" })
+  const [form, setForm] = useState({ name: "", type: "", description: "", parentId: "" })
+  const { data: existingLocations } = useQuery({ queryKey: ["inv-locations"], queryFn: listLocations })
   const mut = useMutation({
     mutationFn: createLocation,
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["inv-locations-summary"] }); qc.invalidateQueries({ queryKey: ["inv-locations"] }); toast.success("नया स्थान जोड़ा गया"); onClose() },
@@ -1224,11 +1291,26 @@ function AddLocationDialog({ onClose, qc }: { onClose: () => void; qc: ReturnTyp
               </SelectContent>
             </Select>
           </div>
+          <div>
+            <Label>मुख्य स्थान (ऊपरी स्तर)</Label>
+            <Select value={form.parentId} onValueChange={(v) => setForm((p) => ({ ...p, parentId: v }))}>
+              <SelectTrigger><SelectValue placeholder="कोई नहीं — यह मुख्य स्थान है" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">कोई नहीं — मुख्य स्थान</SelectItem>
+                {existingLocations?.filter((l: any) => !l.parentId).map((l: any) => (
+                  <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {form.parentId && form.parentId !== "none" && (
+              <p className="text-xs text-purple-600 mt-1">यह उप-स्थान {existingLocations?.find((l: any) => l.id === form.parentId)?.name || ""} के अंदर बनेगा</p>
+            )}
+          </div>
           <div><Label>विवरण</Label><Input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} placeholder="इस स्थान के बारे में जानकारी" /></div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>रद्द करें</Button>
-          <Button onClick={() => mut.mutate(form)} disabled={!form.name.trim() || mut.isPending} className="bg-orange-500 hover:bg-orange-600">
+          <Button onClick={() => mut.mutate({ ...form, parentId: form.parentId && form.parentId !== "none" ? form.parentId : undefined })} disabled={!form.name.trim() || mut.isPending} className="bg-orange-500 hover:bg-orange-600">
             {mut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "जोड़ें"}
           </Button>
         </DialogFooter>
@@ -1510,7 +1592,6 @@ function ScanTab() {
               {result.type === "inventory" && "इन्वेंटरी आइटम"}
               {result.type === "asset" && "एसेट"}
               {result.type === "location" && "स्टोरेज स्थान"}
-              {result.type === "blank_barcode" && "खाली बारकोड"}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -1545,12 +1626,6 @@ function ScanTab() {
                 <div><span className="text-gray-500">कुल आइटम:</span> {result.data.totalItems}</div>
                 <div><span className="text-gray-500">कुल एंट्री:</span> {result.data.totalEntries}</div>
                 <div><span className="text-gray-500">कुल मूल्य:</span> ₹{result.data.totalValue?.toLocaleString("en-IN")}</div>
-              </div>
-            )}
-            {result.type === "blank_barcode" && (
-              <div className="text-sm">
-                <div><span className="text-gray-500">सीरियल:</span> {result.data.serialNumber}</div>
-                <div><span className="text-gray-500">स्थिति:</span> {result.data.status}</div>
               </div>
             )}
           </CardContent>
@@ -1885,8 +1960,9 @@ function AuditTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
   }
 
   if (activeAudit) {
-    const foundCount = activeAudit.items?.filter(i => i.status === "found").length || 0
+    const foundCount = activeAudit.items?.filter(i => ["found", "quantity_mismatch"].includes(i.status)).length || 0
     const pendingCount = activeAudit.items?.filter(i => i.status === "pending").length || 0
+    const damagedCount = activeAudit.items?.filter(i => i.status === "damaged").length || 0
     return (
       <div className="space-y-4">
         <div className="flex justify-between items-center">
@@ -1930,24 +2006,38 @@ function AuditTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
         <div className="space-y-1">
           {activeAudit.items?.map(item => (
             <div key={item.id} className={`flex flex-wrap justify-between items-center p-2 rounded text-sm gap-1 ${
-              item.status === "found" ? "bg-green-50" : "bg-gray-50"
+              item.status === "found" ? "bg-green-50" :
+              item.status === "damaged" ? "bg-red-50" :
+              item.status === "quantity_mismatch" ? "bg-amber-50" :
+              "bg-gray-50"
             }`}>
               <div className="flex items-center gap-2 min-w-0">
                 {item.status === "found" ? (
                   <CheckCircle2 className="w-4 h-4 text-green-500" />
+                ) : item.status === "damaged" ? (
+                  <AlertCircle className="w-4 h-4 text-red-500" />
+                ) : item.status === "quantity_mismatch" ? (
+                  <AlertTriangle className="w-4 h-4 text-amber-500" />
                 ) : (
                   <Clock className="w-4 h-4 text-gray-400" />
                 )}
                 <span>{item.itemName}</span>
                 <span className="text-gray-400">× {item.expectedQty}</span>
+                {item.status === "quantity_mismatch" && <span className="text-amber-600 text-xs">(मिला: {item.foundQty})</span>}
+                {item.status === "damaged" && <span className="text-red-600 text-xs">(क्षतिग्रस्त)</span>}
+                {item.condition && item.condition !== "good" && item.status !== "damaged" && (
+                  <span className="text-xs text-orange-600">({item.condition === "needs_repair" ? "मरम्मत आवश्यक" : item.condition})</span>
+                )}
               </div>
-              {item.status === "found" && item.scannedAt && (
+              {item.scannedAt && (
                 <span className="text-xs text-gray-400">{format(new Date(item.scannedAt), "HH:mm")}</span>
               )}
               {item.status === "pending" && activeAudit.status === "in_progress" && (
-                <Button size="sm" variant="ghost" className="text-xs h-7" onClick={() => scanMut.mutate(item.inwardId)}>
-                  मिला
-                </Button>
+                <div className="flex gap-1">
+                  <Button size="sm" variant="ghost" className="text-xs h-7 text-green-600" onClick={() => scanMut.mutate(item.inwardId)}>
+                    मिला
+                  </Button>
+                </div>
               )}
             </div>
           ))}
@@ -1957,10 +2047,11 @@ function AuditTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
           <Card className="border-green-200 bg-green-50">
             <CardContent className="p-4">
               <h4 className="font-medium text-green-700 mb-2">ऑडिट रिपोर्ट</h4>
-              <div className="grid grid-cols-3 gap-2 sm:gap-4 text-sm">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 text-sm">
                 <div><span className="text-gray-500">अपेक्षित:</span> <strong>{activeAudit.totalExpected}</strong></div>
                 <div><span className="text-gray-500">मिले:</span> <strong className="text-green-600">{activeAudit.totalFound}</strong></div>
                 <div><span className="text-gray-500">गायब:</span> <strong className="text-red-600">{activeAudit.totalMissing}</strong></div>
+                <div><span className="text-gray-500">क्षतिग्रस्त:</span> <strong className="text-orange-600">{activeAudit.totalDamaged || 0}</strong></div>
               </div>
             </CardContent>
           </Card>
