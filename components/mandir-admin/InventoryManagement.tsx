@@ -9,6 +9,7 @@ import {
   Loader2, Pencil, X, ChevronLeft, ChevronRight, Camera, ImageIcon,
   Navigation, Check, RotateCcw, Clock, CheckCircle2, AlertCircle, Shield,
   ScanLine, BarChart3, ArrowRightLeft, ClipboardCheck, AlertTriangle, Printer,
+  FileText, Users, BookOpen, Send, Eye,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -27,19 +28,24 @@ import {
   listLocations, createLocation,
   listLocationsWithSummary, getLocationDetail,
   listInward, createInward, uploadInwardPhoto, convertToAsset,
+  submitInward, verifyInward, approveInward, postInwardStock,
   listOutward, createOutward, approveOutward, rejectOutward,
   getLocationPendingCounts, updateInwardLocation, approveInwardLocation, rejectInwardLocation,
   getStockSummary,
   scanBarcode, getStockBalance, getLowStockAlerts,
   createTransfer, listTransfers,
   createAudit, listAudits, getAudit, scanAuditItem, completeAudit,
+  getItemLedger,
+  createDocument, listDocuments, updateDocument, deleteDocument, getExpiringDocuments, getDocCategories,
+  getInventoryUsers, getInventoryRoles, setInventoryRole,
   type ItemMaster, type InventoryConfig, type StorageLocation,
   type LocationWithSummary, type LocationDetail, type LocationPendingCounts,
-  type ItemCategory, type SourceType, type LocationStatus,
+  type ItemCategory, type SourceType, type LocationStatus, type InwardStatus,
   type StockBalanceItem, type LowStockAlert, type InventoryTransfer, type StockAudit,
+  type InventoryLedger, type DocumentRegister, type InventoryUser,
 } from "@/data-hooks/requests/inventory"
 
-type Tab = "dashboard" | "items" | "inward" | "outward" | "locations" | "tracking" | "scan" | "stock" | "transfers" | "audit" | "alerts"
+type Tab = "dashboard" | "items" | "inward" | "outward" | "locations" | "tracking" | "scan" | "stock" | "transfers" | "audit" | "alerts" | "documents" | "rbac"
 
 const TAB_LABELS: Record<Tab, { label: string; icon: typeof Package }> = {
   dashboard: { label: "डैशबोर्ड", icon: Package },
@@ -53,6 +59,8 @@ const TAB_LABELS: Record<Tab, { label: string; icon: typeof Package }> = {
   transfers: { label: "ट्रांसफर", icon: ArrowRightLeft },
   audit: { label: "ऑडिट", icon: ClipboardCheck },
   alerts: { label: "अलर्ट", icon: AlertTriangle },
+  documents: { label: "दस्तावेज़", icon: FileText },
+  rbac: { label: "भूमिका", icon: Users },
 }
 
 export default function InventoryManagement() {
@@ -96,6 +104,8 @@ export default function InventoryManagement() {
       {tab === "transfers" && <TransferTab qc={qc} />}
       {tab === "audit" && <AuditTab qc={qc} />}
       {tab === "alerts" && <AlertsTab />}
+      {tab === "documents" && <DocumentsTab qc={qc} />}
+      {tab === "rbac" && <RBACTab qc={qc} />}
     </div>
   )
 }
@@ -570,6 +580,19 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
     onError: (err: any) => toast.error(err?.response?.data?.message || "एसेट नहीं बन पाया"),
   })
 
+  const inwardWorkflow = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "submit" | "verify" | "approve" | "post" }) => {
+      if (action === "submit") return submitInward(id)
+      if (action === "verify") return verifyInward(id)
+      if (action === "approve") return approveInward(id)
+      return postInwardStock(id)
+    },
+    onSuccess: () => { toast.success("स्थिति अपडेट हो गई"); qc.invalidateQueries({ queryKey: ["inv-inward"] }) },
+    onError: (err: any) => toast.error(err?.response?.data?.message || "अपडेट नहीं हुआ"),
+  })
+
+  const [ledgerItemId, setLedgerItemId] = useState<string | null>(null)
+
   return (
     <>
       <div className="flex flex-wrap gap-2 items-end">
@@ -629,6 +652,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                   <th className="text-right px-3 py-2 font-medium">वज़न</th>
                   <th className="text-right px-3 py-2 font-medium">मूल्य</th>
                   <th className="text-left px-3 py-2 font-medium">स्थान</th>
+                  <th className="text-center px-3 py-2 font-medium">स्थिति</th>
                   <th className="text-left px-3 py-2 font-medium">तिथि</th>
                   <th className="text-right px-3 py-2 font-medium"></th>
                 </tr>
@@ -694,8 +718,37 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                         )}
                       </div>
                     </td>
+                    <td className="px-3 py-2 text-center">
+                      {(() => {
+                        const s = (inv as any).status as InwardStatus | undefined
+                        if (!s || s === "STOCK_POSTED") return <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-100 text-green-700">स्टॉक</span>
+                        const labels: Record<string, { label: string; cls: string }> = {
+                          DRAFT: { label: "ड्राफ्ट", cls: "bg-gray-100 text-gray-600" },
+                          SUBMITTED: { label: "सबमिट", cls: "bg-blue-100 text-blue-700" },
+                          VERIFIED: { label: "सत्यापित", cls: "bg-purple-100 text-purple-700" },
+                          APPROVED: { label: "स्वीकृत", cls: "bg-emerald-100 text-emerald-700" },
+                        }
+                        const info = labels[s] || labels.DRAFT
+                        return (
+                          <div className="flex flex-col items-center gap-1">
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${info.cls}`}>{info.label}</span>
+                            <div className="flex gap-0.5">
+                              {s === "DRAFT" && <button className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500 text-white hover:bg-blue-600" onClick={() => inwardWorkflow.mutate({ id: inv.id, action: "submit" })}>सबमिट</button>}
+                              {s === "SUBMITTED" && <button className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500 text-white hover:bg-purple-600" onClick={() => inwardWorkflow.mutate({ id: inv.id, action: "verify" })}>सत्यापन</button>}
+                              {(s === "SUBMITTED" || s === "VERIFIED") && <button className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500 text-white hover:bg-emerald-600" onClick={() => inwardWorkflow.mutate({ id: inv.id, action: "approve" })}>स्वीकृत</button>}
+                              {(s === "APPROVED" || s === "VERIFIED" || s === "SUBMITTED" || s === "DRAFT") && <button className="text-[9px] px-1.5 py-0.5 rounded bg-orange-500 text-white hover:bg-orange-600" onClick={() => inwardWorkflow.mutate({ id: inv.id, action: "post" })}>स्टॉक</button>}
+                            </div>
+                          </div>
+                        )
+                      })()}
+                    </td>
                     <td className="px-3 py-2 text-gray-600">{format(new Date(inv.receivedDate), "dd/MM/yyyy")}</td>
                     <td className="px-3 py-2 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <button className="text-gray-400 hover:text-blue-600 p-0.5" title="लेजर देखें" onClick={() => setLedgerItemId(inv.itemId)}>
+                          <BookOpen className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                       {inv.asset || justConverted[inv.id] ? (
                         <span className="text-xs bg-green-50 text-green-700 border border-green-200 rounded-full px-2 py-1 inline-flex items-center gap-1" title="एसेट रजिस्टर में जुड़ा">
                           <CheckCircle2 className="w-3.5 h-3.5" /> {inv.asset?.assetCode || justConverted[inv.id]}
@@ -709,7 +762,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
                   </tr>
                 ))}
                 {!data?.items.length && (
-                  <tr><td colSpan={11} className="text-center py-8 text-gray-400">कोई इनवर्ड रिकॉर्ड नहीं</td></tr>
+                  <tr><td colSpan={12} className="text-center py-8 text-gray-400">कोई इनवर्ड रिकॉर्ड नहीं</td></tr>
                 )}
               </tbody>
             </table>
@@ -721,6 +774,7 @@ function InwardTab({ config, qc }: { config: InventoryConfig; qc: ReturnType<typ
       )}
 
       {showAdd && <AddInwardDialog config={config} onClose={() => setShowAdd(false)} qc={qc} />}
+      {ledgerItemId && <LedgerDialog itemId={ledgerItemId} onClose={() => setLedgerItemId(null)} />}
     </>
   )
 }
@@ -2148,24 +2202,388 @@ function AlertsTab() {
         </Card>
       ) : (
         <div className="space-y-2">
-          {alerts?.map(a => (
-            <Card key={a.itemId} className="border-red-200">
-              <CardContent className="p-3 flex justify-between items-center">
-                <div>
-                  <div className="font-medium text-sm flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-red-500" />
-                    {a.itemName}
+          {alerts?.map(a => {
+            const sev = (a as any).severity as string | undefined
+            const borderCls = sev === "critical" ? "border-red-300" : sev === "low" ? "border-orange-200" : "border-yellow-200"
+            const sevLabel = sev === "critical" ? "गंभीर" : sev === "low" ? "कम" : "रीऑर्डर"
+            const sevCls = sev === "critical" ? "bg-red-100 text-red-700" : sev === "low" ? "bg-orange-100 text-orange-700" : "bg-yellow-100 text-yellow-700"
+            return (
+              <Card key={a.itemId} className={borderCls}>
+                <CardContent className="p-3 flex justify-between items-center">
+                  <div>
+                    <div className="font-medium text-sm flex items-center gap-2">
+                      <AlertTriangle className={`w-4 h-4 ${sev === "critical" ? "text-red-500" : sev === "low" ? "text-orange-500" : "text-yellow-500"}`} />
+                      {a.itemName}
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${sevCls}`}>{sevLabel}</span>
+                    </div>
+                    <div className="text-xs text-gray-500 mt-1">{CAT_LABELS[a.category] || a.category}</div>
                   </div>
-                  <div className="text-xs text-gray-500 mt-1">{CAT_LABELS[a.category] || a.category}</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-red-600 font-bold">{a.currentStock} {a.unit}</div>
-                  <div className="text-xs text-gray-400">न्यूनतम: {a.minStock} {a.unit}</div>
-                  <div className="text-xs text-red-500">कमी: {a.deficit} {a.unit}</div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                  <div className="text-right">
+                    <div className={`font-bold ${sev === "critical" ? "text-red-600" : "text-orange-600"}`}>{a.currentStock} {a.unit}</div>
+                    <div className="text-xs text-gray-400">न्यूनतम: {a.minStock} {a.unit}</div>
+                    <div className="text-xs text-red-500">कमी: {a.deficit} {a.unit}</div>
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Ledger Dialog ──────────────────────────────────────────────
+
+const LEDGER_TYPE_LABELS: Record<string, string> = {
+  INWARD: "इनवर्ड",
+  OUTWARD: "आउटवर्ड",
+  TRANSFER_IN: "ट्रांसफर इन",
+  TRANSFER_OUT: "ट्रांसफर आउट",
+  CONVERT_TO_ASSET: "एसेट में",
+  AUDIT_ADJUSTMENT: "ऑडिट",
+}
+
+function LedgerDialog({ itemId, onClose }: { itemId: string; onClose: () => void }) {
+  const [page, setPage] = useState(1)
+  const { data, isLoading } = useQuery({
+    queryKey: ["inv-ledger", itemId, page],
+    queryFn: () => getItemLedger(itemId, { page, limit: 20 }),
+  })
+
+  return (
+    <Dialog open onOpenChange={() => onClose()}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-orange-700">इन्वेंटरी लेजर</DialogTitle>
+        </DialogHeader>
+        {isLoading ? (
+          <div className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto text-orange-400" /></div>
+        ) : (
+          <>
+            <table className="w-full text-sm border">
+              <thead className="bg-orange-50">
+                <tr>
+                  <th className="text-left px-3 py-2 font-medium">तिथि</th>
+                  <th className="text-left px-3 py-2 font-medium">प्रकार</th>
+                  <th className="text-right px-3 py-2 font-medium">मात्रा</th>
+                  <th className="text-right px-3 py-2 font-medium">शेष</th>
+                  <th className="text-left px-3 py-2 font-medium">संदर्भ</th>
+                  <th className="text-left px-3 py-2 font-medium">कर्मचारी</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data?.items.map((entry) => (
+                  <tr key={entry.id} className="border-t hover:bg-gray-50">
+                    <td className="px-3 py-2 text-xs">{format(new Date(entry.createdAt), "dd/MM/yy HH:mm")}</td>
+                    <td className="px-3 py-2">
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full ${entry.quantity > 0 ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                        {LEDGER_TYPE_LABELS[entry.transactionType] || entry.transactionType}
+                      </span>
+                    </td>
+                    <td className={`px-3 py-2 text-right font-mono ${entry.quantity > 0 ? "text-green-600" : "text-red-600"}`}>
+                      {entry.quantity > 0 ? `+${entry.quantity}` : entry.quantity}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono font-medium">{entry.balanceAfter}</td>
+                    <td className="px-3 py-2 text-xs text-gray-500 font-mono">{entry.referenceNumber || "—"}</td>
+                    <td className="px-3 py-2 text-xs text-gray-600">{entry.staffName || "—"}</td>
+                  </tr>
+                ))}
+                {!data?.items.length && (
+                  <tr><td colSpan={6} className="text-center py-6 text-gray-400">कोई लेजर एंट्री नहीं</td></tr>
+                )}
+              </tbody>
+            </table>
+            {data && data.total > 20 && (
+              <Pagination page={page} total={data.total} limit={20} onPageChange={setPage} />
+            )}
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Documents Tab ──────────────────────────────────────────────
+
+const DOC_STATUS_LABELS: Record<string, string> = { active: "सक्रिय", expired: "समाप्त", archived: "संग्रहित" }
+
+function DocumentsTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
+  const [catFilter, setCatFilter] = useState("")
+  const [statusFilter, setStatusFilter] = useState("")
+  const [search, setSearch] = useState("")
+  const [page, setPage] = useState(1)
+  const [showAdd, setShowAdd] = useState(false)
+  const [editDoc, setEditDoc] = useState<DocumentRegister | null>(null)
+
+  const { data: categories } = useQuery({ queryKey: ["doc-categories"], queryFn: getDocCategories })
+  const { data, isLoading } = useQuery({
+    queryKey: ["inv-documents", catFilter, statusFilter, search, page],
+    queryFn: () => listDocuments({ category: catFilter || undefined, status: statusFilter || undefined, search: search || undefined, page, limit: 20 }),
+  })
+  const { data: expiring } = useQuery({ queryKey: ["doc-expiring"], queryFn: () => getExpiringDocuments(30) })
+
+  const deleteMut = useMutation({
+    mutationFn: deleteDocument,
+    onSuccess: () => { toast.success("दस्तावेज़ हटाया"); qc.invalidateQueries({ queryKey: ["inv-documents"] }) },
+    onError: (err: any) => toast.error(err?.response?.data?.message || "हटाया नहीं जा सका"),
+  })
+
+  return (
+    <div className="space-y-4">
+      {expiring && expiring.length > 0 && (
+        <Card className="border-amber-300 bg-amber-50">
+          <CardContent className="p-3">
+            <div className="text-sm font-medium text-amber-800 flex items-center gap-2 mb-2">
+              <Clock className="w-4 h-4" /> {expiring.length} दस्तावेज़ 30 दिन में समाप्त हो रहे हैं
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {expiring.slice(0, 5).map(d => (
+                <span key={d.id} className="text-xs bg-amber-100 text-amber-800 rounded-full px-2 py-1">
+                  {d.title} — {d.expiryDate ? format(new Date(d.expiryDate), "dd/MM/yyyy") : ""}
+                </span>
+              ))}
+              {expiring.length > 5 && <span className="text-xs text-amber-600">+{expiring.length - 5} और</span>}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="flex flex-wrap gap-2 items-end">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Input className="pl-9" placeholder="खोजें..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
+        </div>
+        <Select value={catFilter} onValueChange={(v) => { setCatFilter(v === "all" ? "" : v); setPage(1) }}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="सभी श्रेणी" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">सभी श्रेणी</SelectItem>
+            {categories && Object.entries(categories).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v === "all" ? "" : v); setPage(1) }}>
+          <SelectTrigger className="w-[140px]"><SelectValue placeholder="सभी स्थिति" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">सभी स्थिति</SelectItem>
+            {Object.entries(DOC_STATUS_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Button onClick={() => setShowAdd(true)} className="bg-orange-500 hover:bg-orange-600">
+          <Plus className="w-4 h-4 mr-1" /> दस्तावेज़ जोड़ें
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <div className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto text-orange-400" /></div>
+      ) : (
+        <>
+          <div className="border rounded-lg overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-orange-50">
+                <tr>
+                  <th className="text-left px-3 py-2 font-medium">नं.</th>
+                  <th className="text-left px-3 py-2 font-medium">शीर्षक</th>
+                  <th className="text-left px-3 py-2 font-medium">श्रेणी</th>
+                  <th className="text-left px-3 py-2 font-medium">दस्तावेज़ नं.</th>
+                  <th className="text-left px-3 py-2 font-medium">जारीकर्ता</th>
+                  <th className="text-left px-3 py-2 font-medium">समाप्ति</th>
+                  <th className="text-center px-3 py-2 font-medium">स्थिति</th>
+                  <th className="text-right px-3 py-2 font-medium"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {data?.items.map(doc => (
+                  <tr key={doc.id} className="border-t hover:bg-gray-50">
+                    <td className="px-3 py-2 font-mono text-xs">{doc.docNumber}</td>
+                    <td className="px-3 py-2 font-medium">{doc.title}</td>
+                    <td className="px-3 py-2 text-xs">{categories?.[doc.category] || doc.category}</td>
+                    <td className="px-3 py-2 text-xs text-gray-600">{doc.documentNumber || "—"}</td>
+                    <td className="px-3 py-2 text-xs text-gray-600">{doc.issuingAuthority || "—"}</td>
+                    <td className="px-3 py-2 text-xs">{doc.expiryDate ? format(new Date(doc.expiryDate), "dd/MM/yyyy") : "—"}</td>
+                    <td className="px-3 py-2 text-center">
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                        doc.status === "active" ? "bg-green-100 text-green-700" :
+                        doc.status === "expired" ? "bg-red-100 text-red-700" :
+                        "bg-gray-100 text-gray-600"
+                      }`}>{DOC_STATUS_LABELS[doc.status] || doc.status}</span>
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <div className="flex justify-end gap-1">
+                        <button className="text-gray-400 hover:text-blue-600 p-1" onClick={() => setEditDoc(doc)}><Pencil className="w-3.5 h-3.5" /></button>
+                        <button className="text-gray-400 hover:text-red-600 p-1" onClick={() => { if (confirm("हटाना चाहते हैं?")) deleteMut.mutate(doc.id) }}><X className="w-3.5 h-3.5" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {!data?.items.length && (
+                  <tr><td colSpan={8} className="text-center py-8 text-gray-400">कोई दस्तावेज़ नहीं</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          {data && data.total > 20 && <Pagination page={page} total={data.total} limit={20} onPageChange={setPage} />}
+        </>
+      )}
+
+      {(showAdd || editDoc) && (
+        <AddEditDocDialog
+          categories={categories || {}}
+          doc={editDoc}
+          onClose={() => { setShowAdd(false); setEditDoc(null) }}
+          qc={qc}
+        />
+      )}
+    </div>
+  )
+}
+
+function AddEditDocDialog({ categories, doc, onClose, qc }: { categories: Record<string, string>; doc: DocumentRegister | null; onClose: () => void; qc: ReturnType<typeof useQueryClient> }) {
+  const [title, setTitle] = useState(doc?.title || "")
+  const [category, setCategory] = useState(doc?.category || "")
+  const [documentNumber, setDocumentNumber] = useState(doc?.documentNumber || "")
+  const [issuingAuthority, setIssuingAuthority] = useState(doc?.issuingAuthority || "")
+  const [issueDate, setIssueDate] = useState(doc?.issueDate?.split("T")[0] || "")
+  const [expiryDate, setExpiryDate] = useState(doc?.expiryDate?.split("T")[0] || "")
+  const [reminderDays, setReminderDays] = useState(doc?.reminderDays?.toString() || "30")
+  const [description, setDescription] = useState(doc?.description || "")
+  const [note, setNote] = useState(doc?.note || "")
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      const payload: any = { title, category, documentNumber: documentNumber || undefined, issuingAuthority: issuingAuthority || undefined, issueDate: issueDate || undefined, expiryDate: expiryDate || undefined, reminderDays: reminderDays ? parseInt(reminderDays) : undefined, description: description || undefined, note: note || undefined }
+      return doc ? updateDocument(doc.id, payload) : createDocument(payload)
+    },
+    onSuccess: () => { toast.success(doc ? "अपडेट हो गया" : "दस्तावेज़ जोड़ा गया"); qc.invalidateQueries({ queryKey: ["inv-documents"] }); qc.invalidateQueries({ queryKey: ["doc-expiring"] }); onClose() },
+    onError: (err: any) => toast.error(err?.response?.data?.message || "सहेजा नहीं जा सका"),
+  })
+
+  return (
+    <Dialog open onOpenChange={() => onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="text-orange-700">{doc ? "दस्तावेज़ संपादित करें" : "नया दस्तावेज़"}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div>
+            <Label>शीर्षक *</Label>
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+          <div>
+            <Label>श्रेणी *</Label>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger><SelectValue placeholder="चुनें" /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(categories).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label>दस्तावेज़ नं.</Label><Input value={documentNumber} onChange={(e) => setDocumentNumber(e.target.value)} /></div>
+            <div><Label>जारीकर्ता</Label><Input value={issuingAuthority} onChange={(e) => setIssuingAuthority(e.target.value)} /></div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div><Label>जारी तिथि</Label><Input type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} /></div>
+            <div><Label>समाप्ति तिथि</Label><Input type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} /></div>
+            <div><Label>रिमाइंडर (दिन)</Label><Input type="number" value={reminderDays} onChange={(e) => setReminderDays(e.target.value)} /></div>
+          </div>
+          <div><Label>विवरण</Label><Input value={description} onChange={(e) => setDescription(e.target.value)} /></div>
+          <div><Label>नोट</Label><Input value={note} onChange={(e) => setNote(e.target.value)} /></div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>रद्द करें</Button>
+          <Button className="bg-orange-500 hover:bg-orange-600" disabled={!title || !category || mutation.isPending} onClick={() => mutation.mutate()}>
+            {mutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+            {doc ? "अपडेट" : "जोड़ें"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── RBAC Tab ───────────────────────────────────────────────────
+
+const ROLE_LABELS: Record<string, string> = {
+  viewer: "दर्शक",
+  operator: "ऑपरेटर",
+  verifier: "सत्यापनकर्ता",
+  approver: "स्वीकृतिकर्ता",
+  admin: "व्यवस्थापक",
+}
+
+const ROLE_COLORS: Record<string, string> = {
+  viewer: "bg-gray-100 text-gray-700",
+  operator: "bg-blue-100 text-blue-700",
+  verifier: "bg-purple-100 text-purple-700",
+  approver: "bg-emerald-100 text-emerald-700",
+  admin: "bg-orange-100 text-orange-700",
+}
+
+function RBACTab({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
+  const { data: users, isLoading } = useQuery({ queryKey: ["inv-rbac-users"], queryFn: getInventoryUsers })
+
+  const roleMut = useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: string | null }) => setInventoryRole(userId, role),
+    onSuccess: () => { toast.success("भूमिका अपडेट हो गई"); qc.invalidateQueries({ queryKey: ["inv-rbac-users"] }) },
+    onError: (err: any) => toast.error(err?.response?.data?.message || "अपडेट नहीं हुआ"),
+  })
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-sm font-medium text-gray-600 flex items-center gap-2">
+        <Users className="w-4 h-4 text-orange-500" /> इन्वेंटरी भूमिका प्रबंधन
+      </h3>
+
+      <div className="flex flex-wrap gap-3 mb-4">
+        {Object.entries(ROLE_LABELS).map(([k, v]) => (
+          <div key={k} className={`text-xs px-2 py-1 rounded-full ${ROLE_COLORS[k]}`}>
+            {v}
+          </div>
+        ))}
+      </div>
+
+      {isLoading ? (
+        <div className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto text-orange-400" /></div>
+      ) : !users?.length ? (
+        <Card className="border-gray-200">
+          <CardContent className="p-6 text-center">
+            <p className="text-gray-500">कोई इन्वेंटरी उपयोगकर्ता नहीं</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="border rounded-lg overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-orange-50">
+              <tr>
+                <th className="text-left px-3 py-2 font-medium">नाम</th>
+                <th className="text-left px-3 py-2 font-medium">ईमेल</th>
+                <th className="text-center px-3 py-2 font-medium">वर्तमान भूमिका</th>
+                <th className="text-center px-3 py-2 font-medium">बदलें</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map(u => (
+                <tr key={u.id} className="border-t hover:bg-gray-50">
+                  <td className="px-3 py-2 font-medium">{u.fullName}</td>
+                  <td className="px-3 py-2 text-gray-600 text-xs">{u.email}</td>
+                  <td className="px-3 py-2 text-center">
+                    <span className={`text-xs px-2 py-0.5 rounded-full ${ROLE_COLORS[u.inventoryRole || ""] || "bg-gray-100 text-gray-500"}`}>
+                      {u.inventoryRole ? (ROLE_LABELS[u.inventoryRole] || u.inventoryRole) : "कोई नहीं"}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    <Select value={u.inventoryRole || ""} onValueChange={(v) => roleMut.mutate({ userId: u.id, role: v === "none" ? null : v })}>
+                      <SelectTrigger className="w-[140px] h-7 text-xs mx-auto"><SelectValue placeholder="चुनें" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">हटाएँ</SelectItem>
+                        {Object.entries(ROLE_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

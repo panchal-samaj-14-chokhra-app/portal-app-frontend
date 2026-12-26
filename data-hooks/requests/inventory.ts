@@ -54,6 +54,11 @@ export type InventoryInward = {
   receivedDate: string
   staffId: string | null
   staffName: string | null
+  status: InwardStatus
+  verifiedBy: string | null
+  verifiedAt: string | null
+  approvedBy: string | null
+  approvedAt: string | null
   locationStatus: LocationStatus | null
   locationUpdatedBy: string | null
   locationUpdatedAt: string | null
@@ -377,8 +382,11 @@ export type LowStockAlert = {
   category: string
   unit: string
   minStock: number
+  reorderLevel: number
+  maxStock: number | null
   currentStock: number
   deficit: number
+  severity: "critical" | "low" | "reorder"
 }
 
 export const getLowStockAlerts = async (): Promise<LowStockAlert[]> => {
@@ -484,5 +492,151 @@ export const scanAuditItem = async (auditId: string, payload: { inwardId: string
 
 export const completeAudit = async (id: string): Promise<StockAudit> => {
   const { data } = await request.post(`/inventory/audits/${id}/complete`)
+  return data.data
+}
+
+// ── Inward Approval Workflow ───────────────────────────────────
+export type InwardStatus = "DRAFT" | "SUBMITTED" | "VERIFIED" | "APPROVED" | "STOCK_POSTED"
+
+export const submitInward = async (id: string): Promise<InventoryInward> => {
+  const { data } = await request.patch(`/inventory/inward/${id}/submit`)
+  return data.data
+}
+
+export const verifyInward = async (id: string): Promise<InventoryInward> => {
+  const { data } = await request.patch(`/inventory/inward/${id}/verify`)
+  return data.data
+}
+
+export const approveInward = async (id: string): Promise<InventoryInward> => {
+  const { data } = await request.patch(`/inventory/inward/${id}/approve`)
+  return data.data
+}
+
+export const postInwardStock = async (id: string): Promise<InventoryInward> => {
+  const { data } = await request.patch(`/inventory/inward/${id}/post-stock`)
+  return data.data
+}
+
+// ── Inventory Ledger ───────────────────────────────────────────
+export type InventoryLedger = {
+  id: string
+  itemId: string
+  transactionType: string
+  quantity: number
+  balanceAfter: number
+  locationId: string | null
+  referenceId: string | null
+  referenceNumber: string | null
+  note: string | null
+  staffId: string | null
+  staffName: string | null
+  createdAt: string
+}
+
+export const getItemLedger = async (itemId: string, filters?: { page?: number; limit?: number }): Promise<PaginatedResponse<InventoryLedger>> => {
+  const params = new URLSearchParams()
+  if (filters?.page) params.set("page", String(filters.page))
+  if (filters?.limit) params.set("limit", String(filters.limit))
+  const { data } = await request.get(`/inventory/ledger/${itemId}?${params.toString()}`)
+  return data.data
+}
+
+// ── Document Register ──────────────────────────────────────────
+export type DocumentRegister = {
+  id: string
+  docNumber: string
+  title: string
+  category: string
+  description: string | null
+  fileUrl: string | null
+  documentNumber: string | null
+  issuingAuthority: string | null
+  locationId: string | null
+  issueDate: string | null
+  expiryDate: string | null
+  reminderDays: number | null
+  status: string
+  note: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export const createDocument = async (payload: {
+  title: string
+  category: string
+  description?: string
+  fileUrl?: string
+  documentNumber?: string
+  issuingAuthority?: string
+  locationId?: string
+  issueDate?: string
+  expiryDate?: string
+  reminderDays?: number
+  note?: string
+}): Promise<DocumentRegister> => {
+  const { data } = await request.post("/inventory/documents", payload)
+  return data.data
+}
+
+export const listDocuments = async (filters?: { category?: string; status?: string; search?: string; page?: number; limit?: number }): Promise<PaginatedResponse<DocumentRegister>> => {
+  const params = new URLSearchParams()
+  if (filters?.category) params.set("category", filters.category)
+  if (filters?.status) params.set("status", filters.status)
+  if (filters?.search) params.set("search", filters.search)
+  if (filters?.page) params.set("page", String(filters.page))
+  if (filters?.limit) params.set("limit", String(filters.limit))
+  const { data } = await request.get(`/inventory/documents?${params.toString()}`)
+  return data.data
+}
+
+export const getDocument = async (id: string): Promise<DocumentRegister> => {
+  const { data } = await request.get(`/inventory/documents/${id}`)
+  return data.data
+}
+
+export const updateDocument = async (id: string, payload: Partial<DocumentRegister>): Promise<DocumentRegister> => {
+  const { data } = await request.patch(`/inventory/documents/${id}`, payload)
+  return data.data
+}
+
+export const deleteDocument = async (id: string): Promise<void> => {
+  await request.delete(`/inventory/documents/${id}`)
+}
+
+export const getExpiringDocuments = async (days?: number): Promise<DocumentRegister[]> => {
+  const params = days ? `?days=${days}` : ""
+  const { data } = await request.get(`/inventory/documents/expiring${params}`)
+  return data.data
+}
+
+export const getDocCategories = async (): Promise<Record<string, string>> => {
+  const { data } = await request.get("/inventory/documents/categories")
+  return data.data
+}
+
+// ── RBAC ───────────────────────────────────────────────────────
+export type InventoryRole = "viewer" | "operator" | "verifier" | "approver" | "admin"
+
+export type InventoryUser = {
+  id: string
+  fullName: string
+  email: string
+  inventoryRole: InventoryRole | null
+  globalRole: string
+}
+
+export const getInventoryUsers = async (): Promise<InventoryUser[]> => {
+  const { data } = await request.get("/inventory/rbac/users")
+  return data.data
+}
+
+export const getInventoryRoles = async (): Promise<Record<string, string>> => {
+  const { data } = await request.get("/inventory/rbac/roles")
+  return data.data
+}
+
+export const setInventoryRole = async (userId: string, role: string | null): Promise<InventoryUser> => {
+  const { data } = await request.patch(`/inventory/rbac/users/${userId}/role`, { role })
   return data.data
 }
