@@ -75,7 +75,7 @@ const addDays = (s: string, n: number) => {
 
 type DialogState =
   | { mode: "closed" }
-  | { mode: "add"; date: string }
+  | { mode: "add"; date: string; slot?: string }
   | { mode: "edit"; booking: Booking }
   | { mode: "block" }
   | { mode: "receipt"; booking: Booking }
@@ -249,16 +249,7 @@ export default function ShringarBookings() {
   const daysInMonth = new Date(Date.UTC(cur.y, cur.m + 1, 0)).getUTCDate()
   const cells: (number | null)[] = [...Array(firstWd).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
 
-  const openDate = (date: string) => {
-    const list = byDate.get(date)
-    if (list && list.length === 1) {
-      setDlg({ mode: "edit", booking: list[0] })
-    } else if (list && list.length > 1) {
-      setDetailDate(date)
-    } else {
-      setDlg({ mode: "add", date })
-    }
-  }
+  const openDate = (date: string) => setDetailDate(date)
 
   return (
     <div className="space-y-4">
@@ -521,37 +512,71 @@ export default function ShringarBookings() {
         </CardContent>
       </Card>
 
-      {/* Date detail dialog when 2+ bookings on same date */}
+      {/* Slot-based date detail dialog */}
       <Dialog open={!!detailDate} onOpenChange={(o) => !o && setDetailDate("")}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-orange-700">{detailDate && prettyDate(detailDate)} — बुकिंग</DialogTitle>
+            <DialogTitle className="text-orange-700">{detailDate && prettyDate(detailDate)}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            {(byDate.get(detailDate) || []).map((b) => {
-              const ps = b.paymentStatus ? PAYMENT_STATUS_LABELS[b.paymentStatus] : null
+            {(["pratah", "madhyantar"] as const).map((slotKey) => {
+              const booking = (byDate.get(detailDate) || []).find(b => b.slot === slotKey)
+              const ps = booking?.paymentStatus ? PAYMENT_STATUS_LABELS[booking.paymentStatus] : null
               return (
-                <div key={b.id} className="flex items-center justify-between rounded-lg border p-3">
-                  <div>
-                    <p className="font-medium">{b.status === "blocked" ? "बंद" : b.name}</p>
-                    <p className="text-xs text-gray-500">{b.slot ? SLOT_LABELS[b.slot] || b.slot : "—"}</p>
-                    {ps && <Badge className={`mt-1 border-transparent ${ps.cls}`}>{ps.label}</Badge>}
-                    {b.amount && <span className="ml-2 text-xs font-semibold text-green-700">₹{Number(b.amount).toLocaleString("en-IN")}</span>}
+                <div
+                  key={slotKey}
+                  className={`rounded-lg border p-3 ${
+                    booking
+                      ? booking.status === "blocked"
+                        ? "border-gray-300 bg-gray-50"
+                        : booking.paymentStatus === "PAID"
+                          ? "border-green-200 bg-green-50/50"
+                          : "border-orange-200 bg-orange-50/30"
+                      : "border-dashed border-gray-300"
+                  }`}
+                >
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      {SLOT_LABELS[slotKey]}
+                    </span>
+                    {booking && (
+                      <div className="flex gap-1">
+                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => { setDetailDate(""); setDlg({ mode: "receipt", booking }) }} title="रसीद देखें">
+                          <Eye className="h-3.5 w-3.5 text-blue-600" />
+                        </Button>
+                        {booking.source !== "website" && (
+                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => { setDetailDate(""); setDlg({ mode: "edit", booking }) }} title="संपादित करें">
+                            <Pencil className="h-3.5 w-3.5 text-orange-600" />
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <div className="flex gap-1">
-                    <Button size="sm" variant="ghost" onClick={() => { setDetailDate(""); setDlg({ mode: "receipt", booking: b }) }} title="रसीद देखें">
-                      <Eye className="h-4 w-4 text-blue-600" />
+                  {booking ? (
+                    <div>
+                      <p className="font-medium text-gray-900">{booking.status === "blocked" ? "बंद" : booking.name}</p>
+                      {booking.phone && <p className="text-xs text-gray-500">{booking.phone}</p>}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        {ps && <Badge className={`border-transparent text-[11px] ${ps.cls}`}>{ps.label}</Badge>}
+                        {booking.amount != null && <span className="text-xs font-semibold text-green-700">₹{Number(booking.amount).toLocaleString("en-IN")}</span>}
+                        <span className="text-[11px] text-gray-400">{SOURCE_LABELS[booking.source] || booking.source}</span>
+                      </div>
+                    </div>
+                  ) : detailDate >= today ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full border-dashed"
+                      onClick={() => { setDetailDate(""); setDlg({ mode: "add", date: detailDate, slot: slotKey }) }}
+                    >
+                      <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />बुकिंग जोड़ें
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => { setDetailDate(""); setDlg({ mode: "edit", booking: b }) }}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  ) : (
+                    <p className="py-1 text-center text-xs text-gray-400">खाली</p>
+                  )}
                 </div>
               )
             })}
-            <Button variant="outline" className="w-full" onClick={() => { setDetailDate(""); setDlg({ mode: "add", date: detailDate }) }}>
-              <CalendarPlus className="mr-1 h-4 w-4" />और बुकिंग जोड़ें
-            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -831,7 +856,7 @@ function BookingDialog({
   onBlock: (dates: string[], note: string) => void
 }) {
   const open = state.mode !== "closed" && state.mode !== "receipt"
-  const key = state.mode === "edit" ? state.booking.id : state.mode === "add" ? `add-${state.date}` : state.mode
+  const key = state.mode === "edit" ? state.booking.id : state.mode === "add" ? `add-${state.date}-${state.slot || ""}` : state.mode
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
@@ -845,7 +870,7 @@ function DialogForm({ state, today, maxDate, saving, onClose, onCreate, onUpdate
   const editing: Booking | null = state.mode === "edit" ? state.booking : null
   const [date, setDate] = useState<string>(editing?.date || (state.mode === "add" ? state.date : addDays(today, 1)))
   const [toDate, setToDate] = useState<string>(addDays(today, 1))
-  const [slot, setSlot] = useState<string>(editing?.slot || "pratah")
+  const [slot, setSlot] = useState<string>(editing?.slot || state.slot || "pratah")
   const [name, setName] = useState(editing?.name || "")
   const [phone, setPhone] = useState(editing?.phone || "")
   const [email, setEmail] = useState(editing?.email || "")
