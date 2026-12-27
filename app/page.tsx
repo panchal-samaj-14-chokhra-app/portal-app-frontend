@@ -7,7 +7,7 @@ import {
   Menu, X, ChevronRight, Heart, Newspaper,
   BookOpen, FileText, Stethoscope,
   Handshake, Vote, Award,
-  Phone, Mail, Facebook, Twitter, Youtube, Instagram,
+  UserRound, Mail, Facebook, Twitter, Youtube, Instagram,
   Home, GraduationCap, Database, UserCircle,
   Briefcase, Gift, Download,
   Share2, MessageCircle,
@@ -666,8 +666,8 @@ export default function CommunityPortal() {
               <h4 className="font-bold text-white text-sm mb-4">संपर्क करें</h4>
               <ul className="space-y-3">
                 <li className="flex items-start gap-2 text-gray-400 text-xs"><MapPin className="w-3.5 h-3.5 text-orange-500 mt-0.5 shrink-0" />बांसवाड़ा, राजस्थान – 327001</li>
-                <li className="flex items-center gap-2 text-gray-400 text-xs"><Phone className="w-3.5 h-3.5 text-orange-500 shrink-0" />+91 XXXXX XXXXX</li>
-                <li className="flex items-center gap-2 text-gray-400 text-xs"><Mail className="w-3.5 h-3.5 text-orange-500 shrink-0" />info@panchalsamaj.org</li>
+                <li className="flex items-center gap-2 text-gray-400 text-xs"><UserRound className="w-3.5 h-3.5 text-orange-500 shrink-0" />अध्यक्ष – श्री धूलजी भाई पालोदा</li>
+                <li className="flex items-center gap-2 text-gray-400 text-xs"><Mail className="w-3.5 h-3.5 text-orange-500 shrink-0" />info@panchalsamaj.online</li>
               </ul>
             </div>
           </div>

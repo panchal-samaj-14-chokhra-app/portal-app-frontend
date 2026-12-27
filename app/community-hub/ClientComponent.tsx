@@ -6,7 +6,7 @@ import { useState, useEffect } from "react"
 import {
   Menu, X, Home, Newspaper, FileText, BookOpen, Calendar,
   UserCircle, Users, MapPin, MapPinCheck, Contact, FileUser,
-  MapPinPlus, Phone, Mail, Facebook, Twitter, Youtube, Instagram,
+  MapPinPlus, UserRound, Mail, Facebook, Twitter, Youtube, Instagram,
 } from "lucide-react"
 import ChokhlaClientComponent from "./ChokhlaCardComponent"
 import ReloadButton from "./ReloadClientButtonComponent"
@@ -254,10 +254,10 @@ export default function ClientComponent({ chokhlas }: { chokhlas: ChokhlaSummary
                   <MapPin className="w-3.5 h-3.5 text-orange-500 mt-0.5 shrink-0" />बांसवाड़ा, राजस्थान – 327001
                 </li>
                 <li className="flex items-center gap-2 text-gray-400 text-xs">
-                  <Phone className="w-3.5 h-3.5 text-orange-500 shrink-0" />+91 XXXXX XXXXX
+                  <UserRound className="w-3.5 h-3.5 text-orange-500 shrink-0" />अध्यक्ष – श्री धूलजी भाई पालोदा
                 </li>
                 <li className="flex items-center gap-2 text-gray-400 text-xs">
-                  <Mail className="w-3.5 h-3.5 text-orange-500 shrink-0" />info@panchalsamaj.org
+                  <Mail className="w-3.5 h-3.5 text-orange-500 shrink-0" />info@panchalsamaj.online
                 </li>
               </ul>
             </div>
