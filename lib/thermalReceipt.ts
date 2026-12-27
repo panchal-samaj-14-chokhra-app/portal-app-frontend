@@ -358,3 +358,114 @@ export function printOnlineDonationReceipt(d: OnlineDonationReceiptData) {
 
   printThermalReceipt("ऑनलाइन दान रसीद", body)
 }
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Shringar booking list (date-range statement)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+export interface ShringarListBooking {
+  date: string // YYYY-MM-DD
+  slot: string | null
+  name: string
+  phone?: string | null
+  status: string // pending | confirmed | blocked | cancelled
+  paymentStatus?: string | null
+  paymentMethod?: string | null
+  amount?: number | null
+  source?: string
+  note?: string | null
+}
+
+const LIST_SLOTS: { key: string; label: string }[] = [
+  { key: "pratah", label: "प्रातः" },
+  { key: "madhyantar", label: "मध्या." },
+]
+const LIST_MONTHS = ["जन.", "फ़र.", "मार्च", "अप्रै.", "मई", "जून", "जुला.", "अग.", "सितं.", "अक्टू.", "नवं.", "दिसं."]
+const LIST_WEEKDAYS = ["रवि", "सोम", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"]
+
+const escHtml = (s: unknown) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string)
+
+function listDateLabel(s: string, withWeekday = true) {
+  const [y, m, d] = s.split("-").map(Number)
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+  return `${withWeekday ? LIST_WEEKDAYS[wd] + ", " : ""}${d} ${LIST_MONTHS[m - 1]} ${y}`
+}
+
+function listDays(from: string, to: string) {
+  const out: string[] = []
+  const d = new Date(`${from}T00:00:00Z`)
+  const end = new Date(`${to}T00:00:00Z`)
+  while (d <= end) {
+    out.push(d.toISOString().slice(0, 10))
+    d.setUTCDate(d.getUTCDate() + 1)
+  }
+  return out
+}
+
+const maskPhone = (p?: string | null) => (p ? `****${String(p).slice(-4)}` : "")
+
+function listEntry(slotLabel: string, b?: ShringarListBooking) {
+  const head = `<div class="row" style="justify-content:flex-start;gap:2mm"><span style="min-width:12mm;font-weight:600">${slotLabel}</span>`
+  if (!b) return `${head}<span style="color:#666">— खाली —</span></div>`
+  if (b.status === "blocked") return `${head}<span>[बंद] ${escHtml(b.note || b.name)}</span></div>`
+  const paid = b.paymentStatus === "PAID"
+  const meta = [
+    maskPhone(b.phone),
+    b.paymentMethod ? paymentLabel(b.paymentMethod) : b.source === "website" ? "ऑनलाइन" : "",
+    paid ? "✔" : b.status === "pending" ? "⏳ प्रतीक्षा" : "भुगतान बाकी",
+  ].filter(Boolean).join(" · ")
+  return `${head}<span style="font-weight:600;word-break:break-word">${escHtml(b.name)}</span></div>
+    <div style="padding-left:14mm;font-size:10px;color:#333">${escHtml(meta)}</div>`
+}
+
+/** Prints every day and slot between from and to (inclusive) on a 72mm thermal roll. */
+export function printShringarList(from: string, to: string, bookings: ShringarListBooking[], staffName?: string) {
+  const days = listDays(from, to)
+  const live = bookings.filter((b) => b.status !== "cancelled" && b.date >= from && b.date <= to)
+
+  let booked = 0, blocked = 0, empty = 0, total = 0
+  const byMethod: Record<string, number> = {}
+
+  let body = `<div style="text-align:center;font-size:11px;font-weight:600">${listDateLabel(from, false)}${from !== to ? ` – ${listDateLabel(to, false)}` : ""}</div>`
+  body += `<div style="text-align:center;font-size:9px;color:#555">(${days.length} दिन)</div>`
+
+  for (const day of days) {
+    const dayRows = live.filter((b) => b.date === day)
+    body += `<div class="sep"></div><div style="font-weight:bold;font-size:11px;margin-bottom:0.5mm">${listDateLabel(day)}</div>`
+    for (const s of LIST_SLOTS) {
+      const inSlot = dayRows.filter((b) => b.slot === s.key)
+      if (inSlot.length === 0) { empty++; body += listEntry(s.label) }
+      for (const b of inSlot) body += listEntry(s.label, b)
+    }
+    // bookings saved without a recognised slot still need to be seen
+    for (const b of dayRows.filter((r) => !LIST_SLOTS.some((s) => s.key === r.slot))) body += listEntry("—", b)
+
+    for (const b of dayRows) {
+      if (b.status === "blocked") { blocked++; continue }
+      booked++
+      if (b.paymentStatus === "PAID" && b.amount) {
+        const m = paymentLabel(b.paymentMethod || (b.source === "website" ? "ONLINE" : "OTHER"))
+        byMethod[m] = (byMethod[m] || 0) + b.amount
+        total += b.amount
+      }
+    }
+  }
+
+  body += `<div style="border-top:2px solid #000;margin:2mm 0 1mm"></div>`
+  body += `<div style="font-weight:bold;font-size:11px">सारांश</div>`
+  body += row("कुल स्लॉट", String(days.length * LIST_SLOTS.length))
+  body += row("बुक", String(booked))
+  body += row("खाली", String(empty))
+  if (blocked) body += row("बंद", String(blocked))
+  const methods = Object.entries(byMethod)
+  if (methods.length) {
+    body += `<div class="sep"></div>`
+    for (const [m, amt] of methods) body += row(m, fmtCurrency(amt))
+    body += `<div class="row" style="font-weight:bold;font-size:12px;border-top:1px solid #000;margin-top:1mm;padding-top:1mm"><span>कुल प्राप्त राशि</span><span>${fmtCurrency(total)}</span></div>`
+  }
+
+  const printedAt = new Date().toLocaleString("hi-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true })
+  body += `<div style="margin-top:5mm;font-size:10px">हस्ताक्षर: ____________________</div>`
+  printThermalReceipt("श्रृंगार बुकिंग सूची", body, staffName, `प्रिंट: ${printedAt}`)
+}

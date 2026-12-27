@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { signOut } from "next-auth/react"
-import { Ban, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, CreditCard, Download, Eye, List, Loader2, Mail, Pencil, Search, Trash2, X } from "lucide-react"
+import { Ban, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, CreditCard, Download, Eye, List, Loader2, Mail, Pencil, Printer, Search, Trash2, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -18,6 +18,7 @@ import {
   useShringarBookings,
   useUpdateBooking,
 } from "@/data-hooks/mutation-query/useShringar"
+import { printShringarList } from "@/lib/thermalReceipt"
 
 const SLOT_LABELS: Record<string, string> = { pratah: "प्रातः दर्शन", madhyantar: "मध्यान्तर" }
 const PAYMENT_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
@@ -187,6 +188,27 @@ export default function ShringarBookings() {
     a.download = `shringar-bookings-${today}.csv`
     a.click()
     URL.revokeObjectURL(url)
+  }
+
+  // Thermal print: every day and slot in the श्रृंगार तिथि range, regardless of the other list filters,
+  // so an empty slot on paper always means the slot is really free.
+  const printList = () => {
+    const from = shringarDateFrom || shringarDateTo
+    const to = shringarDateTo || shringarDateFrom
+    if (!from) {
+      toast({ title: "तिथि चुनें", description: "प्रिंट के लिए पहले श्रृंगार तिथि (से — तक) चुनें।", variant: "destructive" })
+      return
+    }
+    if (from > to) {
+      toast({ title: "गलत तिथि", description: "'से' तिथि 'तक' तिथि के बाद नहीं हो सकती।", variant: "destructive" })
+      return
+    }
+    const span = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 + 1
+    if (span > 92) {
+      toast({ title: "अवधि बहुत लंबी", description: "एक बार में अधिकतम 92 दिन की सूची प्रिंट हो सकती है।", variant: "destructive" })
+      return
+    }
+    printShringarList(from, to, bookings)
   }
 
   const mailNote = (res: any): string | undefined =>
@@ -429,6 +451,16 @@ export default function ShringarBookings() {
                     <X className="mr-1 h-3 w-3" />फ़िल्टर हटाएं
                   </Button>
                 )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={printList}
+                  disabled={!shringarDateFrom && !shringarDateTo}
+                  title={!shringarDateFrom && !shringarDateTo ? "पहले श्रृंगार तिथि चुनें" : "थर्मल प्रिंटर पर सूची प्रिंट करें"}
+                  className="h-9"
+                >
+                  <Printer className="mr-1.5 h-4 w-4" />सूची प्रिंट
+                </Button>
                 <Button type="button" variant="outline" onClick={exportCsv} disabled={rows.length === 0} className="h-9">
                   <Download className="mr-1.5 h-4 w-4" />CSV ({rows.length})
                 </Button>
