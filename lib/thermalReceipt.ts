@@ -91,13 +91,24 @@ function printThermalReceipt(title: string, body: string, staffName?: string | n
   if (!win) return
   win.document.write(html)
   win.document.close()
-  setTimeout(() => {
-    const h = win.document.body.scrollHeight
-    const style = win.document.createElement("style")
-    style.textContent = `@page { size: 72mm ${h}px; margin: 0; }`
-    win.document.head.appendChild(style)
-    setTimeout(() => { win.print(); win.close() }, 100)
-  }, 350)
+
+  // The page must be exactly as tall as the receipt. If the content is even a fraction of a pixel taller
+  // than the page, the browser starts a second (blank) page and the printer feeds/cuts an extra slip.
+  // So: wait for fonts, measure the real (fractional) height incl. body padding, round UP, add a small
+  // tail for the tear/cut, and clip anything that could still spill over.
+  const measureAndPrint = () => {
+    const doc = win.document
+    const px = Math.ceil(doc.documentElement.getBoundingClientRect().height)
+    const mm = Math.ceil((px * 25.4) / 96) + 4
+    const style = doc.createElement("style")
+    style.textContent = `
+      @page { size: 72mm ${mm}mm; margin: 0; }
+      @media print { html, body { height: auto !important; overflow: hidden !important; } }`
+    doc.head.appendChild(style)
+    setTimeout(() => { win.print(); win.close() }, 150)
+  }
+  const fontsReady: Promise<unknown> = (win.document as any).fonts?.ready ?? Promise.resolve()
+  setTimeout(() => { fontsReady.then(measureAndPrint, measureAndPrint) }, 300)
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
