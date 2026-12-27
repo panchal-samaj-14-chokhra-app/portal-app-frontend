@@ -41,7 +41,7 @@ const ReceiptView = React.forwardRef<HTMLDivElement, { booking: SevaBooking }>(
     return (
       <div
         ref={ref}
-        className="mx-auto max-w-[400px] border border-gray-300 bg-white p-6 text-sm print:border-none print:p-2 print:text-xs"
+        className="mx-auto max-w-[400px] border border-gray-300 bg-white p-6 text-sm print:border-none print:p-1 print:m-0 print:max-w-none print:w-full print:text-[11px]"
       >
         {/* Temple Header */}
         <div className="mb-3 text-center">

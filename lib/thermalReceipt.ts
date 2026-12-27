@@ -11,7 +11,7 @@ const TEMPLE_HEADER = `
     <div style="border-top:1px dashed #000;margin-top:2mm"></div>
   </div>`
 
-function templeFooter(staffName?: string, extraLine?: string) {
+function templeFooter(staffName?: string | null, extraLine?: string | null) {
   return `
   <div style="border-top:1px dashed #000;margin-top:2mm;padding-top:2mm;text-align:center">
     <div style="font-size:10px;font-weight:600;color:#c2410c">माँ त्रिपुरा सुंदरी के श्रीचरणों में सादर समर्पित</div>
@@ -71,7 +71,7 @@ const PAYMENT_LABELS: Record<string, string> = {
   OTHER: "अन्य", ONLINE: "ऑनलाइन",
 }
 
-function paymentLabel(method?: string) {
+function paymentLabel(method?: string | null) {
   return PAYMENT_LABELS[method || ""] || method || "—"
 }
 
@@ -79,7 +79,7 @@ function row(label: string, value: string) {
   return `<div class="row"><span class="lbl">${label}</span><span class="val">${value}</span></div>`
 }
 
-function printThermalReceipt(title: string, body: string, staffName?: string, extraFooter?: string) {
+function printThermalReceipt(title: string, body: string, staffName?: string | null, extraFooter?: string | null) {
   const html = `<!DOCTYPE html><html><head><title>${title}</title><style>${BASE_STYLES}</style></head><body>
     ${TEMPLE_HEADER}
     <div class="title">${title}</div>
@@ -105,20 +105,20 @@ function printThermalReceipt(title: string, body: string, staffName?: string, ex
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 export interface SevaReceiptData {
-  bookingNumber?: string
-  orderId?: string
+  bookingNumber?: string | null
+  orderId?: string | null
   createdAt: string
   customerName: string
   customerPhone: string
-  customerGotra?: string
-  customerAddress?: string
+  customerGotra?: string | null
+  customerAddress?: string | null
   items: { name: string; price: number; quantity: number }[]
   amount: number
-  paymentMethod?: string
+  paymentMethod?: string | null
   status: string
-  transactionRef?: string
-  serviceDate?: string
-  staffName?: string
+  transactionRef?: string | null
+  serviceDate?: string | null
+  staffName?: string | null
 }
 
 export function printSevaReceipt(d: SevaReceiptData) {
@@ -189,17 +189,17 @@ export function printShringarReceipt(d: ShringarReceiptData, slotLabel?: string)
 export interface CashDonationReceiptData {
   receiptNumber: string
   donorName: string
-  donorPhone?: string
-  donorAddress?: string
+  donorPhone?: string | null
+  donorAddress?: string | null
   purpose: string
-  purposeLabel?: string
-  customPurpose?: string
+  purposeLabel?: string | null
+  customPurpose?: string | null
   paymentMethod: string
   totalAmount: number
-  transactionRef?: string
-  denominations?: { notes?: Record<number, number>; coins?: Record<number, number> }
-  note?: string
-  staffName?: string
+  transactionRef?: string | null
+  denominations?: { notes?: Record<number, number>; coins?: Record<number, number> } | null
+  note?: string | null
+  staffName?: string | null
   createdAt: string
 }
 
@@ -248,12 +248,12 @@ export function printCashDonationReceipt(d: CashDonationReceiptData) {
 export interface PhysicalDonationReceiptData {
   receiptNumber: string
   donorName: string
-  donorPhone?: string
-  donorAddress?: string
-  items: { name: string; quantity: number; unit?: string; estimatedValue?: number }[]
-  totalEstimatedValue?: number
-  note?: string
-  staffName?: string
+  donorPhone?: string | null
+  donorAddress?: string | null
+  items: { name: string; quantity: number; unit?: string | null; estimatedValue?: number | null }[]
+  totalEstimatedValue?: number | null
+  note?: string | null
+  staffName?: string | null
   createdAt: string
 }
 

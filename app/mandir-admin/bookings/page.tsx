@@ -19,6 +19,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
 import ReceiptView from "@/components/seva-counter/ReceiptView"
+import { printSevaReceipt } from "@/lib/thermalReceipt"
 import { useSevaBookings } from "@/data-hooks/mutation-query/useSevaCounter"
 import { useShringarBookings } from "@/data-hooks/mutation-query/useShringar"
 import { useCashDonationList } from "@/data-hooks/mutation-query/useCashDonation"
@@ -470,7 +471,25 @@ export default function BookingManagementPage() {
           </DialogHeader>
           {sevaDetail && <ReceiptView booking={sevaDetail} />}
           <div className="flex gap-2 mt-2">
-            <Button variant="outline" className="flex-1" onClick={() => window.print()}>
+            <Button variant="outline" className="flex-1" onClick={() => {
+              if (!sevaDetail) return
+              printSevaReceipt({
+                bookingNumber: sevaDetail.bookingNumber,
+                orderId: sevaDetail.orderId,
+                createdAt: sevaDetail.createdAt,
+                customerName: sevaDetail.customerName,
+                customerPhone: sevaDetail.customerPhone,
+                customerGotra: sevaDetail.customerGotra,
+                customerAddress: sevaDetail.customerAddress,
+                items: sevaDetail.items.map((i: any) => ({ name: i.name, price: i.price, quantity: i.quantity })),
+                amount: sevaDetail.amount,
+                paymentMethod: sevaDetail.paymentMethod,
+                status: sevaDetail.status,
+                transactionRef: sevaDetail.transactionRef,
+                serviceDate: sevaDetail.serviceDate,
+                staffName: sevaDetail.staffName,
+              })
+            }}>
               <Printer className="h-4 w-4 mr-2" /> प्रिंट
             </Button>
             <Button className="flex-1 bg-orange-500 hover:bg-orange-600" onClick={() => setSevaDetail(null)}>

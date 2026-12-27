@@ -32,6 +32,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import ReceiptView from "@/components/seva-counter/ReceiptView"
+import { printSevaReceipt, printCashDonationReceipt, printPhysicalDonationReceipt } from "@/lib/thermalReceipt"
 import { useSevaBookings } from "@/data-hooks/mutation-query/useSevaCounter"
 import { useShringarBookings } from "@/data-hooks/mutation-query/useShringar"
 import { useCashDonationList } from "@/data-hooks/mutation-query/useCashDonation"
@@ -151,11 +152,7 @@ export default function BookingHistory({ hideHeader = false, adminMode = false }
   return (
     <>
       <style>{`
-        @media print {
-          body * { visibility: hidden !important; }
-          .print-receipt-history, .print-receipt-history * { visibility: visible !important; }
-          .print-receipt-history { position: absolute; left: 0; top: 0; width: 100%; }
-        }
+        @media print { body * { visibility: hidden !important; } }
       `}</style>
 
       <div className="min-h-full bg-gradient-to-b from-orange-50/60 via-white to-amber-50/40 print:hidden">
@@ -695,7 +692,25 @@ export default function BookingHistory({ hideHeader = false, adminMode = false }
             <Button
               variant="outline"
               className="min-h-[44px]"
-              onClick={() => window.print()}
+              onClick={() => {
+                if (!selectedBooking) return
+                printSevaReceipt({
+                  bookingNumber: selectedBooking.bookingNumber,
+                  orderId: selectedBooking.orderId,
+                  createdAt: selectedBooking.createdAt,
+                  customerName: selectedBooking.customerName,
+                  customerPhone: selectedBooking.customerPhone,
+                  customerGotra: selectedBooking.customerGotra,
+                  customerAddress: selectedBooking.customerAddress,
+                  items: selectedBooking.items.map(i => ({ name: i.name, price: i.price, quantity: i.quantity })),
+                  amount: selectedBooking.amount,
+                  paymentMethod: selectedBooking.paymentMethod,
+                  status: selectedBooking.status,
+                  transactionRef: selectedBooking.transactionRef,
+                  serviceDate: selectedBooking.serviceDate,
+                  staffName: selectedBooking.staffName,
+                })
+              }}
             >
               <Printer className="mr-2 h-4 w-4" /> प्रिंट
             </Button>
@@ -709,12 +724,6 @@ export default function BookingHistory({ hideHeader = false, adminMode = false }
         </DialogContent>
       </Dialog>
 
-      {/* Print-only receipt for dialog */}
-      {selectedBooking && (
-        <div className="print-receipt-history hidden print:block">
-          <ReceiptView booking={selectedBooking} />
-        </div>
-      )}
 
       {/* Vastu Daan Detail Dialog */}
       <Dialog open={!!selectedVastuId} onOpenChange={(o) => { if (!o) setSelectedVastuId(null) }}>
@@ -767,7 +776,24 @@ export default function BookingHistory({ hideHeader = false, adminMode = false }
                 </div>
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={() => window.print()}>
+                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={() => {
+                  if (!vastuDetail) return
+                  const WEIGHT_UNITS: Record<string, string> = { mg: "मि.ग्रा.", gram: "ग्राम", kg: "कि.ग्रा.", carat: "कैरेट", quintal: "क्विंटल", litre: "ली.", piece: "नग", bag: "बोरी" }
+                  printPhysicalDonationReceipt({
+                    receiptNumber: vastuDetail.receiptNumber,
+                    donorName: vastuDetail.donorName,
+                    donorPhone: vastuDetail.donorPhone,
+                    donorAddress: vastuDetail.donorAddress,
+                    items: (vastuDetail.items || []).map((it: any) => ({
+                      name: it.description ? `${it.description} (${it.itemType})` : it.itemType,
+                      quantity: it.quantity || 1,
+                      unit: WEIGHT_UNITS[it.weightUnit] || it.weightUnit,
+                    })),
+                    note: vastuDetail.note,
+                    staffName: vastuDetail.staffName,
+                    createdAt: vastuDetail.createdAt,
+                  })
+                }}>
                   <Printer className="h-4 w-4 mr-2" /> प्रिंट
                 </Button>
                 <Button variant="outline" className="flex-1 min-h-[44px]" onClick={async () => {
@@ -846,7 +872,25 @@ export default function BookingHistory({ hideHeader = false, adminMode = false }
                 </div>
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={() => window.print()}>
+                <Button variant="outline" className="flex-1 min-h-[44px]" onClick={() => {
+                  if (!selectedCash) return
+                  printCashDonationReceipt({
+                    receiptNumber: selectedCash.receiptNumber,
+                    donorName: selectedCash.donorName,
+                    donorPhone: selectedCash.donorPhone,
+                    donorAddress: selectedCash.donorAddress,
+                    purpose: selectedCash.purpose,
+                    purposeLabel: CASH_PURPOSE_MAP[selectedCash.purpose],
+                    customPurpose: selectedCash.customPurpose,
+                    paymentMethod: selectedCash.paymentMethod,
+                    totalAmount: selectedCash.totalAmount,
+                    transactionRef: selectedCash.transactionRef,
+                    denominations: selectedCash.denominations,
+                    note: selectedCash.note,
+                    staffName: selectedCash.staffName,
+                    createdAt: selectedCash.donationDate || selectedCash.createdAt,
+                  })
+                }}>
                   <Printer className="h-4 w-4 mr-2" /> प्रिंट
                 </Button>
                 <Button variant="outline" className="flex-1 min-h-[44px]" onClick={async () => {
